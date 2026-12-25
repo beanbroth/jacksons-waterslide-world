@@ -40,12 +40,12 @@ struct Put<'a> {
 }
 
 impl Put<'_> {
-    // `x` across, `ahead` along from the stack's middle, `floor` storeys up
+    // `x` across and `ahead` along from the stack's middle, `floor` storeys up
     fn put(&mut self, kind: PropKind, x: f32, ahead: f32, floor: usize, turn: f32) {
-        let spot = Spot { lane: self.at.lane, s: self.at.s + ahead, x };
+        let spot = Spot { lane: self.at.lane, s: self.at.s + ahead, x: self.at.x + x };
         let f = self.lane.frame(spot.s);
         let up = if floor > 0 { f.up * floor as f32 * kind.size().1 } else { Vec3::ZERO };
-        self.props.push(PropSpot { kind, pos: f.point(x) + up, yaw: f.tangent.x.atan2(f.tangent.z) + turn, scale: 1.0, spot });
+        self.props.push(PropSpot { kind, pos: f.point(spot.x) + up, yaw: f.tangent.x.atan2(f.tangent.z) + turn, scale: 1.0, spot });
     }
 }
 

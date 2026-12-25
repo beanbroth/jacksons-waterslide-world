@@ -54,7 +54,7 @@ pub struct Game {
     stars: Stars,
     furniture: Furniture,
     smash: Smash,
-    world: World,
+    pub world: World,
     library: Library,
     camera: Camera,
     bodies: Vec<(Vec3, Vec3)>,

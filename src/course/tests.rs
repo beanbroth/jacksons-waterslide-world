@@ -1,6 +1,6 @@
 use super::flight::{Flight, GRAVITY, SPEED};
 use super::generate::generate;
-use super::{Course, Lane, PropKind, STEP};
+use super::{Course, Flavor, Lane, PropKind, STEP};
 use glam::Vec3;
 
 const LEVELS: std::ops::RangeInclusive<u32> = 1..=40;
@@ -103,6 +103,65 @@ fn bends_are_smooth_and_wide() {
             }
         }
     }
+}
+
+#[test]
+fn water_runs_on_through_joins_and_stays_in() {
+    for level in LEVELS {
+        let course = generate(level);
+        for (n, lane) in course.lanes.iter().enumerate() {
+            assert_eq!(lane.stream.len(), lane.frames.len());
+            for (i, (f, water)) in lane.frames.iter().zip(&lane.stream).enumerate() {
+                let what = format!("level {level} lane {n} at {i}: {water:?} of {}", f.half_width());
+                assert!(water.x.abs() + water.half < f.half_width() - 0.2, "over the rim, {what}");
+                assert!((0.5..0.9).contains(&(water.half / f.half_width())), "too thin or wide, {what}");
+                let edges: Vec<[f32; 2]> = lane.waters(i as f32).collect();
+                assert!(edges.iter().all(|e| e[0] < e[1]) && edges.windows(2).all(|p| p[0][1] <= p[1][0] + 0.001), "tangled, {what}");
+            }
+            for (i, p) in lane.stream.windows(2).enumerate() {
+                let slide = (lane.frames[i + 1].half_width() - lane.frames[i].half_width()).abs();
+                let (across, wider) = ((p[1].x - p[0].x).abs(), (p[1].half - p[0].half).abs());
+                assert!(across < 0.2 && wider < slide + 0.15, "level {level} lane {n} jumps {across} and {wider} m at {i}");
+            }
+        }
+        for (from, to, offset) in joins(&course) {
+            let (a, b) = (&course.lanes[from], &course.lanes[to]);
+            let near = |lane: &Lane, s: f32, x: f32, by: f32| {
+                let edges = lane.waters(s).map(|e| e.map(|e| e + by));
+                edges.min_by(|p, q| (p[0] + p[1] - 2.0 * x).abs().total_cmp(&(q[0] + q[1] - 2.0 * x).abs())).unwrap()
+            };
+            let (before, after) = if a.exits.len() > 1 {
+                (near(a, a.len(), offset, 0.0), near(b, 0.0, offset, offset))
+            } else {
+                (near(a, a.len(), 0.0, 0.0), near(b, 0.0, -offset, offset))
+            };
+            assert!((0..2).all(|i| (before[i] - after[i]).abs() < 0.03), "level {level} lane {from} to {to}: {before:?} meets {after:?}");
+        }
+    }
+}
+
+#[test]
+fn water_climbs_the_outside_of_bends_and_swings_back() {
+    let (mut bends, mut climbed, mut swung) = (0, 0, 0);
+    for level in LEVELS {
+        for lane in generate(level).lanes.iter().filter(|l| l.flavor == Flavor::Trunk) {
+            let turn = |i: usize| (lane.frames[i + 1].tangent - lane.frames[i - 1].tangent).dot(lane.frames[i].right) * 0.5;
+            // Well into a long tight bend, and past the end of one that runs out straight
+            for i in 40..lane.frames.len() - 60 {
+                let side = turn(i).signum();
+                if (i - 35..=i).all(|j| turn(j) * side > 0.02) {
+                    bends += 1;
+                    let f = &lane.frames[i];
+                    climbed += (lane.stream[i].x * -side > (f.half_width() - lane.stream[i].half) * 0.5) as usize;
+                }
+                if turn(i - 20) * side > 0.02 && (i..i + 40).all(|j| turn(j).abs() < 0.002) {
+                    swung += lane.stream[i..i + 40].iter().any(|w| w.x * side > 0.03) as usize;
+                }
+            }
+        }
+    }
+    assert!(bends > 500 && climbed as f32 > bends as f32 * 0.9, "climbed in {climbed} of {bends} slices of bends");
+    assert!(swung > 0, "never swung back");
 }
 
 #[test]
