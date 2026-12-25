@@ -1,29 +1,53 @@
 use wasm_bindgen::JsValue;
-use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlShader, WebGlUniformLocation};
+use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlShader, WebGlTexture};
 
-pub fn program(gl: &Gl, name: &str, vertex: &str, fragment: &str) -> Result<WebGlProgram, JsValue> {
+const SCENE: &str = include_str!("shaders/scene.glsl");
+const SKY: &str = include_str!("shaders/sky.glsl");
+const LIGHT: &str = include_str!("shaders/light.glsl");
+
+pub const NOISE_UNIT: u32 = 0;
+pub const SHADOW_UNIT: u32 = 1;
+pub const CLOUD_UNIT: u32 = 2;
+const SAMPLERS: [(&str, u32); 3] = [("uNoise", NOISE_UNIT), ("uShadowMap", SHADOW_UNIT), ("uClouds", CLOUD_UNIT)];
+
+pub struct Pending {
+    name: &'static str,
+    program: WebGlProgram,
+    shaders: [WebGlShader; 2],
+}
+
+// Starts a program without waiting for it, so a browser that compiles on other threads can do them all at once
+pub fn compile(gl: &Gl, name: &'static str, vertex: &str, fragment: &str) -> Result<Pending, JsValue> {
     let program = gl.create_program().ok_or("no program")?;
-    gl.attach_shader(&program, &shader(gl, name, Gl::VERTEX_SHADER, vertex)?);
-    gl.attach_shader(&program, &shader(gl, name, Gl::FRAGMENT_SHADER, fragment)?);
+    let shader = |kind: u32, body: String| -> Result<WebGlShader, JsValue> {
+        let shader = gl.create_shader(kind).ok_or("no shader")?;
+        gl.shader_source(&shader, &format!("#version 300 es\nprecision highp float;\nprecision highp int;\n{SCENE}\n{SKY}\n{body}"));
+        gl.compile_shader(&shader);
+        gl.attach_shader(&program, &shader);
+        Ok(shader)
+    };
+    let shaders = [shader(Gl::VERTEX_SHADER, vertex.into())?, shader(Gl::FRAGMENT_SHADER, format!("{LIGHT}\n{fragment}"))?];
     gl.link_program(&program);
-    if !gl.get_program_parameter(&program, Gl::LINK_STATUS).is_truthy() {
-        return Err(format!("{name}: {}", gl.get_program_info_log(&program).unwrap_or_default()).into());
-    }
-    Ok(program)
+    Ok(Pending { name, program, shaders })
 }
 
-fn shader(gl: &Gl, name: &str, kind: u32, source: &str) -> Result<WebGlShader, JsValue> {
-    let shader = gl.create_shader(kind).ok_or("no shader")?;
-    gl.shader_source(&shader, &format!("#version 300 es\nprecision highp float;\n{source}"));
-    gl.compile_shader(&shader);
-    if !gl.get_shader_parameter(&shader, Gl::COMPILE_STATUS).is_truthy() {
-        return Err(format!("{name}: {}", gl.get_shader_info_log(&shader).unwrap_or_default()).into());
+impl Pending {
+    pub fn ready(self, gl: &Gl) -> Result<WebGlProgram, JsValue> {
+        if !gl.get_program_parameter(&self.program, Gl::LINK_STATUS).is_truthy() {
+            let logs = self.shaders.iter().filter_map(|s| gl.get_shader_info_log(s)).collect::<String>();
+            return Err(format!("{}: {logs}{}", self.name, gl.get_program_info_log(&self.program).unwrap_or_default()).into());
+        }
+        self.shaders.iter().for_each(|s| gl.delete_shader(Some(s)));
+        let block = gl.get_uniform_block_index(&self.program, "Scene");
+        if block != Gl::INVALID_INDEX {
+            gl.uniform_block_binding(&self.program, block, 0);
+        }
+        gl.use_program(Some(&self.program));
+        for (name, unit) in SAMPLERS {
+            gl.uniform1i(gl.get_uniform_location(&self.program, name).as_ref(), unit as i32);
+        }
+        Ok(self.program)
     }
-    Ok(shader)
-}
-
-pub fn uniform(gl: &Gl, program: &WebGlProgram, name: &str) -> Option<WebGlUniformLocation> {
-    gl.get_uniform_location(program, name)
 }
 
 pub fn buffer(gl: &Gl, target: u32, bytes: &[u8]) -> Option<WebGlBuffer> {
@@ -42,4 +66,21 @@ pub fn attributes(gl: &Gl, stride: usize, divisor: u32, list: &[Attribute]) {
         gl.vertex_attrib_pointer_with_i32(at, size, kind, normalized, stride as i32, offset);
         gl.vertex_attrib_divisor(at, divisor);
     }
+}
+
+pub fn texture(gl: &Gl, unit: u32, format: u32, levels: i32, width: i32, height: i32, wrap: u32) -> Option<WebGlTexture> {
+    let texture = gl.create_texture();
+    gl.active_texture(Gl::TEXTURE0 + unit);
+    gl.bind_texture(Gl::TEXTURE_2D, texture.as_ref());
+    gl.tex_storage_2d(Gl::TEXTURE_2D, levels, format, width, height);
+    let small = if levels > 1 { Gl::LINEAR_MIPMAP_LINEAR } else { Gl::LINEAR };
+    for (name, value) in [
+        (Gl::TEXTURE_MIN_FILTER, small),
+        (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR),
+        (Gl::TEXTURE_WRAP_S, wrap),
+        (Gl::TEXTURE_WRAP_T, wrap),
+    ] {
+        gl.tex_parameteri(Gl::TEXTURE_2D, name, value as i32);
+    }
+    texture
 }

@@ -1,4 +1,4 @@
-use super::MeshData;
+use super::{MeshData, Wake};
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, Vec3};
@@ -31,16 +31,18 @@ pub struct Instance {
 pub struct Queue {
     pub buckets: Vec<Vec<Instance>>,
     pub sprites: Vec<Sprite>,
+    pub wake: Wake,
 }
 
 impl Queue {
     pub fn new(meshes: usize) -> Self {
-        Self { buckets: vec![Vec::new(); meshes], sprites: Vec::new() }
+        Self { buckets: vec![Vec::new(); meshes], ..Self::default() }
     }
 
     pub fn clear(&mut self) {
         self.buckets.iter_mut().for_each(Vec::clear);
         self.sprites.clear();
+        self.wake = Wake::default();
     }
 
     pub fn push(&mut self, mesh: MeshId, at: Affine3A, a: Rgb, b: Rgb) {
@@ -65,7 +67,8 @@ pub enum SpriteShape {
     Streak,
 }
 
-// A camera-facing quad. `axis` stretches it along a world direction, zero for a plain billboard
+// A camera-facing quad. `axis` stretches it along a world direction, zero for a plain billboard. A flat one lies on
+// a surface instead and `axis` is that surface's normal
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Sprite {
@@ -80,5 +83,9 @@ pub struct Sprite {
 impl Sprite {
     pub fn new(shape: SpriteShape, pos: Vec3, size: f32, axis: Vec3, spin: f32, color: Rgb) -> Self {
         Self { pos: pos.to_array(), size, axis: axis.to_array(), spin, color: color.0, shape: [shape as u8, 0, 0, 0] }
+    }
+
+    pub fn flat(shape: SpriteShape, pos: Vec3, size: f32, normal: Vec3, spin: f32, color: Rgb) -> Self {
+        Self { shape: [shape as u8, 1, 0, 0], ..Self::new(shape, pos, size, normal, spin, color) }
     }
 }
