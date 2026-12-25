@@ -97,8 +97,8 @@ impl Outfit {
     }
 }
 
-// How long hair is over a backpack, in studs
-const SHORT: f32 = 0.95;
+// Share of its width long hair has over a backpack, and how long it is there, in studs
+const OVER_PACK: Vec3 = Vec3::new(0.8, 0.95, 1.0);
 
 struct Model {
     mesh: MeshId,
@@ -254,9 +254,10 @@ impl Wardrobe {
         let colors = outfit.colors[Wear::Hair as usize];
         let off = shirts::SHIRTS[outfit.item(Wear::Shirt, self.shirts.len())].bulk;
         let mut at = motion::mane(head, torso, off, tress.long);
-        // What is strapped on would swallow the rest
-        if backs::BACKS[outfit.item(Wear::Back, self.backs.len())].strapped {
-            at = at * Affine3A::from_scale(Vec3::new(1.0, SHORT / tress.long, 1.0));
+        // What is on the back would swallow the rest
+        let back = outfit.item(Wear::Back, self.backs.len());
+        if back > 0 && !matches!(backs::BACKS[back].hang, backs::Hang::Cape) {
+            at = at * Affine3A::from_scale(OVER_PACK / Vec3::new(1.0, tress.long, 1.0));
         }
         self.put(mane, at, colors, queue);
         if let (Some(lock), Some((_, long))) = (lock, tress.lock) {

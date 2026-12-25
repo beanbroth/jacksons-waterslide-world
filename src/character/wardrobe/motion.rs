@@ -7,7 +7,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 // Hinges of long hair on the head: at the back, and at the side in front of the ear
 const MANE: Vec3 = Vec3::new(0.0, 0.05, -0.62);
-const LOCK: Vec3 = Vec3::new(0.64, 0.02, 0.24);
+const LOCK: Vec3 = Vec3::new(0.6, 0.0, 0.3);
 
 // Loose parts move with no memory: they read the pose, and how far the rider has travelled
 fn travelled(at: &Affine3A) -> f32 {
@@ -77,7 +77,9 @@ pub fn mane(head: &Affine3A, torso: &Affine3A, off: f32, long: f32) -> Affine3A 
     let (_, supine) = lying(torso);
     let gust = wave(travelled(torso) * 0.11);
     let z = mix(-0.68 - off - 0.05 * gust, -0.3, supine);
-    hank(head, torso, MANE, Vec3::new(0.07 * wave(travelled(torso) * 0.07), 1.65 - long, z))
+    // It follows only half of a turn of the head, or it would swing out over a shoulder
+    let half = Affine3A { matrix3: (head.matrix3 + torso.matrix3) * 0.5, ..*head };
+    hank(&half, torso, MANE, Vec3::new(0.07 * wave(travelled(torso) * 0.07), 1.65 - long, z))
 }
 
 // Hair in front of one shoulder, thrown over it on to the back by a body on its front

@@ -139,20 +139,24 @@ fn puff(hat: bool, side: f32) -> impl Fn(f32, f32) -> f32 {
 }
 
 pub fn straight(b: &mut Builder, hat: bool) {
-    cover(b, &|turn| 0.46 - 0.24 * ramp(0.05, 0.75, away(turn)), -0.58, &puff(hat, 0.11));
+    cover(b, &|turn| 0.46 - 0.24 * ramp(0.05, 0.75, away(turn)), -0.46, &puff(hat, 0.11));
 }
 
 pub fn wavy(b: &mut Builder, hat: bool) {
     let side = puff(hat, 0.12);
     cover(b, &|turn| 0.46 - 0.22 * ramp(0.05, 0.75, away(turn)), -0.5, &|turn, v| side(turn, v) + 0.02 * (turn * 9.0).cos() * ramp(0.5, 0.1, v));
     // Waves frame the face
-    let top = if hat { 0.26 } else { 0.58 };
     for s in [-1.0, 1.0] {
         let at = |x: f32, y: f32, z: f32| Vec3::new(x * s, y, z);
         b.paint(SHINE);
-        let front = if hat { at(0.42, top, 0.58) } else { at(0.08, top, 0.5) };
-        let path = [(front, 0.1), (at(0.4, 0.38, 0.68), 0.15), (at(0.6, 0.12, 0.58), 0.15), (at(0.58, -0.16, 0.52), 0.15), (at(0.67, -0.42, 0.42), 0.13), (at(0.64, -0.66, 0.42), 0.0)];
-        tube(b, if hat { &path[1..] } else { &path }, 6);
+        let path = [(at(0.08, 0.58, 0.5), 0.1), (at(0.4, 0.38, 0.68), 0.15), (at(0.6, 0.12, 0.58), 0.15), (at(0.58, -0.16, 0.52), 0.15), (at(0.67, -0.42, 0.42), 0.13), (at(0.64, -0.66, 0.42), 0.0)];
+        // It comes out from under the brim
+        let tucked = [(at(0.52, 0.3, 0.46), 0.0), (at(0.56, 0.16, 0.56), 0.14)];
+        if hat {
+            tube(b, &[&tucked, &path[3..]].concat(), 6);
+        } else {
+            tube(b, &path, 6);
+        }
     }
 }
 
@@ -182,6 +186,9 @@ pub fn shaggy(b: &mut Builder, hat: bool) {
         ((0.04, 0.64, -0.08), (-0.6, 1.0, 0.5), (-0.6, 0.08, 0.6), 0.23),
         ((0.1, 0.64, -0.2), (0.1, 1.1, -0.2), (-0.26, 1.0, -0.42), 0.18),
         ((0.2, 0.62, -0.2), (0.4, 1.06, -0.1), (0.62, 0.86, -0.3), 0.18),
+        ((0.1, 0.66, -0.3), (0.3, 0.86, -0.86), (0.36, 0.0, -0.84), 0.25),
+        ((0.0, 0.66, -0.3), (-0.06, 0.92, -0.9), (-0.08, -0.06, -0.86), 0.25),
+        ((-0.1, 0.66, -0.3), (-0.4, 0.86, -0.82), (-0.46, 0.02, -0.82), 0.25),
     ];
     for (a, via, z, r) in fringe {
         lock(b, a.into(), via.into(), z.into(), r);

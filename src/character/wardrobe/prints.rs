@@ -45,7 +45,7 @@ pub fn surfer(b: &mut Builder) {
     let shark = board.over().over();
     b.paint(tinted(0x5f97c2));
     sides(|s| {
-        shark.fan(b, &[v(0.16 * s, 0.12), v(0.18 * s, -0.12), v(0.58 * s, 0.02), v(0.52 * s, 0.24)].map(|p| p + v(0.0, 0.02 * s)));
+        shark.fan(b, &[v(0.16 * s, 0.12), v(0.18 * s, -0.12), v(0.44 * s, 0.0), v(0.4 * s, 0.22)].map(|p| p + v(0.0, 0.02 * s)));
         shark.fan(b, &round(0.12 * s, -0.36, (0.13, 0.08), 8));
     });
     let body: Vec<Vec2> = (0..18).map(|i| {
@@ -113,9 +113,9 @@ pub fn dinosaur(b: &mut Builder) {
     b.paint(TRIM.shade(FOLD));
     front.over().stroke(b, &[v(0.26, 0.02), v(0.42, -0.05)], 0.1);
     b.paint(TRIM);
-    for (y, size) in [(0.72, 0.2), (0.36, 0.26), (-0.04, 0.26), (-0.42, 0.2)] {
+    for (y, size) in [(0.66, 0.2), (0.33, 0.24), (-0.04, 0.26), (-0.42, 0.2)] {
         b.at(turned(0.0, y, -FRONT - THIN, Quat::from_rotation_y(FRAC_PI_2)));
-        b.extrude(&[v(-0.02, -size), v(size * 1.15, size * 0.55), v(-0.02, size * 0.8)], 0.13, 0.03);
+        b.extrude(&[v(-0.02, -size), v(size * 1.15, size * 0.55), v(-0.02, size * 0.8)], 0.17, 0.04);
     }
     b.at(Affine3A::IDENTITY);
 }
@@ -127,12 +127,12 @@ pub fn sunny(b: &mut Builder) {
     collar(b, TRIM, 0.03);
     b.paint(SUN);
     let sun = chest(THIN);
-    sun.fan(b, &star(0.46, 0.36, 0.27, 10, 0.68));
+    sun.fan(b, &star(0.0, 0.3, 0.32, 10, 0.68));
     b.paint(tinted(0xffe27a));
-    sun.over().dot(b, 0.46, 0.36, (0.15, 0.15), 14);
+    sun.over().dot(b, 0.0, 0.3, (0.18, 0.18), 14);
     b.paint(ORANGE);
-    sides(|s| sun.over().over().dot(b, 0.46 + 0.052 * s, 0.39, (0.018, 0.026), 6));
-    sun.over().over().stroke(b, &smooth(&[v(0.4, 0.33), v(0.46, 0.3), v(0.52, 0.33)]), 0.022);
+    sides(|s| sun.over().over().dot(b, 0.06 * s, 0.335, (0.022, 0.031), 6));
+    sun.over().over().stroke(b, &smooth(&[v(-0.08, 0.26), v(0.0, 0.22), v(0.08, 0.26)]), 0.026);
 }
 
 // An open jacket over a dark tee
@@ -145,10 +145,10 @@ pub fn jacket(b: &mut Builder) {
     let metal = Paint::fixed(STEEL).gloss(0.9);
     sides(|s| {
         b.paint(leather.shade(FOLD));
-        chip(b.at(turned(0.36 * s, 0.6, FRONT + 0.09, Quat::from_rotation_z(-0.3 * s))), Vec3::new(0.27, 0.62, 0.08), 0.03);
-        chip(b.at(turned(0.46 * s, 0.86, FRONT + 0.085, Quat::from_rotation_z(0.42 * s))), Vec3::new(0.36, 0.2, 0.1), 0.035);
+        chip(b.at(turned(0.36 * s, 0.6, FRONT + 0.06, Quat::from_rotation_z(-0.3 * s))), Vec3::new(0.27, 0.62, 0.06), 0.02);
+        chip(b.at(turned(0.46 * s, 0.86, FRONT + 0.065, Quat::from_rotation_z(0.42 * s))), Vec3::new(0.36, 0.2, 0.09), 0.03);
         b.paint(metal);
-        plate(b.at(turned(0.23 * s, -0.14, FRONT + 0.075, Quat::from_rotation_z(-0.12 * s))), Vec3::new(0.045, 1.24, 0.05), 0.015);
+        plate(b.at(turned(0.23 * s, -0.27, FRONT + 0.075, Quat::from_rotation_z(-0.12 * s))), Vec3::new(0.045, 1.0, 0.05), 0.015);
         plate(b.at(turned(0.62 * s, -0.36, FRONT + 0.065, Quat::from_rotation_z(0.5 * s))), Vec3::new(0.34, 0.04, 0.05), 0.012);
     });
     b.at(Affine3A::IDENTITY);
@@ -156,8 +156,6 @@ pub fn jacket(b: &mut Builder) {
     b.paint(leather.shade(SHADOW));
     spine(0.05).boxy(b, 0.0, 0.5, 1.72, 0.035);
     hem(b, metal, 0.06, -0.8, -0.76);
-    // A bolt between the shoulders
-    b.paint(TRIM.shade(FOLD));
     b.paint(metal);
     bolt(b, &spine(0.05), 0.0, -0.1, 0.3);
     tube(b, &[(Vec3::new(0.18, -0.74, FRONT + 0.1), 0.03), (Vec3::new(0.18, -0.86, FRONT + 0.1), 0.02)], 4);

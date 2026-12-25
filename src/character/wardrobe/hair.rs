@@ -8,6 +8,7 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 pub const STRANDS: Paint = Paint::A.gloss(0.45);
 const TIE: Paint = Paint::B.gloss(0.4);
+const DEEP: Rgb = Rgb::hex(0x8c8c96);
 // Under a hat, thin enough to stay inside every hat's shell
 pub const FLAT: f32 = 0.035;
 
@@ -174,21 +175,28 @@ fn curls(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
 }
 
-// Rings of hair packed over the scalp, each lying flat on it
+// Little rolls of hair packed over the scalp, each with a dimple
 fn little_curls(b: &mut Builder) {
-    short(b, &|_, v| 0.05 + 0.04 * v);
-    let edge = |turn: f32| hairline(turn, 0.36, 0.06, -0.22);
-    let rows: [(f32, usize, f32); 5] = [(0.1, 13, 0.125), (0.42, 12, 0.135), (0.64, 10, 0.135), (0.84, 7, 0.14), (1.0, 1, 0.14)];
+    let edge = |turn: f32| hairline(turn, 0.36, 0.06, -0.24);
+    b.paint(STRANDS.shade(DEEP));
+    hug(b, 16, &[0.0, 0.45, 0.69, 1.0], &edge, &|_, v| 0.05 + 0.05 * v);
+    let rows: [(f32, usize, f32); 5] = [(0.06, 15, 0.18), (0.34, 14, 0.19), (0.58, 12, 0.19), (0.79, 8, 0.2), (1.0, 3, 0.2)];
     for (row, (v, count, size)) in rows.into_iter().enumerate() {
         for i in 0..count {
             let turn = (i as f32 + row as f32 * 0.5) / count as f32 * TAU;
             let wobble = ((i * 5 + row * 3) % 7) as f32 / 7.0 - 0.5;
-            let (at, over) = (scalp(turn, edge(turn), v, 0.09 + 0.03 * wobble + dome(v) * 0.6), scalp(turn, edge(turn), v, 0.6));
-            let out = (over - at).normalize();
-            let tilt = Quat::from_rotation_arc(Vec3::Y, out) * Quat::from_rotation_z(0.35 * wobble);
-            let size = size * (1.0 + 0.2 * wobble);
-            b.paint(if (i + row) % 2 == 0 { STRANDS } else { STRANDS.shade(Rgb::hex(0xd0d0d8)) });
-            b.at(turned(at.x, at.y, at.z, tilt)).torus(size * 0.62, size * 0.52, 7, 4);
+            let place = |out: f32| match row {
+                4 => Vec3::new(turn.sin() * 0.2, 0.61 + out, turn.cos() * 0.2),
+                _ => scalp(turn, edge(turn), v, out),
+            };
+            let at = place(0.09 + 0.05 * wobble + dome(v) * 0.7);
+            let out = (place(0.6) - at).normalize();
+            let tilt = Quat::from_rotation_arc(Vec3::Y, (out + Vec3::Y * 0.3 * wobble).normalize());
+            let size = size * (1.0 + 0.15 * wobble);
+            let p = |r: f32, y: f32| (r * size, y * size);
+            b.at(turned(at.x, at.y, at.z, tilt));
+            b.paint(STRANDS).lathe(&[p(1.0, -0.45), p(0.86, 0.36), p(0.42, 0.52)], 6);
+            b.paint(STRANDS.shade(DEEP)).lathe(&[p(0.42, 0.52), p(0.0, 0.1)], 6);
         }
     }
     b.at(Affine3A::IDENTITY);
