@@ -1,6 +1,6 @@
 use super::body::{limb_ring, stack, torso_ring};
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, arc, loft, round, sides, smooth, star, tube, turned};
+use super::kit::{self, Ring, Sheet, arc, loft, round, sides, smooth, star, tube, turned};
 use crate::core::Rgb;
 use crate::core::color::{STEEL, WHITE};
 use crate::render::{Builder, Paint};
@@ -19,6 +19,7 @@ const THIN: f32 = 0.02;
 const SLEEVE: f32 = 0.035;
 const CUFF: f32 = 0.06;
 const FRONT: f32 = 0.48;
+const HALF: f32 = 0.98;
 
 // The two colours a piece's mesh takes. Skin meshes paint cloth with A and skin with B
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -85,7 +86,7 @@ const fn skinny(shirt: Shirt) -> Shirt {
 use Dye::{AccentSkin, Both, MainSkin};
 
 pub const SHIRTS: &[Shirt] = &[
-    shirt(item("SWIM TOP", 0, &[0xe8263b, 0x1f6fff]), swim_top, Sleeve::Short, AccentSkin),
+    shirt(item("SWIM TOP", 0, &[0xe8263b, 0xffffff]), swim_top, Sleeve::Short, AccentSkin),
     skinny(shirt(item("NO SHIRT", 0, &[]), chest_only, Sleeve::Bare, MainSkin)),
     shirt(item("TEE", 0, &[0x2bb673, 0xffffff]), tee, Sleeve::Short, MainSkin),
     shirt(item("STRIPES", 0, &[0xffffff, 0x2450a8]), stripes, Sleeve::Striped, Both),
@@ -94,13 +95,13 @@ pub const SHIRTS: &[Shirt] = &[
     loose(shirt(item("HOODIE", 0, &[0x3a7bd5, 0xffffff]), hoodie, Sleeve::Long, MainSkin), 0.04),
     shirt(item("FOOTBALL TOP", 0, &[0xffd22e, 0x1d8a4a]), football, Sleeve::Short, MainSkin),
     loose(shirt(item("FESTIVE JUMPER", 0, &[0xc9202f, 0xffffff]), jumper, Sleeve::Knitted, Both), 0.05),
-    shirt(item("DUNGAREES", 0, &[0x3465b5, 0xffd84a]), dungarees, Sleeve::Short, AccentSkin),
+    loose(shirt(item("DUNGAREES", 0, &[0x3465b5, 0xffd84a]), dungarees, Sleeve::Short, AccentSkin), 0.05),
     loose(shirt(item("HAWAIIAN", 60, &[0x12b5a6, 0xffe14d]), hawaiian, Sleeve::Flowered, Both), 0.05),
     loose(shirt(item("LIFE VEST", 80, &[0xff6a1a, 0xffe14d]), life_vest, Sleeve::Bare, MainSkin), 0.12),
     loose(shirt(item("CHECK SHIRT", 90, &[0xd23b3b, 0x23262f]), check, Sleeve::Checked, Both), 0.03),
     shirt(item("SAILOR", 120, &[0xffffff, 0x24459e]), sailor, Sleeve::Long, MainSkin),
     loose(shirt(item("VARSITY", 150, &[0xb8232f, 0xfff3dc]), varsity, Sleeve::Long, AccentSkin), 0.04),
-    shirt(item("KARATE", 180, &[0xffffff, 0x23262f]), karate, Sleeve::Long, MainSkin),
+    loose(shirt(item("KARATE", 180, &[0xffffff, 0x23262f]), karate, Sleeve::Long, MainSkin), 0.03),
     shirt(item("SUPERHERO", 250, &[0x2450e0, 0xffd22e]), hero, Sleeve::Gloved, Both),
     shirt(item("SKELETON", 300, &[0x23232b, 0xf5f1e2]), skeleton, Sleeve::Bones, Both),
     loose(shirt(item("TUXEDO", 400, &[0x23232b, 0xe8263b]), tuxedo, Sleeve::Long, MainSkin), 0.03),
@@ -120,15 +121,16 @@ fn spine(grow: f32) -> Sheet {
     Sheet::flat(turned(0.0, 0.0, -FRONT - grow, Quat::from_rotation_y(PI)), 0.008)
 }
 
-// The outer faces of an arm, which is the same mesh on both sides
-fn flanks(grow: f32) -> [Sheet; 2] {
+// The left and right sides of a part `half` wide
+fn flanks(half: f32) -> [Sheet; 2] {
     [FRAC_PI_2, -FRAC_PI_2].map(|turn| {
-        Sheet::flat(turned((FRONT + grow) * turn.signum(), 0.0, 0.0, Quat::from_rotation_y(turn)), 0.008)
+        Sheet::flat(turned(half * turn.signum(), 0.0, 0.0, Quat::from_rotation_y(turn)), 0.008)
     })
 }
 
+// All round an arm, which is the same mesh on both sides
 fn faces(grow: f32) -> [Sheet; 4] {
-    let [left, right] = flanks(grow);
+    let [left, right] = flanks(FRONT + grow);
     [chest(grow), left, spine(grow), right]
 }
 
@@ -222,11 +224,7 @@ fn zigzag(b: &mut Builder, sheet: &Sheet, y: f32, width: f32, teeth: usize, heig
 
 fn flower(b: &mut Builder, sheet: &Sheet, x: f32, y: f32, size: f32, spin: f32) {
     b.paint(TRIM);
-    let petals: Vec<Vec2> = (0..20).map(|i| {
-        let turn = i as f32 / 20.0 * TAU;
-        v(x, y) + Vec2::from_angle(turn + spin) * size * (0.62 + 0.38 * (turn * 2.5).cos().abs())
-    }).collect();
-    sheet.fan(b, &petals);
+    sheet.fan(b, &kit::flower(x, y, size, spin));
     b.paint(CLOTH);
     sheet.over().dot(b, x, y, (size * 0.24, size * 0.24), 8);
 }
@@ -246,22 +244,16 @@ fn swim_top(b: &mut Builder) {
     stack(b, &torso_ring(), -1.0, &[(TRIM, THIN, -0.32), (CLOTH, THIN, 1.0)]);
     b.paint(TRIM);
     // Waves lap over the seam all the way round
-    let crests = |sheet: &Sheet, width: f32, count: usize| {
-        let half = width * 0.5;
-        (sheet.over(), half, count)
-    };
-    let [left, right] = [FRAC_PI_2, -FRAC_PI_2].map(|turn| {
-        Sheet::flat(turned((0.98 + THIN) * turn.signum(), 0.0, 0.0, Quat::from_rotation_y(turn)), 0.0)
-    });
-    for (sheet, half, count) in [crests(&chest(THIN), 1.64, 3), crests(&spine(THIN), 1.64, 3), crests(&left, 0.64, 1), crests(&right, 0.64, 1)] {
+    let [left, right] = flanks(HALF + THIN);
+    for (sheet, half, count) in [(chest(THIN), 0.82, 3), (spine(THIN), 0.82, 3), (left, 0.32, 1), (right, 0.32, 1)] {
         sheet.strip(b, count * 6, &|t| {
             let up = (t * count as f32 * PI).sin().abs();
             (v((t * 2.0 - 1.0) * half, -0.36), v((t * 2.0 - 1.0) * half, -0.31 + 0.17 * up))
         });
     }
     collar(b, TRIM, 0.03);
-    b.paint(PLAIN);
-    chest(THIN).fan(b, &star(0.5, 0.45, 0.17, 5, 0.5));
+    b.paint(TRIM);
+    chest(THIN).fan(b, &star(0.5, 0.45, 0.19, 5, 0.5));
 }
 
 fn tee(b: &mut Builder) {
@@ -325,16 +317,20 @@ fn hoodie(b: &mut Builder) {
         let middle = Vec3::new(turn.sin() * 0.62, 1.04 - 0.05 * back, turn.cos() * 0.5 - 0.06 * back);
         (middle + n * fat, n)
     });
-    tube(b, &[(Vec3::new(0.0, 1.02, -0.6), 0.32), (Vec3::new(0.0, 0.72, -0.62), 0.26), (Vec3::new(0.0, 0.44, -0.56), 0.07)], 9);
+    b.at(turned(0.0, 0.76, -0.57, Quat::from_rotation_x(0.12))).ellipsoid(Vec3::new(0.58, 0.4, 0.21), 12);
+    b.at(Affine3A::IDENTITY);
 }
 
 fn football(b: &mut Builder) {
     plain(b, CLOTH, THIN);
     collar(b, TRIM, 0.035);
     b.paint(TRIM);
-    sides(|s| {
-        b.at(Affine3A::IDENTITY).move_to(0.86 * s, 0.0, 0.0).block(Vec3::new(0.3, 1.78, 1.02), 0.13, 2).at(Affine3A::IDENTITY);
-    });
+    for sheet in flanks(HALF + THIN) {
+        sheet.boxy(b, 0.0, 0.0, 0.5, 1.74);
+    }
+    for sheet in [chest(THIN), spine(THIN)] {
+        sides(|s| sheet.boxy(b, 0.72 * s, 0.0, 0.1, 1.74));
+    }
     let seven = |b: &mut Builder, sheet: &Sheet, y: f32, size: f32, width: f32| {
         sheet.boxy(b, 0.0, y + size * 0.86, size * 1.15, width);
         let foot = v(-size * 0.22, y - size);
@@ -505,8 +501,8 @@ fn karate(b: &mut Builder) {
     plain(b, CLOTH, THIN);
     b.paint(CLOTH.shade(FOLD));
     let front = chest(THIN);
-    front.stroke(b, &[v(0.52, 0.86), v(-0.36, -0.42)], 0.15);
-    front.over().stroke(b, &[v(-0.52, 0.86), v(0.36, -0.42)], 0.15);
+    front.stroke(b, &[v(-0.42, 0.88), v(-0.02, 0.22)], 0.17);
+    front.over().stroke(b, &[v(0.42, 0.88), v(-0.34, -0.42)], 0.17);
     collar(b, CLOTH.shade(FOLD), 0.05);
     hem(b, TRIM, 0.07, -0.62, -0.38);
     b.paint(TRIM);

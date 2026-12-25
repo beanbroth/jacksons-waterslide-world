@@ -24,8 +24,15 @@ pub const TRAILS: &[Trail] = &[
     (item("RAINBOW", 1000, &[]), rainbow),
 ];
 
-fn puffy(b: &mut Builder, outline: &[Vec2], depth: f32) {
-    b.extrude(outline, depth, depth * 0.55);
+fn pillow(b: &mut Builder, outline: &[Vec2], depth: f32) {
+    let middle = outline.iter().copied().sum::<Vec2>() / outline.len() as f32;
+    let count = outline.len();
+    sculpt(b, count, 6, &|u, v| {
+        let share = u.rem_euclid(1.0) * count as f32;
+        let (i, pitch) = (share as usize % count, (v - 0.5) * PI);
+        let rim = outline[i].lerp(outline[(i + 1) % count], share.fract());
+        (middle + (rim - middle) * pitch.cos().max(0.0).powf(0.7)).extend(pitch.sin() * depth)
+    });
 }
 
 fn drop(b: &mut Builder, at: Affine3A, size: f32) {
@@ -43,7 +50,7 @@ fn water(b: &mut Builder) {
     drop(b, turned(0.0, -0.1, 0.0, Quat::from_rotation_z(-0.12)), 0.92);
     drop(b, turned(0.82, 0.42, -0.1, Quat::from_rotation_z(-0.3)), 0.42);
     drop(b, turned(-0.76, 0.5, 0.0, Quat::from_rotation_z(0.25)), 0.34);
-    b.paint(SHINE).at(turned(-0.3, 0.0, 0.52, Quat::from_rotation_z(0.3))).ellipsoid(Vec3::new(0.08, 0.17, 0.06), 8);
+    b.paint(SHINE).at(turned(-0.28, -0.12, 0.62, Quat::from_rotation_z(-0.15))).ellipsoid(Vec3::new(0.08, 0.17, 0.06), 8);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -59,7 +66,7 @@ fn stars(b: &mut Builder) {
     b.paint(MAIN.glow(0.1));
     for (x, y, size, tilt) in [(-0.14, -0.14, 0.86, 0.12), (0.72, 0.58, 0.4, -0.25), (-0.74, 0.74, 0.3, 0.3)] {
         b.at(turned(x, y, 0.0, Quat::from_rotation_z(tilt)));
-        puffy(b, &star(0.0, 0.0, size, 5, 0.54), size * 0.24);
+        b.extrude(&star(0.0, 0.0, size, 5, 0.54), size * 0.24, size * 0.13);
     }
     b.at(Affine3A::IDENTITY);
 }
@@ -103,10 +110,10 @@ fn hearts(b: &mut Builder) {
     b.paint(MAIN);
     for (x, y, size, tilt) in [(-0.16, -0.06, 0.72, 0.12), (0.68, 0.6, 0.32, -0.3), (0.66, -0.56, 0.24, 0.2)] {
         b.at(turned(x, y, 0.0, Quat::from_rotation_z(tilt)));
-        puffy(b, &heart(0.0, 0.0, size), size * 0.4);
+        pillow(b, &heart(0.0, 0.0, size), size * 0.42);
     }
     b.at(Affine3A::IDENTITY);
-    b.paint(SHINE).at(turned(-0.52, 0.3, 0.24, Quat::from_rotation_z(-0.6))).ellipsoid(Vec3::new(0.07, 0.13, 0.05), 8);
+    b.paint(SHINE).at(turned(-0.52, 0.24, 0.27, Quat::from_rotation_z(-0.6))).ellipsoid(Vec3::new(0.07, 0.13, 0.05), 8);
     b.at(Affine3A::IDENTITY);
 }
 

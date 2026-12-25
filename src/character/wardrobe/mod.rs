@@ -50,7 +50,7 @@ impl Default for Outfit {
             [0x1b1a20, 0xff6f7d],
             [0x7a4522, 0xffffff],
             [0xe8263b, 0xffffff],
-            [0xe8263b, 0x1f6fff],
+            [0xe8263b, 0xffffff],
             [0x1f6fff, 0xffffff],
             [0xe8263b, 0xffffff],
             [0xe8263b, 0xffd22e],
@@ -100,6 +100,7 @@ pub struct Wardrobe {
     shoes: Vec<Model>,
     fin: Model,
     backs: Vec<Model>,
+    straps: Model,
     trails: Vec<Model>,
 }
 
@@ -130,7 +131,8 @@ impl Wardrobe {
             waists: pants::WAISTS.iter().map(|w| add(*w)).collect(),
             shoes: shoes::SHOES.iter().map(|s| add(s.build)).collect(),
             fin: add(shoes::fin),
-            backs: backs::BACKS.iter().map(|b| add(b.1)).collect(),
+            backs: backs::BACKS.iter().map(|b| add(b.build)).collect(),
+            straps: add(backs::straps),
             trails: trails::TRAILS.iter().map(|t| add(t.1)).collect(),
         }
     }
@@ -144,7 +146,7 @@ impl Wardrobe {
             ("SHIRT", shirts::SHIRTS.iter().map(|s| s.item).collect()),
             ("PANTS", pants::PANTS.iter().map(|p| p.item).collect()),
             ("SHOES", shoes::SHOES.iter().map(|s| s.item).collect()),
-            ("BACK", backs::BACKS.iter().map(|b| b.0).collect()),
+            ("BACK", backs::BACKS.iter().map(|b| b.item).collect()),
             ("TRAIL", trails::TRAILS.iter().map(|t| t.0).collect()),
         ])
     }
@@ -167,6 +169,9 @@ impl Wardrobe {
         self.shoes(outfit, left_leg, queue);
         let thick = *torso * Affine3A::from_scale(Vec3::new(1.0, 1.0, 1.0 + shirt.bulk * 2.0));
         self.back(outfit, &thick, right_arm, [right_leg, left_leg], queue);
+        if backs::BACKS[outfit.item(Wear::Back, self.backs.len())].strapped {
+            self.put(&self.straps, thick, outfit.colors[Wear::Back as usize], queue);
+        }
     }
 
     fn put(&self, model: &Model, at: Affine3A, [a, b]: [Rgb; 2], queue: &mut Queue) {
@@ -250,7 +255,7 @@ impl Wardrobe {
         if item == 0 {
             return;
         }
-        for at in motion::back(backs::BACKS[item].2, torso, arm, legs).into_iter().flatten() {
+        for at in motion::back(backs::BACKS[item].hang, torso, arm, legs).into_iter().flatten() {
             self.put(&self.backs[item], at, outfit.colors[Wear::Back as usize], queue);
         }
     }

@@ -26,31 +26,45 @@ pub enum Hang {
     Balloons,
 }
 
-pub type Back = (Item, fn(&mut Builder), Hang);
+pub struct Back {
+    pub item: Item,
+    pub build: fn(&mut Builder),
+    pub hang: Hang,
+    // Held on by two straps, a mesh they share
+    pub strapped: bool,
+}
+
+const fn back(item: Item, build: fn(&mut Builder), hang: Hang) -> Back {
+    Back { item, build, hang, strapped: false }
+}
+
+const fn pack(item: Item, build: fn(&mut Builder)) -> Back {
+    Back { item, build, hang: Hang::Fixed, strapped: true }
+}
 
 pub const BACKS: &[Back] = &[
-    (item("NONE", 0, &[]), |_| {}, Hang::Fixed),
-    (item("CAPE", 0, &[0xe8263b, 0xffd22e]), cape, Hang::Cape),
-    (item("BACKPACK", 0, &[0x2f6bff, 0xffd22e]), backpack, Hang::Fixed),
-    (item("SHARK FIN", 0, &[0x5f86a6, 0x2b3a4a]), shark_fin, Hang::Fixed),
-    (item("SURFBOARD", 0, &[0xffe14d, 0xff4b4b]), surfboard, Hang::Fixed),
-    (item("PRESENT SACK", 0, &[0xb5762f, 0xe0202f]), sack, Hang::Fixed),
-    (item("BALLOONS", 60, &[0xff4b4b, 0x3aa8ff]), balloons, Hang::Balloons),
-    (item("TURTLE SHELL", 120, &[0x3fae49, 0xf0d58a]), turtle, Hang::Fixed),
-    (item("WIND-UP KEY", 200, &[0xffc824]), key, Hang::Key),
-    (item("BUTTERFLY WINGS", 300, &[0xff8a1f, 0x23232b]), butterfly, Hang::Wings),
-    (item("JETPACK", 500, &[0xd9dee6, 0xe8263b]), jetpack, Hang::Fixed),
-    (item("ANGEL WINGS", 700, &[0xffffff, 0xffe9a8]), feathers, Hang::Wings),
-    (item("DRAGON WINGS", 1200, &[0xc92a3c, 0x3a1f2b]), dragon, Hang::Wings),
+    back(item("NONE", 0, &[]), |_| {}, Hang::Fixed),
+    back(item("CAPE", 0, &[0xe8263b, 0xffd22e]), cape, Hang::Cape),
+    pack(item("BACKPACK", 0, &[0x2f6bff, 0xffd22e]), backpack),
+    pack(item("SHARK FIN", 0, &[0x5f86a6, 0x2b3a4a]), shark_fin),
+    pack(item("SURFBOARD", 0, &[0xffe14d, 0xff4b4b]), surfboard),
+    pack(item("PRESENT SACK", 0, &[0xb5762f, 0xe0202f]), sack),
+    back(item("BALLOONS", 60, &[0xff4b4b, 0x3aa8ff]), balloons, Hang::Balloons),
+    pack(item("TURTLE SHELL", 120, &[0x3fae49, 0xf0d58a]), turtle),
+    back(item("WIND-UP KEY", 200, &[0xffc824]), key, Hang::Key),
+    back(item("BUTTERFLY WINGS", 300, &[0xff8a1f, 0x23232b]), butterfly, Hang::Wings),
+    pack(item("JETPACK", 500, &[0xd9dee6, 0xe8263b]), jetpack),
+    back(item("ANGEL WINGS", 700, &[0xffffff, 0xffe9a8]), feathers, Hang::Wings),
+    back(item("DRAGON WINGS", 1200, &[0xc92a3c, 0x3a1f2b]), dragon, Hang::Wings),
 ];
 
 fn v(x: f32, y: f32) -> Vec2 {
     Vec2::new(x, y)
 }
 
-// Two straps over the shoulders and down the chest
-fn straps(b: &mut Builder, paint: Paint) {
-    b.paint(paint);
+// Over the shoulders and down the chest
+pub fn straps(b: &mut Builder) {
+    b.paint(TRIM);
     sides(|s| {
         b.move_to(0.56 * s, 0.4, 0.51).block(Vec3::new(0.24, 1.16, 0.08), 0.03, 1);
         b.move_to(0.56 * s, 1.0, 0.0).block(Vec3::new(0.24, 0.08, 1.1), 0.03, 1);
@@ -86,7 +100,6 @@ fn cape(b: &mut Builder) {
 }
 
 fn backpack(b: &mut Builder) {
-    straps(b, TRIM);
     b.paint(MAIN);
     b.move_to(0.0, 0.02, BACK - 0.36).block(Vec3::new(1.5, 1.62, 0.76), 0.24, 3);
     b.paint(TRIM);
@@ -94,6 +107,7 @@ fn backpack(b: &mut Builder) {
     b.paint(MAIN.shade(FOLD));
     b.move_to(0.0, 0.42, BACK - 0.72).block(Vec3::new(1.36, 0.5, 0.16), 0.07, 1);
     b.paint(Paint::fixed(WHITE).gloss(0.4));
+    b.at(Affine3A::IDENTITY);
     let front = Sheet::flat(turned(0.0, -0.36, BACK - 0.88, Quat::from_rotation_y(PI)), 0.012);
     front.fan(b, &star(0.0, 0.0, 0.24, 5, 0.52));
     b.paint(METAL).move_to(0.0, 0.2, BACK - 0.81).block(Vec3::new(0.22, 0.14, 0.06), 0.025, 1);
@@ -102,24 +116,22 @@ fn backpack(b: &mut Builder) {
 }
 
 fn shark_fin(b: &mut Builder) {
-    straps(b, TRIM);
-    b.paint(TRIM).move_to(0.0, 0.05, BACK - 0.05).block(Vec3::new(1.1, 1.5, 0.14), 0.06, 1);
+    b.at(Affine3A::from_translation(Vec3::new(0.0, 0.05, BACK - 0.02)) * Affine3A::from_rotation_x(-FRAC_PI_2));
+    loft(b, &Ring::oval(0.95, 1.7, 2.4, 18), &[(TRIM, &[(0.0, -0.05), (0.0, 0.02), (-0.06, 0.08)])]);
     b.at(Affine3A::IDENTITY).paint(MAIN.gloss(0.6));
     sculpt(b, 16, 6, &|u, v| {
         let turn = u * TAU;
-        let long = mix(0.72, 0.1, v.powf(0.8));
-        let thick = 0.22 * (1.0 - v).powf(0.6) + 0.02;
+        let long = mix(0.76, 0.09, v.powf(0.85));
+        let thick = 0.27 * (1.0 - v).powf(0.6) + 0.03;
         // Swept back towards the feet as it rises
-        let middle = 0.12 - 0.95 * v.powf(1.6);
-        Vec3::new(turn.sin() * thick, middle + turn.cos() * long * mix(1.0, 0.8, v), BACK - 0.06 - 1.22 * v * (1.0 - 0.1 * turn.cos()))
+        let middle = 0.1 - 1.0 * v.powf(1.6);
+        Vec3::new(turn.sin() * thick, middle + turn.cos() * long, BACK - 0.06 - 1.4 * v)
     });
-    b.paint(MAIN.shade(SHADOW));
-    sides(|s| {
-        for i in 0..3 {
-            b.at(turned(0.36 * s, 0.42 - i as f32 * 0.22, BACK - 0.13, Quat::from_rotation_z(0.25 * s))).block(Vec3::new(0.24, 0.06, 0.04), 0.018, 1);
-        }
+    b.surface(16, 1, |u, w| {
+        let turn = u * TAU;
+        let r = 1.0 - w;
+        (Vec3::new(turn.sin() * 0.03 * r, -0.9 + turn.cos() * 0.09 * r, BACK - 1.46), Vec3::NEG_Z)
     });
-    b.at(Affine3A::IDENTITY);
 }
 
 fn surfboard(b: &mut Builder) {
@@ -144,14 +156,9 @@ fn surfboard(b: &mut Builder) {
     b.at(lean * turned(0.0, -1.2, -0.06, Quat::from_rotation_y(FRAC_PI_2)));
     b.extrude(&[v(0.0, -0.24), v(0.34, -0.3), v(0.3, -0.12), v(0.0, 0.18)], 0.05, 0.01);
     b.at(Affine3A::IDENTITY);
-    let band = [(0.0, -0.1), (0.075, -0.09), (0.075, 0.09), (0.0, 0.1)];
-    b.at(turned(0.0, 0.02, 0.0, Quat::from_rotation_z(-0.55)));
-    loft(b, &Ring::rect(2.24, 1.0, 0.16, 2), &[(TRIM.shade(FOLD), &band)]);
-    b.at(Affine3A::IDENTITY);
 }
 
 fn sack(b: &mut Builder) {
-    straps(b, TRIM);
     // Presents peep out of the top
     let gifts = [(-0.34, 0.98, 0.5, 0.35, TRIM), (0.3, 1.06, 0.46, -0.3, Paint::fixed(Rgb::hex(0x35b34a)).gloss(0.35))];
     for (x, y, size, turn, paint) in gifts {
@@ -196,7 +203,6 @@ fn balloons(b: &mut Builder) {
 }
 
 fn turtle(b: &mut Builder) {
-    straps(b, TRIM.shade(FOLD));
     let dome = |turn: f32, pitch: f32| {
         let n = Vec3::new(turn.cos() * pitch.cos(), turn.sin() * pitch.cos(), -pitch.sin());
         n * Vec3::new(1.02, 1.16, 0.62) + Vec3::new(0.0, -0.04, BACK - 0.04)
@@ -231,6 +237,15 @@ fn key(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
 }
 
+// Cuts an outline's corners into curves
+fn rounded(outline: &[Vec2]) -> Vec<Vec2> {
+    let count = outline.len();
+    (0..count).flat_map(|i| {
+        let (a, z) = (outline[i], outline[(i + 1) % count]);
+        [a.lerp(z, 0.25), a.lerp(z, 0.75)]
+    }).collect()
+}
+
 fn butterfly(b: &mut Builder) {
     let upper = [v(0.0, 0.06), v(0.12, -0.12), v(0.7, -0.12), v(1.32, 0.1), v(1.66, 0.62), v(1.7, 1.16), v(1.46, 1.42), v(1.05, 1.34), v(0.55, 0.96), v(0.16, 0.42)];
     let lower = [v(0.0, 0.02), v(0.1, -0.4), v(0.36, -0.98), v(0.66, -1.26), v(0.98, -1.16), v(1.16, -0.78), v(1.06, -0.3), v(0.66, 0.0)];
@@ -238,7 +253,7 @@ fn butterfly(b: &mut Builder) {
         let middle = outline.iter().copied().sum::<Vec2>() / outline.len() as f32;
         outline.iter().map(|p| middle + (*p - middle) * by).collect::<Vec<_>>()
     };
-    for outline in [&upper[..], &lower[..]] {
+    for outline in [&rounded(&upper)[..], &rounded(&lower)[..]] {
         b.paint(TRIM);
         b.extrude(outline, 0.05, 0.0);
         b.paint(MAIN.gloss(0.6));
@@ -264,14 +279,14 @@ fn feathers(b: &mut Builder) {
         let t = i as f32 / 6.0;
         let from = v(0.12 + 1.0 * t, 0.12 + 0.62 * t);
         let to = from + Vec2::from_angle(mix(-1.62, 0.25, t.powf(1.3))) * mix(0.85, 1.05, t);
-        plume(b, from, to, 0.17);
+        plume(b, from, to, 0.2);
     }
     b.paint(Paint::B.gloss(0.2));
     for i in 0..5 {
         let t = i as f32 / 4.0;
         let from = v(0.12 + 0.92 * t, 0.2 + 0.62 * t);
         let to = from + Vec2::from_angle(mix(-1.5, -0.1, t)) * mix(0.42, 0.46, t);
-        plume(b, from, to, 0.19);
+        plume(b, from, to, 0.21);
     }
     b.paint(Paint::A.gloss(0.2));
     tube(b, &[(Vec3::new(0.0, 0.06, 0.0), 0.12), (Vec3::new(0.5, 0.56, 0.0), 0.16), (Vec3::new(1.04, 0.88, 0.0), 0.13), (Vec3::new(1.3, 0.92, 0.0), 0.06)], 7);
@@ -308,7 +323,6 @@ fn dragon(b: &mut Builder) {
 }
 
 fn jetpack(b: &mut Builder) {
-    straps(b, TRIM);
     b.paint(METAL).move_to(0.0, 0.05, BACK - 0.16).block(Vec3::new(0.9, 1.0, 0.3), 0.08, 1);
     let tank = Ring::oval(0.74, 0.74, 2.0, 14);
     sides(|s| {

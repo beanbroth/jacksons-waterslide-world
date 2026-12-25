@@ -1,6 +1,6 @@
 use super::body::{limb_ring, stack, torso_ring};
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, loft, sides, star, tube, turned};
+use super::kit::{Ring, Sheet, flower, loft, sculpt, sides, star, tube, turned};
 use super::shirts::Dye;
 use crate::core::Rgb;
 use crate::render::{Builder, Paint};
@@ -115,11 +115,7 @@ fn board(b: &mut Builder) {
             let x = (t - 0.5) * 0.74;
             (v(x, -0.2), v(x, 0.06 + 0.12 * (t * PI * 2.0).sin()))
         });
-        let petals: Vec<Vec2> = (0..15).map(|p| {
-            let turn = p as f32 / 15.0 * TAU;
-            v(if i % 2 == 0 { 0.08 } else { -0.06 }, 0.56) + Vec2::from_angle(turn + i as f32) * 0.2 * (0.6 + 0.4 * (turn * 2.5).cos().abs())
-        }).collect();
-        sheet.fan(b, &petals);
+        sheet.fan(b, &flower(if i % 2 == 0 { 0.08 } else { -0.06 }, 0.56, 0.21, i as f32));
     }
 }
 
@@ -335,15 +331,15 @@ fn grass(b: &mut Builder) {
 fn tutu(b: &mut Builder) {
     band(b, CLOTH.gloss(0.5), 0.05, -1.02, -0.74);
     let ring = Ring::rect(2.0, 1.0, 0.45, 4);
-    for (layer, (y, reach, paint)) in [(-0.98, 0.56, TRIM), (-0.89, 0.62, CLOTH)].into_iter().enumerate() {
+    for (layer, (y, reach, paint)) in [(-0.94, 0.4, TRIM), (-0.8, 0.5, CLOTH)].into_iter().enumerate() {
         let frill = |u: f32, v: f32| {
             let (at, out) = ring.along(u);
             let p = at + out * reach * v;
-            Vec3::new(p.x, y - 0.1 * v * v + 0.07 * v * ((u * 18.0 + layer as f32 * 0.5) * TAU).sin(), p.y)
+            Vec3::new(p.x, y - 0.42 * v.powf(1.5) + 0.1 * v * ((u * 13.0 + layer as f32 * 0.5) * TAU).sin(), p.y)
         };
         b.paint(paint);
-        super::kit::sculpt(b, 54, 1, &|u, v| frill(u, 1.0 - v) + Vec3::Y * 0.02);
+        sculpt(b, 52, 2, &|u, v| frill(u, 1.0 - v) + Vec3::Y * 0.02);
         b.paint(paint.shade(FOLD));
-        super::kit::sculpt(b, 54, 1, &|u, v| frill(u, v) - Vec3::Y * 0.02);
+        sculpt(b, 52, 2, &|u, v| frill(u, v) - Vec3::Y * 0.02);
     }
 }

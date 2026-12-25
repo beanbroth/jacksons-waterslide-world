@@ -19,6 +19,20 @@ fn frame(at: &Affine3A, middle: Vec3, reach: f32, turn: f32, high: f32) -> View 
     View { eye, target, up: Vec3::Y, fov: FOV, focus: target, time: 0.0 }
 }
 
+// The smallest ball round an item and the head it is on
+fn with_head((middle, reach): (Vec3, f32)) -> (Vec3, f32) {
+    const HEAD: f32 = 0.82;
+    let apart = middle.length();
+    if apart + reach <= HEAD || reach == 0.0 {
+        return (Vec3::ZERO, HEAD);
+    }
+    if apart + HEAD <= reach {
+        return (middle, reach);
+    }
+    let whole = (apart + reach + HEAD) * 0.5;
+    (middle * ((whole - HEAD) / apart), whole)
+}
+
 impl Wardrobe {
     // Queues one item for its thumbnail in the menus and says where to look at it from
     pub fn icon(&self, slot: usize, item: u8, a: Rgb, b: Rgb, queue: &mut Queue) -> View {
@@ -41,15 +55,18 @@ impl Wardrobe {
             self.head(&outfit, head, queue);
             outfit.items[Wear::Hat as usize] = 0;
             self.hair(&outfit, head, queue);
-            let (middle, reach) = self.hair[outfit.item(Wear::Hair, self.hair.len())].bounds;
-            frame(head, middle * 0.8, reach.max(0.86), 0.6, 0.2)
+            let (middle, reach) = with_head(self.hair[outfit.item(Wear::Hair, self.hair.len())].bounds);
+            frame(head, middle, reach, 0.6, 0.2)
         } else if at(Wear::Hat) {
             let hat = outfit.item(Wear::Hat, HATS.len());
-            if HATS[hat].2 == Under::Covered {
-                self.head(&outfit, head, queue);
-            }
             self.hat(&outfit, head, queue);
-            let (middle, reach) = self.hats[hat].bounds;
+            // The ones with holes in look broken on nothing
+            let (middle, reach) = if hat == 0 || HATS[hat].2 == Under::Tucked {
+                self.hats[hat].bounds
+            } else {
+                self.head(&outfit, head, queue);
+                with_head(self.hats[hat].bounds)
+            };
             frame(head, middle, reach, 0.5, 0.24)
         } else if at(Wear::Shirt) {
             self.shirt(&outfit, &parts, queue);
@@ -62,6 +79,9 @@ impl Wardrobe {
             self.shoes(&outfit, left_leg, queue);
             frame(torso, Vec3::new(0.0, -2.6, 0.2), 1.12, 0.62, 0.42)
         } else if at(Wear::Back) {
+            // Turned round, so the sun is on the side that shows
+            let parts: Parts = pose.solve(Affine3A::from_rotation_y(PI));
+            let [torso, _, right_arm, _, right_leg, left_leg] = &parts;
             self.back(&outfit, torso, right_arm, [right_leg, left_leg], queue);
             let (middle, reach, turn) = self.back_frame(&outfit);
             frame(torso, middle, reach, turn, 0.2)
@@ -77,12 +97,12 @@ impl Wardrobe {
         use super::backs::{BACKS, Hang};
         let item = outfit.item(Wear::Back, BACKS.len());
         let (middle, reach) = self.backs[item].bounds;
-        match BACKS[item].2 {
-            Hang::Fixed => (middle, reach, PI - 0.6),
-            Hang::Cape => (middle + Vec3::new(0.0, 0.92, -0.5), reach, PI - 0.5),
-            Hang::Wings => (Vec3::new(0.0, 0.3 + middle.y, -0.8), 1.95, PI - 0.25),
-            Hang::Key => (Vec3::new(0.0, 0.1, -0.85), reach * 1.15, PI - 0.7),
-            Hang::Balloons => (Vec3::new(0.0, 1.62, -0.95), reach, 0.3),
+        match BACKS[item].hang {
+            Hang::Fixed => (middle, reach, 0.55),
+            Hang::Cape => (middle + Vec3::new(0.0, 0.92, -0.5), reach, 0.45),
+            Hang::Wings => (Vec3::new(0.0, 0.3 + middle.y, -0.8), 1.95, 0.25),
+            Hang::Key => (Vec3::new(0.0, 0.1, -0.85), reach * 1.15, 0.7),
+            Hang::Balloons => (Vec3::new(0.0, 1.62, -0.95), reach, PI + 0.3),
         }
     }
 }

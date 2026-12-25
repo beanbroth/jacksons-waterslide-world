@@ -1,4 +1,3 @@
-use super::backs::BACKS;
 use super::catalog::Item;
 use super::faces::FACES;
 use super::hair::HAIR;
@@ -65,7 +64,7 @@ pub fn dress(seed: u32) -> Outfit {
     wear(Wear::Shirt, named(SHIRTS, |s| &s.item, names[3]), &[], top, trim);
     wear(Wear::Pants, named(PANTS, |p| &p.item, names[4]), &[], legs, hem);
     wear(Wear::Shoes, named(SHOES, |s| &s.item, shoes), &[], hat, badge);
-    wear(Wear::Back, named(BACKS, |b| &b.0, "NONE"), &[], top, trim);
+    wear(Wear::Back, 0, &[], top, trim);
     wear(Wear::Trail, 0, &[0x2fb4ff], 0, 0xffffff);
     outfit.skin = Rgb::hex(SKINS[rng.below(SKINS.len())]);
     outfit

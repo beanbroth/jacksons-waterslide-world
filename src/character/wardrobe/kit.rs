@@ -345,6 +345,13 @@ pub fn star(x: f32, y: f32, radius: f32, points: usize, waist: f32) -> Vec<Vec2>
     }).collect()
 }
 
+pub fn flower(x: f32, y: f32, size: f32, spin: f32) -> Vec<Vec2> {
+    (0..20).map(|i| {
+        let turn = i as f32 / 20.0 * TAU;
+        Vec2::new(x, y) + Vec2::from_angle(turn + spin) * size * (0.62 + 0.38 * (turn * 2.5).cos().abs())
+    }).collect()
+}
+
 pub fn heart(x: f32, y: f32, size: f32) -> Vec<Vec2> {
     (0..24).map(|i| {
         let t = i as f32 / 24.0 * TAU;

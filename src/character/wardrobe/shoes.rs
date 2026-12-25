@@ -59,27 +59,37 @@ fn slab(b: &mut Builder, width: f32, length: f32, bands: &[(Paint, &[(f32, f32)]
     b.at(Affine3A::IDENTITY);
 }
 
-fn foot(b: &mut Builder) {
-    slab(b, 0.98, 1.12, &[(BARE, &[(-0.08, FLOOR), (0.0, -0.95), (0.0, -0.86), (-0.08, -0.76), (-0.26, -0.7)])]);
-    toes(b);
+// The dark inside of an empty shoe, hidden in the leg once worn
+fn mouth(b: &mut Builder, y: f32) {
+    let inside = MAIN.shade(Rgb::hex(0x55555f)).gloss(0.0);
+    loft(b, &Ring::rect(0.86, 0.86, 0.2, 3), &[(inside, &[(-0.02, y - 0.02), (0.0, y + 0.006)])]);
 }
 
-fn toes(b: &mut Builder) {
+fn foot(b: &mut Builder) {
+    bare(b, FLOOR);
+}
+
+// The heel closes over a trouser leg, and the instep slopes down from it to the toes
+fn bare(b: &mut Builder, low: f32) {
+    loft(b, &limb_ring(), &[(BARE, &[(-0.1, low), (0.008, low + 0.08), (0.008, -0.86), (-0.006, -0.72)])]);
+    b.at(Affine3A::from_translation(Vec3::Z * 0.26));
+    loft(b, &Ring::rect(0.97, 0.76, 0.3, 3), &[(BARE, &[(-0.08, low), (0.0, low + 0.07), (0.0, low + 0.13), (-0.08, low + 0.21), (-0.24, low + 0.28)])]);
+    toes(b, low + 0.09);
+}
+
+fn toes(b: &mut Builder, y: f32) {
     b.paint(BARE);
     for i in 0..5 {
         let x = (i as f32 - 2.0) * 0.185;
-        let size = 0.105 - (i as f32 - 2.0).abs() * 0.004;
-        b.move_to(x, -0.91, 0.62 - x.abs() * 0.22).ellipsoid(Vec3::new(size, 0.1, 0.14), 7);
+        b.move_to(x, y, 0.59 - x * x * 0.45).ellipsoid(Vec3::new(0.1, 0.09, 0.13), 7);
     }
     b.at(Affine3A::IDENTITY);
 }
 
 fn flip_flops(b: &mut Builder) {
     slab(b, 1.04, 1.34, &[(MAIN.shade(FOLD), &[(-0.05, FLOOR - 0.01), (0.0, FLOOR + 0.02), (0.0, -0.96)]), (MAIN, &[(0.0, -0.96), (0.0, -0.93), (-0.04, -0.91)])]);
-    slab(b, 0.94, 1.12, &[(BARE, &[(-0.04, -0.92), (0.0, -0.88), (0.0, -0.82), (-0.08, -0.74), (-0.26, -0.68)])]);
-    b.at(Affine3A::from_translation(Vec3::Y * 0.05));
-    toes(b);
-    b.at(Affine3A::IDENTITY).paint(MAIN);
+    bare(b, -0.93);
+    b.paint(MAIN);
     sides(|s| {
         let strap = [(0.0, -0.9, 0.7), (0.0, -0.72, 0.56), (0.24, -0.68, 0.5), (0.44, -0.78, 0.3), (0.5, -0.92, 0.1)];
         tube(b, &strap.map(|(x, y, z)| (Vec3::new(x * s, y, z), 0.055)), 6);
@@ -108,6 +118,7 @@ fn trainers(b: &mut Builder) {
         tread.boxy(b, 0.0, -y, 0.62, 0.09);
     }
     tread.fan(b, &star(0.0, -0.08, 0.17, 5, 0.5));
+    mouth(b, -0.47);
 }
 
 fn wellies(b: &mut Builder) {
@@ -120,16 +131,18 @@ fn wellies(b: &mut Builder) {
     b.paint(rubber);
     sole().fan(b, &round(0.0, -0.36, (0.3, 0.26), 12));
     sole().fan(b, &round(0.0, 0.3, (0.24, 0.18), 12));
+    mouth(b, -0.14);
 }
 
 fn socks(b: &mut Builder) {
     slab(b, 1.02, 1.18, &[(MAIN, &[(-0.1, FLOOR), (0.0, -0.94), (0.0, -0.84), (-0.08, -0.74), (-0.26, -0.68)])]);
-    b.paint(TRIM);
-    b.move_to(0.0, -0.89, 0.44).ellipsoid(Vec3::new(0.485, 0.165, 0.27), 12);
+    b.at(Affine3A::from_translation(Vec3::Z * 0.46));
+    loft(b, &Ring::rect(1.05, 0.43, 0.2, 3), &[(TRIM, &[(-0.1, FLOOR - 0.01), (0.0, -0.94), (0.0, -0.84), (-0.07, -0.73), (-0.2, -0.68)])]);
     b.at(Affine3A::IDENTITY);
     stack(b, &limb_ring(), -0.9, &[(MAIN, 0.03, -0.64), (TRIM, 0.03, -0.5), (MAIN, 0.03, -0.36), (TRIM, 0.03, -0.22), (MAIN, 0.06, -0.08)]);
     b.paint(TRIM);
     sole().fan(b, &round(0.0, 0.3, (0.32, 0.2), 12));
+    mouth(b, -0.08);
 }
 
 fn flippers(b: &mut Builder) {
@@ -139,6 +152,7 @@ fn flippers(b: &mut Builder) {
         (rubber, &[(-0.02, -0.93), (-0.03, -0.78), (-0.1, -0.68), (-0.26, -0.62)]),
     ]);
     stack(b, &limb_ring(), -0.86, &[(rubber, 0.045, -0.56), (TRIM, 0.07, -0.48)]);
+    mouth(b, -0.48);
 }
 
 // A flipper's blade is a mesh apart, hinged at the toe and reaching along +z
@@ -163,6 +177,7 @@ fn duck(b: &mut Builder) {
         tube(b, &[(Vec3::new(x * 0.3, -0.86, 0.1), 0.13), (Vec3::new(x, -0.93, z), 0.09)], 7);
     }
     stack(b, &limb_ring(), -0.98, &[(MAIN, 0.03, -0.6), (TRIM, 0.08, -0.42)]);
+    mouth(b, -0.42);
 }
 
 fn bunny(b: &mut Builder) {
@@ -173,7 +188,7 @@ fn bunny(b: &mut Builder) {
     ]);
     stack(b, &limb_ring(), -0.86, &[(fur, 0.06, -0.52), (TRIM.gloss(0.1), 0.1, -0.4)]);
     sides(|s| {
-        b.paint(fur);
+        b.at(Affine3A::IDENTITY).paint(fur);
         tube(b, &[(Vec3::new(0.19 * s, -0.62, 0.44), 0.1), (Vec3::new(0.23 * s, -0.34, 0.54), 0.13), (Vec3::new(0.27 * s, -0.08, 0.52), 0.07)], 7);
         b.paint(TRIM.gloss(0.1)).at(turned(0.232 * s, -0.33, 0.625, Quat::from_rotation_z(-0.12 * s))).ellipsoid(Vec3::new(0.065, 0.19, 0.06), 7);
         b.paint(EYE).move_to(0.2 * s, -0.72, 0.68).ellipsoid(Vec3::new(0.055, 0.065, 0.05), 7);
@@ -187,27 +202,29 @@ fn bunny(b: &mut Builder) {
     for (x, y) in [(-0.27, -0.26), (-0.1, -0.38), (0.1, -0.38), (0.27, -0.26)] {
         print.dot(b, x, y, (0.085, 0.1), 8);
     }
+    mouth(b, -0.4);
 }
 
 fn skates(b: &mut Builder) {
     slab(b, 1.02, 1.26, &[
-        (METAL, &[(-0.12, -0.92), (-0.08, -0.84), (-0.02, -0.8)]),
-        (MAIN, &[(0.0, -0.8), (0.0, -0.68), (-0.08, -0.56), (-0.26, -0.5)]),
+        (METAL, &[(-0.1, -0.84), (-0.03, -0.82), (-0.03, -0.77)]),
+        (MAIN, &[(0.0, -0.77), (0.0, -0.66), (-0.08, -0.54), (-0.26, -0.48)]),
     ]);
-    b.paint(METAL).move_to(0.0, -0.92, 0.0).block(Vec3::new(0.99, 0.2, 0.99), 0.05, 1);
+    b.paint(METAL).move_to(0.0, -0.9, 0.0).block(Vec3::new(0.985, 0.24, 0.985), 0.05, 1);
     b.at(Affine3A::IDENTITY);
     stack(b, &limb_ring(), -0.8, &[(MAIN, 0.045, -0.3), (TRIM, 0.075, -0.18)]);
-    for z in [-0.36, 0.48] {
+    for (x, z) in [(0.5, -0.34), (0.34, 0.58)] {
         sides(|s| {
-            b.paint(TRIM.gloss(0.7)).at(turned(0.37 * s, -0.875, z, Quat::from_rotation_z(FRAC_PI_2))).cylinder(0.155, 0.155, 0.24, 0.035, 12);
-            b.paint(METAL).at(turned(0.45 * s, -0.875, z, Quat::from_rotation_z(FRAC_PI_2))).cylinder(0.06, 0.06, 0.12, 0.02, 8);
+            b.paint(TRIM.gloss(0.7)).at(turned(x * s, -0.86, z, Quat::from_rotation_z(FRAC_PI_2))).cylinder(0.17, 0.17, 0.22, 0.04, 14);
+            b.paint(METAL).at(turned((x + 0.06) * s, -0.86, z, Quat::from_rotation_z(FRAC_PI_2))).cylinder(0.07, 0.07, 0.13, 0.02, 8);
         });
     }
-    b.paint(TRIM).move_to(0.0, -0.78, 0.76).block(Vec3::new(0.3, 0.16, 0.14), 0.05, 1);
+    b.paint(TRIM).move_to(0.0, -0.7, 0.72).block(Vec3::new(0.34, 0.18, 0.14), 0.05, 1);
     for (y, z) in [(-0.36, 0.53), (-0.48, 0.55)] {
         b.move_to(0.0, y, z).block(Vec3::new(0.5, 0.05, 0.05), 0.02, 1);
     }
     b.at(Affine3A::IDENTITY);
+    mouth(b, -0.18);
 }
 
 fn moon(b: &mut Builder) {
@@ -224,6 +241,7 @@ fn moon(b: &mut Builder) {
     for y in [-0.48, -0.18, 0.12, 0.36] {
         sole().boxy(b, 0.0, y, 0.72, 0.12);
     }
+    mouth(b, -0.12);
 }
 
 fn rocket(b: &mut Builder) {
@@ -246,4 +264,5 @@ fn rocket(b: &mut Builder) {
     tube(b, &[(Vec3::new(0.0, -0.76, -0.63), 0.15), (Vec3::new(0.0, -0.9, -0.69), 0.12), (Vec3::new(0.0, -1.2, -0.8), 0.0)], 8);
     b.paint(TRIM.gloss(0.8));
     sole().fan(b, &star(0.0, -0.1, 0.32, 5, 0.5));
+    mouth(b, -0.12);
 }
