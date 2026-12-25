@@ -21,6 +21,8 @@ const WIDE: f32 = 1.78;
 const FOLLOW: f32 = 0.6;
 const FOLLOW_NARROW: f32 = 0.9;
 const AHEAD: f32 = 24.0;
+// Share of a jump over the rim that the camera goes up with
+const RISE: f32 = 0.6;
 // How far the view turns from the rider's way to the road ahead
 const GLANCE: f32 = 0.7;
 const GLANCE_NARROW: f32 = 0.25;
@@ -162,12 +164,17 @@ impl Camera {
                 let f = course.frame(rider.spot);
                 (moved.project_onto_normalized(rider.along), f.pos + f.right * rider.spot.x * mix(FOLLOW, FOLLOW_NARROW, narrow) + f.up * super::BALL)
             }
+            Mode::Rim => {
+                let f = course.frame(rider.spot);
+                let over = (rider.pos - rider.ground).dot(f.up);
+                (moved.project_onto_normalized(rider.along), f.pos + f.right * rider.spot.x * mix(FOLLOW, FOLLOW_NARROW, narrow) + f.up * over * RISE)
+            }
             Mode::Fly => (moved * Vec3::new(1.0, 0.7, 1.0), rider.pos),
             Mode::Pool => (moved * Vec3::new(1.0, 0.0, 1.0), Vec3::new(rider.pos.x, course.pool.y + 0.5, rider.pos.z)),
         };
 
         let (offset, look) = match rider.mode {
-            Mode::Slide => {
+            Mode::Slide | Mode::Rim => {
                 let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.2));
                 let slope = rider.along.y.clamp(-0.6, 0.1);
                 let road = level(Self::road(course, rider) - target).normalize_or(ahead);
@@ -203,6 +210,9 @@ impl Camera {
         self.look.step(look, LOOK, dt);
         if self.was == Mode::Fly && rider.mode == Mode::Slide {
             self.thump.kick(-0.3 - 0.4 * rider.impact, THUMP);
+        }
+        if self.was == Mode::Rim && rider.mode == Mode::Slide {
+            self.thump.kick(-0.3 * rider.impact, THUMP);
         }
         self.was = rider.mode;
         let thump = self.thump.step(0.0, THUMP, dt);

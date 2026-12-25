@@ -10,8 +10,8 @@ use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject}
 const FINE: f32 = 0.004;
 const FINE_SHADOW: f32 = 0.02;
 
-// Smaller things than this many metres from middle to edge cast no shadow
-const SHADELESS: f32 = 0.3;
+// Things smaller or bigger than this many metres from middle to edge cast no shadow
+const SHADES: std::ops::RangeInclusive<f32> = 0.3..=60.0;
 
 // One version of a model and where this frame's instances of it lie in the shared buffer
 struct Model {
@@ -69,7 +69,7 @@ impl Toys {
                 let drawn = |fine: f32| copy.is_none_or(|rough| rough == (grain < fine));
                 Kept {
                     instance,
-                    casts: drawn(FINE_SHADOW) && ball.reach > SHADELESS && light.is_some_and(|l| l.sees(ball)),
+                    casts: drawn(FINE_SHADOW) && SHADES.contains(&ball.reach) && light.is_some_and(|l| l.sees(ball)),
                     shown: drawn(FINE) && camera.is_none_or(|c| c.sees(ball)),
                 }
             });

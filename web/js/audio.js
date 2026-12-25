@@ -47,6 +47,10 @@ on(EVENT.Bump, ({ a, x }) => play('bump', { volume: 0.5 + a * 0.5, pitch: 1.1 - 
 on(EVENT.Dodge, ({ a, x }) => play('dodge', { pitch: 1 + Math.min(a, 6) * 0.06, x }));
 on(EVENT.Boost, ({ x }) => play('boost', { x }));
 on(EVENT.Fly, ({ a, x }) => play('fly', { volume: 0.6 + 0.4 * Math.min(a / FAST, 1), x }));
+on(EVENT.Rim, ({ x }) => {
+  play('fly', { volume: 0.7, pitch: 1.2, x });
+  play('dodge', { x });
+});
 on(EVENT.Land, ({ a, x }) => play(a < 0.3 ? 'splash' : 'land', { volume: 0.5 + a * 0.5, x }));
 on(EVENT.Smash, ({ a, b, x }) => {
   for (const [name, pitch] of SMASHES[a] ?? []) play(name, { volume: 0.6 + b * 0.4, pitch, x });
