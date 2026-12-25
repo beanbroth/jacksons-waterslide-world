@@ -69,10 +69,11 @@ pub enum SpriteShape {
     Bubble,
     Flake,
     Glint,
+    Flame,
 }
 
-// A camera-facing quad. `axis` stretches it along a world direction, zero for a plain billboard. A flat one lies on the surface
-// whose normal is `axis` instead
+// A camera-facing quad. `axis` stretches it along a world direction, zero for a plain billboard. A flat one lies on the
+// surface whose normal is `axis` instead
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Sprite {

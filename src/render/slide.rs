@@ -36,9 +36,9 @@ impl Slide {
         attributes(gl, size_of::<SlideVertex>(), 0, &[
             (0, 3, Gl::FLOAT, false, 0),
             (1, 2, Gl::FLOAT, false, 12),
-            (2, 3, Gl::BYTE, true, 20),
+            (2, 4, Gl::BYTE, true, 20),
             (3, 4, Gl::UNSIGNED_BYTE, true, 24),
-            (4, 3, Gl::BYTE, true, 28),
+            (4, 4, Gl::BYTE, true, 28),
         ]);
         self.buffers[1] = buffer(gl, Gl::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&indices));
         gl.bind_vertex_array(None);

@@ -95,7 +95,7 @@ impl Model {
         buffer(gl, Gl::ARRAY_BUFFER, bytemuck::cast_slice(&mesh.verts));
         attributes(gl, size_of::<Vertex>(), 0, &[
             (0, 3, Gl::FLOAT, false, 0),
-            (1, 3, Gl::BYTE, true, 12),
+            (1, 4, Gl::BYTE, true, 12),
             (2, 4, Gl::UNSIGNED_BYTE, true, 16),
             (3, 4, Gl::UNSIGNED_BYTE, true, 20),
         ]);

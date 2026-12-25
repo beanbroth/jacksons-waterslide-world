@@ -1,6 +1,6 @@
-use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe};
+use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe, wardrobe::Wear};
 use crate::core::{Spring, Tune, wave};
-use crate::course::{Course, Spot, generate, mesh};
+use crate::course::{Course, Furniture, Spot, generate, mesh};
 use crate::events::Event;
 use crate::fx::Fx;
 use crate::hud::Hud;
@@ -50,6 +50,7 @@ pub struct Game {
     puppet: Puppet,
     crowd: Crowd,
     stars: Stars,
+    furniture: Furniture,
     smash: Smash,
     world: World,
     camera: Camera,
@@ -83,6 +84,7 @@ impl Game {
             puppet: Puppet::new(0),
             crowd: Crowd::new(meshes),
             stars: Stars::new(meshes),
+            furniture: Furniture::new(meshes),
             smash: Smash::new(meshes),
             world: World::new(meshes),
             camera: Camera::default(),
@@ -107,8 +109,10 @@ impl Game {
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
         self.crowd.reset(&self.course, &self.wardrobe);
         self.stars.reset(&self.course);
+        self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
         self.world.build(&self.course, &self.theme);
+        self.fx.reset();
         self.camera.cut(&self.player);
         let drive = self.drive();
         self.puppet.place(&drive);
@@ -128,7 +132,7 @@ impl Game {
     }
 
     pub fn step(&mut self, real: f32, aspect: f32) -> View {
-        let real = if self.paused { 0.0 } else { real.min(LONGEST_FRAME) };
+        let real = if self.paused { 0.0 } else { real.clamp(0.0, LONGEST_FRAME) };
         self.clock += real;
         let dt = self.fx.step(real);
         self.world.step(dt);
@@ -137,6 +141,7 @@ impl Game {
 
     fn race(&mut self, dt: f32, real: f32, aspect: f32) -> View {
         self.phase_clock += dt;
+        self.furniture.step(dt);
         if self.phase == Phase::Count {
             let left = (COUNT_SECONDS - self.phase_clock) / COUNT_SECONDS * 3.0;
             if left <= 0.0 {
@@ -169,6 +174,8 @@ impl Game {
         self.bodies.push((self.player.pos, self.player.vel));
         self.crowd.bodies(&mut self.bodies);
         self.player.speed *= self.smash.step(&self.course, &self.bodies, dt, &mut self.fx);
+        self.fx.trail(&self.course, &self.player, self.outfit.items[Wear::Trail as usize], dt);
+        self.fx.wakes(&self.bodies[1..], dt);
 
         if self.phase == Phase::Run {
             self.hud.time += dt;
@@ -190,6 +197,9 @@ impl Game {
         self.act_left -= dt;
         if self.act_left <= 0.0 {
             self.act = Act::Idle;
+        }
+        if self.screen == Screen::Wardrobe {
+            self.fx.show_off(self.outfit.items[Wear::Trail as usize], STAGE, dt);
         }
         let turn = self.turning.step(self.turn, TURN, dt);
         let root = Affine3A::from_rotation_y(turn);
@@ -231,13 +241,14 @@ impl Game {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         self.world.draw(view.eye, queue);
         self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
-        self.fx.draw(queue);
+        self.fx.draw(view, queue);
         if self.screen == Screen::Race {
             if self.player.mode == Mode::Slide {
                 queue.wake = Wake { at: self.player.pos, up: self.player.up, velocity: self.player.vel };
             }
             self.crowd.draw(&self.wardrobe, view.eye, queue);
             self.stars.draw(view.eye, queue);
+            self.furniture.draw(view.eye, queue);
             self.smash.draw(view.eye, queue);
         }
     }

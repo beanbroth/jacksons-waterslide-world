@@ -34,6 +34,11 @@ float flake(vec2 p) {
     return min(max(arm.y - 0.09, arm.x - 0.95), twig - 0.08);
 }
 
+float flame(vec2 p) {
+    p.y = p.y * 0.95 + 0.2;
+    return length(vec2(p.x * mix(1.2, 3.6, smoothstep(-0.1, 1.1, p.y)), p.y)) / 0.8;
+}
+
 // Mirrors SpriteShape in ../queue.rs. Stretched shapes keep round ends: `d` is the distance from a line, not a point
 void main() {
     highp vec2 at = vec2(vUv.x, sign(vUv.y) * max(abs(vUv.y) - vLong, 0.0));
@@ -66,10 +71,9 @@ void main() {
         c += a * a * 0.6;
         solid = 0.0;
     } else if (vShape == 5) {
-        float flip = cos(vSpin * 1.7);
-        vec2 box = abs(vec2(vUv.x / max(abs(flip), 0.15), vUv.y)) - vec2(0.5, 0.78);
+        vec2 box = abs(vec2(vUv.x, t)) - 0.85;
         a = 1.0 - smoothstep(-soft, 0.0, max(box.x, box.y));
-        c *= 0.72 + 0.45 * abs(flip);
+        c *= 0.75 + 0.4 * abs(cos(vSpin));
     } else if (vShape == 6) {
         a = (1.0 - smoothstep(0.0, 1.0, d)) * (1.0 - abs(t));
     } else if (vShape == 7) {
@@ -81,6 +85,10 @@ void main() {
         a = max(a, disc(vUv - vec2(-0.38, 0.42), 0.24, 0.12));
     } else if (vShape == 9) {
         a = 1.0 - smoothstep(-0.05, 0.02, flake(vUv));
+    } else if (vShape == 11) {
+        float edge = flame(vUv);
+        a = 1.0 - smoothstep(0.8, 1.0, edge);
+        c = mix(vec3(1.1, 0.95, 0.5), c * 1.1, smoothstep(0.1, 0.75, edge));
     } else {
         a = smoothstep(0.0, 0.5, 1.0 - sqrt(abs(vUv.x)) - sqrt(abs(vUv.y)));
         solid = 0.0;
