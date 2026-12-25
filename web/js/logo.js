@@ -199,9 +199,9 @@ export function drawIcon(pen, size, full) {
     pen.lineTo(0, 512);
     pen.fill();
   }
-  const shape = letter('J', full ? 380 : 520, RED);
+  const shape = letter('J', full ? 380 : 500, RED);
   const scale = size / 512, sheets = cut(shape, scale, -0.08), wide = sheets[0].width / scale, high = sheets[0].height / scale;
-  for (const sheet of sheets) pen.drawImage(sheet, 256 - wide / 2 + (full ? 0 : 8), 244 - high / 2, wide, high);
+  for (const sheet of sheets) pen.drawImage(sheet, 256 - wide / 2 + (full ? 0 : 8), 238 - high / 2, wide, high);
   pen.restore();
 }
 

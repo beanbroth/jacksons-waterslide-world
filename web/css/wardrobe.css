@@ -36,13 +36,13 @@
 .btn.buy { position: absolute; right: var(--right); bottom: calc(var(--bottom) + 8.4rem); padding: 0 2.4rem; font-size: 2.8rem; }
 
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
-  .closet { padding: 0 1.2rem 0.8rem; top: var(--top); }
+  .closet { --side: max(var(--left), (100vw - 200vh) / 2); padding: 0 1.2rem 0.6rem; top: var(--top); }
   .btn.tab { min-height: 4.4rem; margin-top: 0.2rem; }
   .bar { height: 5rem; }
   .bar > .name { font-size: 1.8rem; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr)); gap: 1.1rem 1rem; margin: 0 -1.2rem; padding: 0.5rem 1.2rem 1.2rem; }
-  .palette { gap: 1rem 0.8rem; padding-top: 0.9rem; }
-  .btn.swatch { height: 3rem; min-height: 3rem; }
+  .palette { gap: 1.1rem 0.8rem; padding-top: 0.8rem; }
+  .btn.swatch { height: 3.3rem; min-height: 3.3rem; }
   .skins > .swatch { height: 4.6rem; }
   .btn.done, .btn.buy { min-height: 4.8rem; font-size: 2.2rem; padding: 0 1.8rem; }
   .btn.buy { bottom: calc(var(--bottom) + 7rem); }
@@ -59,7 +59,7 @@
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
   .btn.buy { width: 20rem; margin-right: -10rem; min-height: 4.6rem; font-size: 2.2rem; bottom: calc(47vh + 1.2rem); }
   .bar { height: 5rem; }
-  .palette { gap: 0.9rem 0.8rem; padding-top: 0.8rem; }
-  .btn.swatch { min-height: 3rem; height: 3rem; }
+  .palette { gap: 1.1rem 0.8rem; padding-top: 0.8rem; }
+  .btn.swatch { min-height: 3.3rem; height: 3.3rem; }
   .skins > .swatch { height: 4.6rem; }
 }
