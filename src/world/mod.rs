@@ -49,7 +49,7 @@ impl World {
             clock: 0.0,
             things: Vec::new(),
             pieces: Vec::new(),
-            stage: Stage::new(library),
+            stage: Stage::new(library, meshes),
             lagoon: Lagoon::default(),
             land: LandMap::default(),
             fan: Fan::new(meshes),
@@ -79,7 +79,7 @@ impl World {
 
     pub fn draw(&self, view: &View, wardrobe: &Wardrobe, queue: &mut Queue) {
         if queue.staged {
-            return self.stage.draw(self.clock, view, queue);
+            return self.stage.draw(&self.models, self.clock, view, queue);
         }
         let models = self.models.of(self.theme.scene);
         self.things.iter().for_each(|t| t.draw(models, &self.theme, self.clock, view, queue));

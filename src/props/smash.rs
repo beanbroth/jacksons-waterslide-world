@@ -1,12 +1,11 @@
 use super::bodies::{Bodies, Body, Feel};
-use super::models::{Models, Piece};
-use super::toys::{BALLOON_SWAY, CHIPS, PIECES, TOYS, tints};
+use super::toys::{BALLOON_SWAY, BITS, Burst, FLURRY, PIECES, Piece, SPOUT, TOYS, tints};
 use crate::core::color::{STAR_GOLD, WHITE};
 use crate::core::{Rgb, ramp, wave};
 use crate::course::{Course, PropKind};
 use crate::events::Event;
-use crate::fx::Fx;
-use crate::render::{Meshes, Queue};
+use crate::fx::{Fx, Look};
+use crate::render::{Library, MeshId, Model, Queue};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 
 // Metres round a rider's middle that knock things over
@@ -30,6 +29,11 @@ const MOST_TOLL: f32 = 0.12;
 const TOLL_REST: f32 = 0.25;
 const MOST_EVENTS: usize = 3;
 const FULL_STACK: f32 = 9.0;
+// A broken hydrant's water: how long it spouts, the drops a second and how fast they go up
+const SPOUTS: usize = 4;
+const SPOUT_LASTS: f32 = 2.5;
+const SPOUT_RATE: f32 = 90.0;
+const SPOUT_SPEED: f32 = 11.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum State {
@@ -42,7 +46,10 @@ enum State {
 // A thing standing in its stack
 struct Prop {
     kind: PropKind,
+    mesh: MeshId,
     middle: Vec3,
+    // Height of its middle over its base
+    stands: f32,
     turn: Quat,
     up: Vec3,
     scale: f32,
@@ -56,9 +63,14 @@ struct Prop {
 impl Prop {
     // The larger of how wide and how tall it is from its middle. A balloon's string does not count
     fn half(&self) -> f32 {
-        let toy = &TOYS[self.kind as usize];
-        toy.feel.radius.max(toy.middle.min(0.6)) * self.scale
+        TOYS[self.kind as usize].feel.radius.max(self.stands.min(0.6)) * self.scale
     }
+}
+
+struct Spout {
+    at: Vec3,
+    up: Vec3,
+    left: f32,
 }
 
 struct Stack {
@@ -85,24 +97,29 @@ struct Moment {
 }
 
 pub struct Smash {
-    models: Models,
+    // By PropKind, then by look
+    whole: Vec<Vec<Model>>,
+    pieces: Vec<MeshId>,
     props: Vec<Prop>,
     // Pairs that touch
     links: Vec<(u16, u16)>,
     stacks: Vec<Stack>,
     bodies: Bodies,
+    spouts: Vec<Spout>,
     toll: f32,
     clock: f32,
 }
 
 impl Smash {
-    pub fn new(meshes: &mut Meshes) -> Self {
+    pub fn new(library: &Library) -> Self {
         Self {
-            models: Models::new(meshes),
+            whole: TOYS.iter().map(|t| t.models.iter().map(|m| library.get(m)).collect()).collect(),
+            pieces: PIECES.iter().map(|p| library.get(p.0).mesh).collect(),
             props: Vec::new(),
             links: Vec::new(),
             stacks: Vec::new(),
             bodies: Bodies::new(),
+            spouts: Vec::with_capacity(SPOUTS),
             toll: 0.0,
             clock: 0.0,
         }
@@ -110,26 +127,31 @@ impl Smash {
 
     pub fn reset(&mut self, course: &Course) {
         self.bodies.live.clear();
+        self.spouts.clear();
         self.toll = 0.0;
         self.props = course
             .props
             .iter()
-            .enumerate()
-            .map(|(i, p)| {
+            .map(|p| {
                 let f = course.frame(p.spot);
+                let looks = &self.whole[p.kind as usize];
+                let model = looks[p.look % looks.len()];
+                let stands = -model.low.y;
                 let up = f.normal(p.spot.x);
                 // Faces the riders coming at it. `yaw` is a heading in the world, the slide's own plus a little
                 let out = (-f.tangent).reject_from_normalized(up).normalize_or(Vec3::Z);
                 let stand = Quat::from_mat3(&Mat3::from_cols(up.cross(out), up, out));
                 Prop {
                     kind: p.kind,
-                    middle: p.pos + up * TOYS[p.kind as usize].middle * p.scale,
+                    mesh: model.mesh,
+                    middle: p.pos + up * stands * p.scale,
+                    stands,
                     turn: stand * Quat::from_rotation_y(p.yaw - f.tangent.x.atan2(f.tangent.z)),
                     up,
                     scale: p.scale,
                     lane: p.spot.lane,
                     s: p.spot.s,
-                    tints: tints(p.kind, i),
+                    tints: tints(p.kind, p.look),
                     stack: 0,
                     state: State::Asleep,
                 }
@@ -153,9 +175,7 @@ impl Smash {
                 }
             }
         }
-        self.stacks = (0..stack.len())
-            .map(|i| Stack { size: stack.iter().filter(|s| **s == i).count(), struck: false })
-            .collect();
+        self.stacks = (0..stack.len()).map(|i| Stack { size: stack.iter().filter(|s| **s == i).count(), struck: false }).collect();
         for (prop, stack) in props.iter_mut().zip(stack) {
             prop.stack = stack;
         }
@@ -163,7 +183,9 @@ impl Smash {
 
     // `bodies` are the riders' middles and velocities, the player first. Returns the share of speed the player keeps
     pub fn step(&mut self, course: &Course, bodies: &[(Vec3, Vec3)], dt: f32, fx: &mut Fx) -> f32 {
-        let Some(&player) = bodies.first() else { return 1.0 };
+        let Some(&player) = bodies.first() else {
+            return 1.0;
+        };
         if dt <= 0.0 {
             return 1.0;
         }
@@ -181,6 +203,15 @@ impl Smash {
             keep *= 1.0 - taken;
         }
         self.bodies.step(course, dt);
+        for spout in &mut self.spouts {
+            let drops = SPOUT_RATE * dt * (spout.left / SPOUT_LASTS) + fx.rng.unit();
+            for _ in 0..drops as usize {
+                let vel = spout.up * SPOUT_SPEED * fx.rng.range(0.75, 1.1) + fx.rng.ball() * 1.6;
+                fx.particles.add(&SPOUT, spout.at, vel, &mut fx.rng);
+            }
+            spout.left -= dt;
+        }
+        self.spouts.retain(|s| s.left > 0.0);
         let ahead = player.1.normalize_or(Vec3::ZERO);
         for body in &mut self.bodies.live {
             if !body.fading() && body.pos.y < course.pool.y {
@@ -202,7 +233,9 @@ impl Smash {
     // Things whose neighbours have gone follow them a beat later
     fn wake(&mut self, player: (Vec3, Vec3), dt: f32, fx: &mut Fx) {
         for i in 0..self.props.len() {
-            let State::Waking { wait, push } = self.props[i].state else { continue };
+            let State::Waking { wait, push } = self.props[i].state else {
+                continue;
+            };
             if wait > dt {
                 self.props[i].state = State::Waking { wait: wait - dt, push };
                 continue;
@@ -228,7 +261,7 @@ impl Smash {
             let off = prop.middle - (pos - ahead * back);
             let toy = &TOYS[prop.kind as usize];
             // Anywhere from its middle down to its base, so sliding under a balloon takes its string
-            let below = off.dot(prop.up).clamp(0.0, toy.middle * prop.scale);
+            let below = off.dot(prop.up).clamp(0.0, prop.stands * prop.scale);
             let reach = toy.feel.radius * prop.scale + RIDER;
             if (off - prop.up * below).length_squared() > reach * reach {
                 continue;
@@ -298,19 +331,31 @@ impl Smash {
             s: prop.s,
             left: fx.rng.range(LASTS.0, LASTS.1),
             rest: REST,
-            mesh: self.models.whole[kind as usize],
+            mesh: prop.mesh,
             tints: prop.tints,
             whole: Some(kind),
         };
         if near {
-            self.dress(kind, &body, push, fx);
+            dress(kind, &body, push, fx);
+        }
+        if matches!(toy.burst, Burst::Spout) {
+            if self.spouts.len() == SPOUTS {
+                self.spouts.remove(0);
+            }
+            self.spouts.push(Spout { at: middle - up * prop.stands * prop.scale, up, left: SPOUT_LASTS });
         }
         if kind != PropKind::Balloon && !(breaks && self.shatter(kind, body, vel, fx)) {
             self.bodies.add(body);
         }
         for k in 0..self.links.len() {
             let (a, b) = self.links[k];
-            let other = if a as usize == i { b } else if b as usize == i { a } else { continue };
+            let other = if a as usize == i {
+                b
+            } else if b as usize == i {
+                a
+            } else {
+                continue;
+            };
             let next = &mut self.props[other as usize];
             if next.state != State::Asleep {
                 continue;
@@ -323,49 +368,26 @@ impl Smash {
 
     // Swaps a thing for its pieces. False for the kinds that do not break
     fn shatter(&mut self, kind: PropKind, body: Body, vel: Vec3, fx: &mut Fx) -> bool {
-        let parts: &[(Piece, usize)] = match kind {
-            PropKind::Crate => &[(Piece::Plank, 5), (Piece::Post, 3)],
-            PropKind::Barrel => &[(Piece::Stave, 6), (Piece::Hoop, 2)],
-            PropKind::Present => &[(Piece::Lid, 1), (Piece::Side, 3)],
-            _ => return false,
-        };
+        let parts = TOYS[kind as usize].parts;
         for &(piece, count) in parts {
             for _ in 0..count {
                 let out = fx.rng.ball();
-                let lift = if piece == Piece::Lid { 7.0 } else { 0.0 };
+                let lift = if matches!(piece, Piece::Lid | Piece::Parasol) { 7.0 } else { 0.0 };
                 self.bodies.add(Body {
                     pos: body.pos + out * 0.35 * body.scale,
                     vel: vel * fx.rng.range(0.85, 1.1) + out * 7.0 + Vec3::Y * lift,
                     spin: fx.rng.ball() * 22.0,
-                    feel: Feel { radius: PIECES[piece as usize], mass: 0.3, bounce: 0.45, grip: 0.5, drag: 0.15 },
+                    feel: Feel { radius: PIECES[piece as usize].1, mass: 0.3, bounce: 0.45, grip: 0.5, drag: 0.15 },
                     left: fx.rng.range(1.3, 2.4),
                     rest: REST * 3.0,
-                    mesh: self.models.pieces[piece as usize],
+                    mesh: self.pieces[piece as usize],
+                    tints: if piece == Piece::Leaf { tints(kind, fx.rng.below(99)) } else { body.tints },
                     whole: None,
                     ..body
                 });
             }
         }
-        true
-    }
-
-    // The particles a kind of thing goes off with
-    fn dress(&self, kind: PropKind, body: &Body, push: Vec3, fx: &mut Fx) {
-        let (at, carry) = (body.pos, push * 0.85);
-        match kind {
-            PropKind::Crate | PropKind::Barrel => {
-                for _ in 0..7 {
-                    fx.particles.add(&CHIPS, at, carry + fx.rng.ball() * 7.0 + Vec3::Y * 3.0, &mut fx.rng);
-                }
-            }
-            PropKind::Present => {
-                fx.confetti(at, carry + Vec3::Y * 5.0, 0.3);
-                fx.sparkle(at, carry, STAR_GOLD, 0.4);
-            }
-            PropKind::Balloon => fx.pop(at, carry * 0.8, body.tints[0]),
-            PropKind::Pin => fx.sparkle(at, carry, WHITE, 0.1),
-            _ => {}
-        }
+        !parts.is_empty()
     }
 
     // Everything the player hit this step, as one blow: events, a wallop, a held breath and a shake
@@ -404,13 +426,13 @@ impl Smash {
                 // Sways about the foot of its string
                 let sway = |hz: f32, apart: f32| wave(self.clock * hz + i as f32 * apart) * BALLOON_SWAY;
                 let lean = Quat::from_scaled_axis(Vec3::new(sway(0.31, 0.21), 0.0, sway(0.43, 0.37)));
-                let string = prop.up * TOYS[prop.kind as usize].middle * prop.scale;
+                let string = prop.up * prop.stands * prop.scale;
                 at = at - string + lean * string;
                 turn = lean * turn;
             }
             let size = prop.scale * ramp(FAR, FAR * 0.9, far.sqrt());
             let place = Affine3A::from_scale_rotation_translation(Vec3::splat(size), turn, at);
-            queue.push(self.models.whole[prop.kind as usize], place, prop.tints[0], prop.tints[1]);
+            queue.push(prop.mesh, place, prop.tints[0], prop.tints[1]);
         }
         for body in &self.bodies.live {
             let size = body.size() * ramp(CLOSE.0, CLOSE.1, body.pos.distance(eye));
@@ -420,11 +442,37 @@ impl Smash {
     }
 }
 
+// The particles a kind of thing goes off with
+fn dress(kind: PropKind, body: &Body, push: Vec3, fx: &mut Fx) {
+    let (at, carry) = (body.pos, push * 0.85);
+    let mut throw = |look: &Look, count: usize, wide: f32| {
+        for _ in 0..count {
+            fx.particles.add(look, at, carry + fx.rng.ball() * wide + Vec3::Y * 3.0, &mut fx.rng);
+        }
+    };
+    match TOYS[kind as usize].burst {
+        Burst::Quiet => {}
+        Burst::Bits(colors) => throw(&Look { colors, ..BITS }, 8, 7.0),
+        Burst::Spout => throw(&SPOUT, 24, 6.0),
+        Burst::Snow => {
+            throw(&FLURRY, 12, 6.0);
+            fx.poof(at, carry, WHITE, 0.6);
+        }
+        Burst::Party => {
+            fx.confetti(at, carry + Vec3::Y * 5.0, 0.3);
+            fx.sparkle(at, carry, STAR_GOLD, 0.4);
+        }
+        Burst::Pop => fx.pop(at, carry * 0.8, body.tints[0]),
+        Burst::Glint(color) => fx.sparkle(at, carry, color, 0.1),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::course::{PropSpot, Spot, generate::generate};
     use crate::events::EVENT_FLOATS;
+    use crate::render::Meshes;
 
     fn stacked(count: usize) -> Course {
         let mut course = generate(1);
@@ -433,7 +481,7 @@ mod tests {
             .map(|i| {
                 let kind = [PropKind::Crate, PropKind::BeachBall, PropKind::Present, PropKind::Barrel][i % 4];
                 let (x, high) = ((i % 5) as f32 - 2.0, (i / 5) as f32);
-                PropSpot { kind, pos: f.point(x) + f.up * high, yaw: 0.0, scale: 1.0, spot: Spot { lane: 0, s: 60.0, x } }
+                PropSpot { kind, pos: f.point(x) + f.up * high, yaw: 0.0, scale: 1.0, spot: Spot { lane: 0, s: 60.0, x }, look: i }
             })
             .collect();
         course
@@ -443,7 +491,7 @@ mod tests {
     fn a_whole_stack_goes_and_the_player_barely_slows() {
         for dt in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 20.0] {
             let course = stacked(15);
-            let mut smash = Smash::new(&mut Meshes::default());
+            let mut smash = Smash::new(&Library::from_disk(&mut Meshes::default()));
             smash.reset(&course);
             let mut fx = Fx::default();
             let (mut s, mut speed, mut told) = (30.0, 26.0, 0);
@@ -469,7 +517,7 @@ mod tests {
         let mut course = stacked(1);
         course.props[0].kind = PropKind::Balloon;
         course.props[0].pos = course.lanes[0].frame(60.0).pos;
-        let mut smash = Smash::new(&mut Meshes::default());
+        let mut smash = Smash::new(&Library::from_disk(&mut Meshes::default()));
         smash.reset(&course);
         let f = course.lanes[0].frame(60.0);
         smash.step(&course, &[(f.pos + f.up * 0.45, f.tangent * 26.0)], 1.0 / 60.0, &mut Fx::default());
