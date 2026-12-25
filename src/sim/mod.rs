@@ -1,13 +1,21 @@
 mod camera;
 mod crowd;
+mod flight;
+mod pilot;
 mod rider;
+mod swivel;
+#[cfg(test)]
+mod tests;
 
 pub use camera::{Camera, aim};
-pub use crowd::Crowd;
-pub use rider::{Mode, Rider};
+pub use crowd::{Crowd, RACERS};
+pub use flight::Flight;
+pub use pilot::Pilot;
+pub use rider::{BALL, Mode, Rider};
+pub use swivel::Swivel;
 
-// The player's hand: `axis` is held keys, -1 to 1, and `drag` how far a finger moved since last frame as a share of
-// the screen's short side
+// The player's hand: `axis` is held keys, -1 to 1. `drag` is how far a finger moved since last frame, as a share of the
+// screen's short side from the page and in metres across the slide once `Camera::span` has scaled it for the rider
 #[derive(Clone, Copy, Default)]
 pub struct Input {
     pub axis: f32,
