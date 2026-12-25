@@ -21,18 +21,16 @@ const SURF: Look = Look { size: (0.7, 1.3), life: (1.2, 1.8), gravity: 0.0, drag
 #[derive(Default)]
 pub struct Finale {
     at: Vec3,
-    ahead: Vec3,
     clock: f32,
     running: bool,
     carry: f32,
 }
 
 impl Fx {
-    // Into the lagoon. `vel` is how the rider came in
-    pub fn big_splash(&mut self, at: Vec3, vel: Vec3) {
-        let ahead = Vec3::new(vel.x, 0.0, vel.z).normalize_or(Vec3::NEG_Z);
+    // Into the lagoon
+    pub fn big_splash(&mut self, at: Vec3) {
         let at = Vec3::new(at.x, 0.0, at.z);
-        self.finale = Finale { at, ahead, clock: 0.0, running: true, carry: 0.0 };
+        self.finale = Finale { at, clock: 0.0, running: true, carry: 0.0 };
         for i in 0..CROWN {
             let turn = Vec2::from_angle((i as f32 + self.rng.unit()) / CROWN as f32 * TAU);
             let out = Vec3::new(turn.x, 0.0, turn.y);
@@ -58,7 +56,7 @@ impl Fx {
         if !self.finale.running {
             return;
         }
-        let Finale { at, ahead, clock: before, .. } = self.finale;
+        let Finale { at, clock: before, .. } = self.finale;
         let now = before + dt;
         self.finale.clock = now;
         self.finale.running = now < LENGTH;
@@ -78,6 +76,8 @@ impl Fx {
                 self.particles.add(&SHEET, at + self.rng.ball() * 0.6, loose, &mut self.rng);
             }
         }
+        // Either side of the splash and behind it as the camera sees it now, for it swings round the pool
+        let ahead = self.looking.with_y(0.0).normalize_or(Vec3::NEG_Z);
         let side = ahead.cross(Vec3::Y);
         for (i, _) in CANNONS.iter().enumerate().filter(|(_, t)| reached(**t)) {
             let way = if i % 2 == 0 { 1.0 } else { -1.0 };

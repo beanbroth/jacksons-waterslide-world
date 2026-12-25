@@ -79,6 +79,10 @@ impl App {
         self.game.paused = paused;
     }
 
+    pub fn shake(&mut self, on: bool) {
+        self.game.fx.shake.off = !on;
+    }
+
     pub fn steer(&mut self, axis: f32) {
         self.game.steering.axis = axis.clamp(-1.0, 1.0);
     }

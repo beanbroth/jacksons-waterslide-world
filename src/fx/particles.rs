@@ -57,20 +57,6 @@ impl Look {
     };
 }
 
-#[derive(Clone, Copy)]
-pub struct Burst {
-    pub shape: SpriteShape,
-    pub color: Rgb,
-    pub count: usize,
-    pub speed: f32,
-    // Added to every particle's own random speed
-    pub push: Vec3,
-    pub size: f32,
-    pub life: f32,
-    pub gravity: f32,
-    pub stretch: f32,
-}
-
 pub struct Particles {
     live: Vec<Particle>,
     // Fewer on slow devices. Past it the oldest are replaced
@@ -87,21 +73,6 @@ impl Default for Particles {
 }
 
 impl Particles {
-    pub fn burst(&mut self, at: Vec3, b: Burst, rng: &mut Rng) {
-        let look = Look {
-            shape: b.shape,
-            size: (b.size * 0.6, b.size * 1.3),
-            life: (b.life * 0.6, b.life * 1.2),
-            gravity: b.gravity,
-            stretch: b.stretch,
-            spin: 6.0,
-            ..Look::PLAIN
-        };
-        for _ in 0..b.count {
-            self.tinted(&look, b.color, at, b.push + rng.ball() * b.speed, rng);
-        }
-    }
-
     pub fn add(&mut self, look: &Look, at: Vec3, vel: Vec3, rng: &mut Rng) {
         let color = look.colors.get(rng.below(look.colors.len())).copied().unwrap_or(WHITE);
         self.tinted(look, color, at, vel, rng);

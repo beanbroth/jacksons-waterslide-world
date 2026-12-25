@@ -58,7 +58,7 @@ const fn trousers(item: Item, leg: fn(&mut Builder), waist: Waist) -> Pants {
 }
 
 pub const PANTS: &[Pants] = &[
-    shorts(item("SWIM TRUNKS", 0, &[0x1f6fff, 0xffffff]), trunks),
+    Pants { dye: Dye::MainSkin, shell: false, ..shorts(item("SWIM TRUNKS", 0, &[0x1f6fff, 0xffffff]), trunks) },
     shorts(item("BOARD SHORTS", 0, &[0x12b5a6, 0xffe14d]), board),
     trousers(item("JEANS", 0, &[0x3465b5, 0xc9dcf5]), jeans, Waist::Belt),
     trousers(item("JOGGERS", 0, &[0x2b2f3a, 0xffffff]), joggers, Waist::Cord),
@@ -84,13 +84,9 @@ fn baggy(b: &mut Builder, low: f32, hem: Paint) {
     hoop(b, &limb_ring(), &[(hem, &cuff), (CLOTH, &leg)]);
 }
 
+// One mesh with the leg in it, since most of the crowd wears these: the accent is all on the waistband
 fn trunks(b: &mut Builder) {
-    baggy(b, -0.02, TRIM);
-    b.paint(TRIM);
-    let [_, left, _, right] = faces(BAGGY);
-    for sheet in [left, right] {
-        sheet.boxy(b, 0.0, 0.5, 0.2, 0.84);
-    }
+    stack(b, &limb_ring(), -1.0, &[(BARE, 0.0, 0.0), (CLOTH.shade(FOLD), BAGGY + 0.03, 0.12), (CLOTH, BAGGY, 1.0)]);
 }
 
 fn board(b: &mut Builder) {
@@ -258,7 +254,8 @@ fn band(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
 }
 
 fn cord(b: &mut Builder) {
-    band(b, CLOTH, 0.055, -1.02, -0.78);
+    let (cloth, piping) = ([(-0.005, -1.02), (0.055, -0.995), (0.055, -0.86)], [(0.065, -0.86), (0.065, -0.795), (-0.005, -0.77)]);
+    hoop(b, &torso_ring(), &[(CLOTH, &cloth), (TRIM, &piping)]);
     b.paint(TRIM);
     b.move_to(0.0, -0.89, FRONT + 0.07).ellipsoid(Vec3::new(0.06, 0.055, 0.05), 5);
     sides(|s| {

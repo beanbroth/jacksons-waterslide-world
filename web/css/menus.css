@@ -1,0 +1,86 @@
+/* The logo's canvas is wider than its holder, so letters can jump past the edge */
+.logo { position: relative; width: var(--logo); aspect-ratio: 1240 / 690; }
+.logo > canvas { display: block; position: absolute; }
+
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3rem; background: radial-gradient(circle at 50% 40%, #a5e2ff, #6cc6f0 45%, #37aef0); --logo: min(88vw, 52rem, 100vh); }
+.loading-bar { width: min(60vw, 28rem); height: 2rem; border-radius: 1rem; background: var(--dark); box-shadow: 0 0 0 0.3rem var(--line), 0 0.4rem 0 0.3rem var(--line); overflow: hidden; }
+.loading-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(var(--yellow) 45%, #ffc22e 45%); transform: translateX(-100%); }
+#sorry { max-width: 34rem; padding: 1.4rem 2rem; border-radius: var(--r-sheet); background: var(--dark); box-shadow: 0 0.5rem 0 var(--line); font-size: 1.8rem; text-align: center; }
+
+/* The wave that covers a change of place: its body is a screen and a half high, foam on top and bottom */
+#wipe { --foam: 7rem; position: fixed; left: 0; right: 0; top: calc(-1 * var(--foam)); height: calc(100% + 2 * var(--foam)); transform: translateY(100%); background: linear-gradient(#59c8ff, #2f9ff0, #59c8ff); will-change: transform; }
+#wipe::before, #wipe::after { content: ''; position: absolute; left: 0; right: 0; height: 4rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V22C20 22 28 4 50 4s28 20 46 20 18-14 34-14 18 12 30 12v18z' fill='%23fff'/%3E%3Cpath d='M0 40V32C20 32 28 15 50 15s28 20 46 20 18-14 34-14 18 11 30 11v8z' fill='%2359c8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 16rem 100%; }
+#wipe::before { bottom: calc(100% - 1px); }
+#wipe::after { top: calc(100% - 1px); rotate: 180deg; }
+#air, #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.flier { position: absolute; left: 0; top: 0; will-change: transform; }
+.sticker { position: absolute; left: 0; top: 0; will-change: transform; }
+
+/* Title: a column on the left of a wide screen, a stack at the bottom of a tall one */
+.purse { position: absolute; top: var(--top); right: var(--right); display: flex; gap: 1.2rem; }
+.column { --side: max(var(--left), (100vw - 180vh) / 2); position: absolute; left: var(--side); top: var(--top); bottom: var(--bottom); display: flex; flex-direction: column; justify-content: center; gap: 2.4rem; pointer-events: none; --logo: min(45vw, 46rem, (100vh - 2 * var(--gap) - 21rem) * 1.75); }
+.column > * { pointer-events: auto; }
+.menu-list { display: flex; flex-direction: column; align-items: flex-start; gap: 1.7rem; }
+.menu-list .btn { width: 26rem; justify-content: flex-start; padding: 0 2rem; gap: 1.2rem; transform-origin: left center; }
+.menu-list .btn.play { min-height: 6rem; }
+.menu-list .play > .icon { font-size: 2.4rem; }
+.menu-list .btn.menu { min-height: 4.8rem; }
+/* Keeps the pointer on a button that has slid right */
+.menu-list .btn::after { left: -1.6rem; }
+
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .column { gap: 1.4rem; --logo: min(46vw, (100vh - 2 * var(--gap) - 19rem) * 1.75); }
+  .menu-list { gap: 1.4rem; }
+  .menu-list .btn { width: 23rem; }
+  .menu-list .btn.play { min-height: 5.2rem; font-size: 2.8rem; }
+  .menu-list .btn.menu { min-height: 4.4rem; }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  #title .purse { left: var(--left); justify-content: space-between; }
+  .column { left: var(--left); right: var(--right); top: auto; align-items: center; gap: 1.6rem; --logo: min(84vw, 44rem, (48vh - var(--bottom) - 15.6rem) * 1.8); }
+  .menu-list { width: 100%; max-width: 44rem; flex-flow: row wrap; gap: 1.7rem 1.4rem; }
+  .menu-list .btn { flex: 1 1 0; width: auto; justify-content: center; gap: 0.8rem; padding: 0 0.8rem; transform-origin: center; }
+  .menu-list .btn.play { flex: 1 0 100%; min-height: 6.4rem; }
+  .menu-list .btn.menu { font-size: 2rem; letter-spacing: 0.05rem; }
+}
+
+.middle { display: flex; align-items: center; justify-content: center; padding: var(--top) var(--right) var(--bottom) var(--left); }
+
+.sheet { width: min(100%, 52rem); max-height: 100%; padding: 2rem 2.4rem 2.2rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.sheet h2 { font-weight: 400; margin-bottom: 0.4rem; }
+.setting { display: flex; align-items: center; gap: 1.2rem; min-height: 5.2rem; border-bottom: 1px solid var(--rule); }
+.setting > .icon { font-size: 2rem; color: var(--soft); }
+.setting > .label { flex: 1 1 auto; }
+.setting > .slider { flex: 0 1 24rem; }
+.setting > .switch { margin-right: 0.2rem; }
+.kinds { display: flex; gap: 0.8rem; }
+.btn.kind { --drop: 0.3rem; padding: 0 1.2rem; font-size: 1.6rem; }
+.foot { display: flex; justify-content: space-between; gap: 1.2rem; margin-top: 1.4rem; }
+.btn.back { min-width: 12rem; }
+.btn.reset { font-size: 1.5rem; padding: 0 1.4rem; }
+
+@media (max-width: 480px) {
+  .sheet { padding: 1.8rem 1.6rem; }
+  .setting { flex-wrap: wrap; gap: 0.2rem 1rem; padding: 0.7rem 0; }
+  .setting > .slider { flex: 0 1 16rem; }
+  .setting > .kinds { flex: 1 0 100%; padding: 0.8rem 0 0.7rem; }
+  .kinds > .btn { flex: 1; }
+  .btn.back { min-width: 0; flex: 1; }
+}
+@media (max-height: 480px) {
+  .sheet { padding: 1.2rem 2rem 1.4rem; gap: 0; width: min(100%, 60rem); }
+  .sheet h2 { font-size: 2.4rem; margin: 0; }
+  .setting { min-height: 4.6rem; }
+  .foot { margin-top: 1rem; }
+}
+
+.pause-column { display: flex; flex-direction: column; align-items: center; gap: 2.2rem; }
+.pause-column h2 { font-weight: 400; }
+.buttons { display: flex; flex-direction: column; gap: 1.4rem; }
+.buttons .btn { width: 26rem; min-height: 5rem; justify-content: flex-start; padding: 0 2rem; gap: 1.2rem; }
+@media (max-height: 480px) {
+  .pause-column { gap: 1.8rem; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; }
+  .buttons .btn { width: 22rem; }
+}
