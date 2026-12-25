@@ -34,7 +34,7 @@ const PALETTES: [[u32; 4]; 10] = [
     [0x12b5c9, 0xff6f5c, 0xffd22e, 0x12889e],
 ];
 
-fn named<T>(list: &[T], item: impl Fn(&T) -> &Item, name: &str) -> u8 {
+pub fn named<T>(list: &[T], item: impl Fn(&T) -> &Item, name: &str) -> u8 {
     list.iter().position(|t| item(t).name == name).unwrap_or(0) as u8
 }
 

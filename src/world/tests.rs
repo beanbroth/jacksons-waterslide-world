@@ -16,6 +16,8 @@ const ABOVE: f32 = 12.0;
 const FLIGHT_ROOM: f32 = 4.0;
 const MOST_TRIANGLES: usize = 40_000;
 const MOST_MODELS: usize = 35;
+// With a hole to look down
+const HOLE_MODELS: usize = 50;
 
 fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     let mut meshes = Meshes::default();
@@ -133,12 +135,13 @@ fn the_view_stays_in_budget() {
             let (turn, spot) = (i as f32 * TAU / 16.0, course.pool + Vec3::X * (i / 16) as f32 * 5.0);
             look(spot + Vec3::new(turn.sin() * 6.0, 3.0, turn.cos() * 6.0), spot)
         });
+        let most = if course.hole.is_some() { HOLE_MODELS } else { MOST_MODELS };
         for view in ride.chain(swim) {
             queue.clear();
             world.draw(&view, &wardrobe, &mut queue);
             let models = drawn(&queue, &meshes, &view);
             let triangles: usize = models.iter().map(|(_, count, size)| count * size).sum();
-            assert!(triangles < MOST_TRIANGLES && models.len() <= MOST_MODELS, "level {level} from {}: {triangles} triangles in {} models", view.eye, models.len());
+            assert!(triangles < MOST_TRIANGLES && models.len() <= most, "level {level} from {}: {triangles} triangles in {} models", view.eye, models.len());
         }
     }
 }

@@ -1,19 +1,21 @@
 use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe, wardrobe::Wear};
 use crate::core::{Spring, Tune, wave};
-use crate::course::{Course, Furniture, Spot, generate, mesh};
+use crate::course::{Course, Furniture, Hole, Spot, generate, mesh};
 use crate::events::Event;
-use crate::fx::Fx;
+use crate::fx::{Fx, dizzy};
 use crate::hud::Hud;
 use crate::props::{Smash, Stars};
 use crate::render::{Library, Meshes, Queue, SlideChunk, View, Wake};
 use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
-use crate::world::{STAGE, Theme, World};
+use crate::world::{STAGE, Theme, World, light};
 use glam::{Affine3A, Vec3};
 
 const LONGEST_FRAME: f32 = 0.05;
 pub const SUBSTEP: f32 = 1.0 / 90.0;
 const COUNT_SECONDS: f32 = 2.4;
 const FINISH_WAIT: f32 = 2.2;
+// Long enough to groan, see stars and look at the restaurant
+const GROAN_WAIT: f32 = 4.2;
 const TURN: Tune = Tune::new(1.4, 0.6);
 
 // Mirrored by SCREEN in web/js/bridge.js
@@ -32,6 +34,9 @@ pub enum Phase {
     Run,
     Pool,
     Done,
+    // Down the hole, then in the heap at the bottom
+    Fall,
+    Ground,
 }
 
 pub struct Game {
@@ -119,6 +124,7 @@ impl Game {
         self.smash.reset(&self.course);
         self.world.build(&self.course, &self.theme, &self.wardrobe, &self.library);
         self.fx.reset();
+        self.fx.particles.floor = self.course.hole.as_ref().map_or(0.0, Hole::floor);
         self.camera.cut(&self.player);
         let drive = self.drive();
         self.puppet.place(&drive);
@@ -144,7 +150,7 @@ impl Game {
         let real = if self.paused { 0.0 } else { real.clamp(0.0, LONGEST_FRAME) };
         self.clock += real;
         let dt = self.fx.step(real);
-        self.world.step(self.player.pos, dt);
+        self.world.step(self.player.pos, &mut self.fx.strikes, dt);
         let view = if self.screen == Screen::Race { self.race(dt, real, aspect) } else { self.stage(real, aspect) };
         self.fx.looking = view.target - view.eye;
         view
@@ -199,11 +205,19 @@ impl Game {
                 self.place = self.crowd.place();
                 self.fx.say(Event::Place, self.player.pos, self.place as f32, 0.0, 0.0);
             }
-            if self.player.mode == Mode::Pool {
-                self.phase = Phase::Pool;
-                self.phase_clock = 0.0;
-            }
-        } else if self.phase == Phase::Pool && self.phase_clock > FINISH_WAIT {
+        }
+        let next = match (self.phase, self.player.mode) {
+            (Phase::Run, Mode::Pool) => Phase::Pool,
+            (Phase::Run, Mode::Fall) => Phase::Fall,
+            (Phase::Fall, Mode::Floor) => Phase::Ground,
+            (phase, _) => phase,
+        };
+        if next != self.phase {
+            self.phase = next;
+            self.phase_clock = 0.0;
+        }
+        let wait = if self.phase == Phase::Pool { FINISH_WAIT } else { GROAN_WAIT };
+        if matches!(self.phase, Phase::Pool | Phase::Ground) && self.phase_clock > wait {
             self.phase = Phase::Done;
             self.fx.say(Event::Finish, self.player.pos, self.place as f32, self.stars.count as f32, 0.0);
         }
@@ -239,6 +253,7 @@ impl Game {
             Mode::Fly => Act::Fly,
             Mode::Rim => Act::Trick,
             Mode::Pool => Act::Float,
+            Mode::Fall | Mode::Floor => p.fall.act(),
         };
         Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
     }
@@ -251,12 +266,20 @@ impl Game {
         h.stars = self.stars.count as f32;
         h.place = self.crowd.place() as f32;
         h.racers = RACERS as f32;
-        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim) as u32 as f32;
+        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim | Mode::Fall) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
         h.wings = 0.0;
         h.soar = self.player.soar;
         h.wet = self.player.wet;
+    }
+
+    // The level's light, or the cave's as the view goes down the hole
+    pub fn light(&self, view: &View) -> Theme {
+        match &self.course.hole {
+            Some(hole) if self.screen == Screen::Race => light(&self.theme, hole, view.eye),
+            _ => self.theme,
+        }
     }
 
     pub fn draw(&self, view: &View, queue: &mut Queue) {
@@ -266,6 +289,9 @@ impl Game {
         if self.screen == Screen::Race {
             if self.player.mode == Mode::Slide {
                 queue.wake = Wake { at: self.player.pos, up: self.player.up, velocity: self.player.vel };
+            }
+            if self.player.mode == Mode::Floor {
+                dizzy(self.puppet.parts(), self.clock, self.player.fall.daze(), queue);
             }
             self.crowd.draw(&self.wardrobe, view.eye, queue);
             self.stars.draw(view.eye, queue);

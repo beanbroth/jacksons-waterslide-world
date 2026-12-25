@@ -1,10 +1,13 @@
 mod camera;
 mod crowd;
+mod fall;
 mod flight;
 mod pilot;
 mod rider;
 mod rim;
 mod swivel;
+#[cfg(test)]
+mod fall_tests;
 #[cfg(test)]
 mod rim_tests;
 #[cfg(test)]

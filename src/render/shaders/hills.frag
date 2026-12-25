@@ -8,6 +8,7 @@ in vec4 vFog;
 out vec4 color;
 
 void main() {
+    if (holed(vPos.xz)) discard;
     vec4 broad = texture(uNoise, vPos.xz * 0.006);
     vec4 fine = texture(uNoise, vPos.zx * 0.045);
     highp float inside = (vPath.a - 0.5) + (fine.x - 0.5) * 0.02;

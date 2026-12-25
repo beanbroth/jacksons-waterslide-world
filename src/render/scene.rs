@@ -51,6 +51,7 @@ pub struct Scene {
     shallows: [f32; 4],
     cloud: [f32; 4],
     lagoon: [f32; 4],
+    hole: [f32; 4],
     rush: [f32; 4],
     swell: [f32; 4],
     wake: [f32; 4],
@@ -86,6 +87,7 @@ impl Scene {
             shallows: color(theme.shallows.linear(), 0.0),
             cloud: color(theme.cloud.linear(), 0.0),
             lagoon: [0.0; 4],
+            hole: [0.0; 4],
             rush: scroll(RUSH),
             swell: scroll(SWELL),
             wake: [0.0; 4],
@@ -103,6 +105,12 @@ impl Scene {
 
     pub fn lagoon(mut self, lagoon: Lagoon) -> Self {
         self.lagoon = lagoon.center.extend(lagoon.radius).to_array();
+        self
+    }
+
+    // Cut out of the sea and the ground
+    pub fn hole(mut self, hole: Lagoon) -> Self {
+        self.hole = hole.center.extend(hole.radius).to_array();
         self
     }
 

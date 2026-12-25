@@ -3,6 +3,7 @@ in highp vec3 vMap;
 out vec4 color;
 
 void main() {
+    if (holed(vPos.xz)) discard;
     highp vec3 offset = vPos - uEye.xyz;
     highp float far = length(offset);
     vec3 look = offset / far;

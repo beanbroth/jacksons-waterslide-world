@@ -13,6 +13,7 @@ mod motion;
 mod pants;
 mod shirts;
 mod shoes;
+mod staff;
 mod sleeves;
 #[cfg(test)]
 mod tests;
@@ -26,6 +27,7 @@ use crate::render::{Builder, MeshData, MeshId, Meshes, Queue};
 use glam::{Affine3A, Vec3};
 use hats::Under;
 use shirts::Dye;
+pub use staff::Job;
 
 // Mirrored by SLOTS in web/js/wardrobe.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -174,6 +176,10 @@ impl Wardrobe {
     // One of the crowd. The same seed is always the same person
     pub fn random(&self, seed: u32) -> Outfit {
         crowd::dress(seed)
+    }
+
+    pub fn uniform(&self, job: Job, seed: u32) -> Outfit {
+        staff::dress(job, seed)
     }
 
     pub fn draw(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {

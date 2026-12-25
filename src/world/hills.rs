@@ -1,5 +1,5 @@
 use crate::core::{Rgb, mix, ramp};
-use crate::course::{Course, Ending};
+use crate::course::{Course, Ending, hole::RIM};
 use crate::render::{Ball, HillMesh, HillVertex, mesh::pack};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
@@ -20,8 +20,7 @@ const ROLL: f32 = 2.2;
 const BAY: f32 = 62.0;
 const BAY_FLOOR: f32 = -7.0;
 const BASE: f32 = -7.0;
-// The mouth of the hole at the end, the level ground round it and how far out that has blended into the hills
-const RIM: f32 = 30.0;
+// Level ground round the hole at the end, and how far out that has blended into the hills
 const LEDGE: f32 = 15.0;
 const BLEND: f32 = 45.0;
 // Steps a metre the edge of a path is kept in, and what its byte is there

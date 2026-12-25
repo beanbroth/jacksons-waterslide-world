@@ -1,3 +1,5 @@
+mod audience;
+mod hole;
 mod keepout;
 mod lagoon;
 mod hills;
@@ -13,11 +15,15 @@ pub use theme::{Scene, Theme, WORLDS};
 
 use crate::character::Wardrobe;
 use crate::course::Course;
+use crate::fx::Strike;
 use crate::render::{HillMesh, Library, Meshes, Queue, View};
 use glam::Vec3;
+use audience::WILDLY;
+pub use hole::light;
+use hole::Pitfall;
 use keepout::Keepout;
 use lagoon::Lagoon;
-use models::{Fan, Models};
+use models::{Fan, Models, Pit};
 use piece::Piece;
 use places::Plot;
 use thing::Thing;
@@ -31,6 +37,7 @@ pub struct World {
     pieces: Vec<Piece>,
     stage: Vec<Thing>,
     lagoon: Lagoon,
+    pit: Pitfall,
     fan: Fan,
     pub hills: HillMesh,
 }
@@ -48,6 +55,7 @@ impl World {
             pieces: Vec::new(),
             stage: Vec::new(),
             lagoon: Lagoon::default(),
+            pit: Pitfall::new(Pit::new(meshes)),
             fan: Fan::new(meshes),
             hills: HillMesh::default(),
         }
@@ -60,15 +68,17 @@ impl World {
         self.pieces.clear();
         let keepout = Keepout::new(course);
         self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
+        self.pit.build(course, theme, wardrobe);
         self.hills = HillMesh::default();
         let (things, pieces, hills) = (&mut self.things, &mut self.pieces, &mut self.hills);
         places::furnish(&mut Plot { course, theme, keepout: &keepout, library, things, pieces, hills });
     }
 
     // `player` is where the player's body is
-    pub fn step(&mut self, player: Vec3, dt: f32) {
+    pub fn step(&mut self, player: Vec3, strikes: &mut Vec<Strike>, dt: f32) {
         self.clock += dt;
-        self.lagoon.step(player, dt);
+        self.lagoon.audience.step(player, WILDLY, dt);
+        self.pit.step(player, strikes, dt);
     }
 
     pub fn draw(&self, view: &View, wardrobe: &Wardrobe, queue: &mut Queue) {
@@ -79,7 +89,8 @@ impl World {
         }
         if !staged {
             self.pieces.iter().for_each(|p| p.draw(self.clock, view, queue));
-            self.lagoon.draw(view, wardrobe, &self.fan, queue);
+            self.lagoon.audience.draw(view, wardrobe, &self.fan, queue);
+            self.pit.draw(view, wardrobe, &self.fan, queue);
         }
     }
 }

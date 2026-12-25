@@ -1,5 +1,6 @@
 use super::{Mode, Rider};
-use crate::core::{Spring, SpringVec3, Tune, mix, ramp};
+use crate::core::{Spring, SpringVec3, Tune, mix, ramp, wave};
+use crate::course::hole::DEPTH;
 use crate::course::{Course, Frame, Spot, Step};
 use crate::fx::Shake;
 use crate::render::View;
@@ -30,6 +31,18 @@ const POOL_BACK: f32 = 7.0;
 const POOL_HIGH: f32 = 3.8;
 // Metres from the middle the eye stays within, clear of the big floats round the edge
 const POOL_CLEAR: f32 = 12.0;
+// Down the hole the eye hangs over and behind the rider and looks this far below them
+const FALL_BACK: f32 = 3.8;
+const FALL_HIGH: f32 = 6.2;
+const FALL_LOOK: f32 = 3.0;
+// Metres it stays off the rock
+const FALL_CLEAR: f32 = 1.1;
+// At the bottom, metres back from the middle of the cave and up off its floor, on a wide screen and on a narrow one. It
+// looks at a spot in front of the restaurant and drifts from side to side
+const CAVE_BACK: [f32; 2] = [10.5, 12.8];
+const CAVE_HIGH: [f32; 2] = [3.0, 4.2];
+const CAVE_LOOK: Vec3 = Vec3::new(0.0, 2.6, -5.0);
+const CAVE_DRIFT: f32 = 1.4;
 // From this far off the eye eases into an arch's opening: metres above the slide's floor, and a share of half its width
 const DUCK: f32 = 18.0;
 const DUCK_HIGH: f32 = 4.5;
@@ -171,6 +184,8 @@ impl Camera {
             }
             Mode::Fly => (moved * Vec3::new(1.0, 0.7, 1.0), rider.pos),
             Mode::Pool => (moved * Vec3::new(1.0, 0.0, 1.0), Vec3::new(rider.pos.x, course.pool.y + 0.5, rider.pos.z)),
+            Mode::Fall => (moved * Vec3::new(0.4, 0.9, 0.4), rider.pos),
+            Mode::Floor => (Vec3::ZERO, rider.ground),
         };
 
         let (offset, look) = match rider.mode {
@@ -195,6 +210,18 @@ impl Camera {
                 let out = level(target - course.pool);
                 let offset = (out + around * POOL_BACK).clamp_length_max(POOL_CLEAR) - out + Vec3::Y * POOL_HIGH;
                 (offset, Vec3::Y * 0.5 - offset)
+            }
+            Mode::Fall => {
+                let offset = ahead * -FALL_BACK + Vec3::Y * FALL_HIGH;
+                let offset = course.hole.as_ref().map_or(offset, |h| h.inside(rider.pos + offset, FALL_CLEAR) - rider.pos);
+                (offset, Vec3::NEG_Y * FALL_LOOK - offset)
+            }
+            Mode::Floor => {
+                let [back, high] = [CAVE_BACK, CAVE_HIGH].map(|[wide, tall]| mix(wide, tall, narrow));
+                let side = CAVE_DRIFT * wave(rider.fall.down * 0.09);
+                let eye = Vec3::new(side, high - DEPTH, back);
+                let [eye, seen] = [eye, CAVE_LOOK - Vec3::Y * DEPTH].map(|at| course.hole.as_ref().map_or(rider.pos, |h| h.world(at)));
+                (eye - target, seen - eye)
             }
         };
         let look = look.normalize_or(ahead);
@@ -226,6 +253,10 @@ impl Camera {
         let mut from = around * self.offset.value * mix(1.0, 0.62, front);
         from.y = from.y.max(3.2 * front);
         let eye = self.anchor.value + from + Vec3::Y * thump;
+        let eye = match &course.hole {
+            Some(hole) if rider.mode.past() => hole.inside(eye, FALL_CLEAR),
+            _ => eye,
+        };
         let look = (around * self.look.value).lerp((-from).normalize_or(ahead), front);
         let duck = duck(course, rider, eye);
         let (eye, look) = (eye + duck, look - duck * 0.8 / from.length().max(1.0));

@@ -64,7 +64,7 @@ impl Library {
                 });
                 let verts = verts.collect();
                 let indices = (0..indices).map(|_| reader.u16()).collect();
-                models.push((name, Model { mesh: meshes.add(MeshData { verts, indices }), low, high: low + size }));
+                models.push((name, Model { mesh: meshes.add(MeshData { verts, indices, shadeless: false }), low, high: low + size }));
             }
         }
         Self(models)

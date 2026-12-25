@@ -1,5 +1,6 @@
 mod effects;
 mod finale;
+mod ouch;
 mod particles;
 mod rush;
 mod shake;
@@ -7,6 +8,7 @@ mod spray;
 mod styles;
 mod trail;
 
+pub use ouch::{Strike, dizzy};
 pub use particles::{Look, Particles};
 pub use shake::Shake;
 
@@ -31,6 +33,8 @@ pub struct Fx {
     pub shake: Shake,
     pub events: Events,
     pub rng: Rng,
+    // What was bumped into down the hole this frame, for it to wobble
+    pub strikes: Vec<Strike>,
     // The way the camera looks
     pub looking: Vec3,
     // Seconds of near-frozen time left, after a big hit
@@ -51,6 +55,7 @@ impl Default for Fx {
             particles: Particles::default(),
             shake: Shake::default(),
             events: Events::default(),
+            strikes: Vec::with_capacity(32),
             rush: Rush::new(&mut rng),
             rng,
             looking: Vec3::NEG_Z,
