@@ -60,7 +60,8 @@ impl Move {
             }
             Move::Drop => {
                 let turn = rng.range(0.7, 1.2);
-                vec![bend(turn, radius, -0.08), (rng.range(34.0, 40.0), 0.0, -0.43), (18.0, 0.0, -0.08), back(bend(turn, radius, -0.1)), (8.0, 0.0, CRUISE)]
+                let plunge = (rng.range(34.0, 40.0), 0.0, -0.43);
+                vec![bend(turn, radius, -0.08), plunge, (18.0, 0.0, -0.08), back(bend(turn, radius, -0.1)), (8.0, 0.0, CRUISE)]
             }
             Move::Rollers => {
                 let sweep = side / rng.range(70.0, 110.0);
@@ -73,7 +74,8 @@ impl Move {
             }
             Move::Swoop => {
                 let angle = rng.range(1.1, 1.7);
-                vec![bend(angle, 48.0, -0.32), (16.0, 0.0, -0.2), back(bend(angle * rng.range(0.9, 1.4), 38.0, -0.06)), (10.0, 0.0, CRUISE)]
+                let away = back(bend(angle * rng.range(0.9, 1.4), 38.0, -0.06));
+                vec![bend(angle, 48.0, -0.32), (16.0, 0.0, -0.2), away, (10.0, 0.0, CRUISE)]
             }
             Move::Spiral => vec![bend(rng.range(5.4, 6.1), rng.range(34.0, 38.0), -0.14), (12.0, 0.0, CRUISE)],
         }
@@ -94,7 +96,10 @@ impl Level {
         let mut jumps = 2 + rng.below(1 + (level as usize / 3).min(2));
         let mut count = if level < 2 { 1 } else { 1 + rng.below((1 + level as usize / 2).min(3)) };
         let fixed = |jumps: usize, count: usize| {
-            START_RUN + jumps as f32 * (LANDING_RUN + 36.0) + (jumps + 1) as f32 * (RUN_UP + RAMP as f32) + count as f32 * (FORK_RUN + JOIN_RUN + 170.0)
+            START_RUN
+                + jumps as f32 * (LANDING_RUN + 36.0)
+                + (jumps + 1) as f32 * (RUN_UP + RAMP as f32)
+                + count as f32 * (FORK_RUN + JOIN_RUN + 170.0)
         };
         while fixed(jumps, count) > target * MOST_FIXED {
             if jumps > 2 { jumps -= 1 } else { count -= 1 }
@@ -237,7 +242,6 @@ impl Layout {
         }
     }
 
-    // `exits` are filled in here for a lane that leads straight to the next one. `fork` does its own
     fn trunk(&mut self, draft: &Draft, leads: bool) {
         let frames = self.pen.walk(draft);
         let next = self.lanes.len() + 1;
@@ -272,7 +276,6 @@ impl Layout {
         self.distance += span;
     }
 
-    // Lifts the whole slide so its last ramp ends just over the sea, and finds where that ramp throws riders
     fn settle(&mut self) -> Vec3 {
         let last = self.lanes.len() - 1;
         let lift = self.rng.range(14.5, 19.5) - self.lanes[last].frame(f32::MAX).pos.y;

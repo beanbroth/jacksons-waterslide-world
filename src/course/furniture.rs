@@ -46,7 +46,6 @@ struct Sign {
     ink: Rgb,
 }
 
-// What stands on and under the slide: pillars, arches, boosters and markers
 pub struct Furniture {
     models: Models,
     pillars: Pillars,
@@ -88,7 +87,8 @@ impl Furniture {
         }));
 
         let top = course.lanes[0].frames[0];
-        self.still.push(Part { mesh: self.models.deck, at: Affine3A::from_mat3_translation(standing(&top), top.pos), a: GATE_BLUE, b: STEEL, far: FAR });
+        let at = Affine3A::from_mat3_translation(standing(&top), top.pos);
+        self.still.push(Part { mesh: self.models.deck, at, a: GATE_BLUE, b: STEEL, far: FAR });
         self.gate(&course.lanes[0].frame(16.0));
         for lane in &course.lanes {
             if lane.exits.len() > 1 {
@@ -109,7 +109,8 @@ impl Furniture {
 
     fn gate(&mut self, f: &Frame) {
         let fit = Mat3::from_diagonal(Vec3::new((f.half_width() + 0.1) / GATE_HALF, 1.0, 1.0));
-        self.still.push(Part { mesh: self.models.gate, at: Affine3A::from_mat3_translation(standing(f) * fit, f.pos), a: GATE_BLUE, b: WHITE, far: FAR });
+        let at = Affine3A::from_mat3_translation(standing(f) * fit, f.pos);
+        self.still.push(Part { mesh: self.models.gate, at, a: GATE_BLUE, b: WHITE, far: FAR });
     }
 
     fn arch(&mut self, f: &Frame, flavor: Flavor) {
@@ -126,7 +127,6 @@ impl Furniture {
         self.signs.push(Sign { at, symbol, color, disc, ink });
     }
 
-    // Arrows along the outside of the sharper bends
     fn boards(&mut self, lane: &Lane) {
         let mut s = BOARDS_APART;
         while s < lane.len() - BOARDS_APART {
@@ -136,13 +136,13 @@ impl Furniture {
                 let out = -bend.signum();
                 let facing = Mat3::from_rotation_y(-out * 0.4 + if out > 0.0 { PI } else { 0.0 }) * 0.85;
                 let foot = f.point(out * f.half_width()) + f.right * out * 0.3;
-                self.still.push(Part { mesh: self.models.board, at: Affine3A::from_mat3_translation(standing(&f) * facing, foot), a: WHITE, b: GATE_BLUE, far: SMALL_FAR });
+                let at = Affine3A::from_mat3_translation(standing(&f) * facing, foot);
+                self.still.push(Part { mesh: self.models.board, at, a: WHITE, b: GATE_BLUE, far: SMALL_FAR });
             }
             s += BOARDS_APART;
         }
     }
 
-    // Striped poles with pennants up both sides of a ramp
     fn markers(&mut self, end: f32, frame: impl Fn(f32) -> Frame) {
         for i in 0..MARKERS {
             let f = frame(end - 0.6 - i as f32 * MARKERS_APART);
@@ -184,12 +184,13 @@ impl Furniture {
     }
 
     fn sign(&self, sign: &Sign, phase: f32, queue: &mut Queue) {
-        let sway = Quat::from_rotation_y(0.22 * wave(self.clock * 0.35 + phase)) * Quat::from_rotation_z(0.06 * wave(self.clock * 0.5 + phase));
-        let hub = sign.at * Affine3A::from_rotation_translation(sway, Vec3::Y * (DISC_HEIGHT + 0.12 * wave(self.clock * 0.6 + phase)));
+        let beat = |speed: f32| wave(self.clock * speed + phase);
+        let sway = Quat::from_rotation_y(0.22 * beat(0.35)) * Quat::from_rotation_z(0.06 * beat(0.5));
+        let hub = sign.at * Affine3A::from_rotation_translation(sway, Vec3::Y * (DISC_HEIGHT + 0.12 * beat(0.6)));
         queue.push(self.models.disc, hub, sign.disc, sign.color);
-        let beat = 1.0 + 0.07 * wave(self.clock * 1.4 + phase);
+        let swell = 1.0 + 0.07 * beat(1.4);
         let mut symbol = |x: f32, y: f32, z: f32, size: Vec3, turn: Quat| {
-            let at = Affine3A::from_scale_rotation_translation(size * beat, turn, Vec3::new(x, y, z));
+            let at = Affine3A::from_scale_rotation_translation(size * swell, turn, Vec3::new(x, y, z));
             queue.push(sign.symbol, hub * at, sign.ink, sign.ink.scale(0.6));
         };
         if sign.symbol == self.models.chevron {

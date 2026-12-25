@@ -17,7 +17,6 @@ const LANDING: f32 = -0.27;
 const GAP: usize = 30;
 const LANDING_FLAT: f32 = 3.0;
 
-// The flat floor of a trunk whose `lanes` troughs are branches side by side
 pub fn trunk_flat(lanes: usize) -> f32 {
     let one = Frame { flat: FLAT, ..slice(Vec3::ZERO, 0.0, 0.0, 0.0, 0.0) };
     lanes as f32 * one.half_width() - (one.half_width() - FLAT)
@@ -31,7 +30,6 @@ pub fn offset(lanes: usize, lane: usize) -> f32 {
 pub struct Branch {
     pub flavor: Flavor,
     pub offset: f32,
-    // Two when it has a jump in the middle
     pub runs: Vec<Run>,
 }
 
@@ -107,7 +105,6 @@ fn climbs(flavor: Flavor, span: usize, rng: &mut Rng) -> Vec<Climb> {
     vec![whole]
 }
 
-// Walks `pen` from the end of the trunk to the start of the next one, and makes a branch for each flavour between them
 pub fn build(pen: &mut Pen, flavors: &[Flavor], rng: &mut Rng) -> (f32, Vec<Branch>) {
     let jumps = flavors.contains(&Flavor::Jumps);
     let span = if jumps { 200 + rng.below(8) } else { 138 + rng.below(20) };
@@ -139,7 +136,7 @@ pub fn build(pen: &mut Pen, flavors: &[Flavor], rng: &mut Rng) -> (f32, Vec<Bran
             let side = lane as f32 * 2.0 / (count - 1) as f32 - 1.0;
             let offset = offset(count, lane);
             let mut climbs = climbs(flavor, span, rng);
-            let missing = fall - climbs[climbs.len() - 1].y[climbs[climbs.len() - 1].y.len() - 1];
+            let missing = fall - climbs.last().and_then(|c| c.y.last()).copied().unwrap_or(fall);
             for c in &mut climbs {
                 for (i, y) in c.y.iter_mut().enumerate() {
                     let u = (c.from + i) as f32;

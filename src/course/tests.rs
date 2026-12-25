@@ -9,7 +9,6 @@ fn ends(lane: &Lane) -> (super::Frame, super::Frame) {
     (lane.frames[0], lane.frames[lane.frames.len() - 1])
 }
 
-// Rim to rim points of a slice, as the physics sees them
 fn joins(course: &Course) -> impl Iterator<Item = (usize, usize, f32)> + '_ {
     course.lanes.iter().enumerate().filter(|(_, l)| !l.jump).flat_map(|(i, l)| l.exits.iter().map(move |e| (i, e.lane, e.offset)))
 }

@@ -95,7 +95,6 @@ impl Scatter<'_> {
         stack(&mut self.props, l, Spot { lane, s, x: 0.0 }, side, shape, &mut self.rng);
     }
 
-    // Stars along the way through the air, balloons beside them and something to crash into on landing
     fn flight(&mut self, lane: usize) {
         let l = &self.lanes[lane];
         if !l.jump {
@@ -162,7 +161,6 @@ impl Scatter<'_> {
         }
     }
 
-    // Fills the lanes everyone rides with what is left of the level's stars and props
     fn trunks(&mut self, stars: usize, props: usize) {
         let mut beats = Vec::new();
         for (n, l) in self.lanes.iter().enumerate().filter(|(_, l)| l.flavor == Flavor::Trunk) {

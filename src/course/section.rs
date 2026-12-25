@@ -35,7 +35,6 @@ fn wet(height: f32) -> u8 {
     (255.0 - 200.0 * ramp(WATERLINE, 2.2, height)) as u8
 }
 
-// Points over the inside of the slide, one trough after another
 pub fn inside(f: &Frame, lift: f32, color: Rgb) -> Vec<Point> {
     let lanes = f.lanes.max(1) as usize;
     let wide = f.lane_width();

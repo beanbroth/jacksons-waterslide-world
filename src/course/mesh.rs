@@ -24,7 +24,6 @@ pub fn build(course: &Course) -> Vec<SlideChunk> {
         let slide = Slide::new(course, i, shifts[i]);
         let mut from = 0;
         while from + 1 < lane.frames.len() {
-            // A last piece too short for its own chunk joins the one before
             let left = lane.frames.len() - 1 - from;
             let to = if left < CHUNK * 3 / 2 { from + left } else { from + CHUNK };
             chunks.push(slide.chunk(from, to));
@@ -157,7 +156,6 @@ impl<'a> Slide<'a> {
         }
     }
 
-    // A thin line where two panels meet inside, and a bolted flange round the outside
     fn joint(&self, sheet: &mut Sheet, s: f32) {
         let line = [s - 0.05, s + 0.05].map(|s| inside(&self.lane.frame(s), 0.012, SLIDE_RED.scale(0.72)));
         self.strip(sheet, line, [s - 0.05, s + 0.05]);
@@ -192,7 +190,6 @@ impl<'a> Slide<'a> {
         sheet.strip(&near, &far, s.map(|s| self.along(s)));
     }
 
-    // The rounded edge of an open end, facing along the slide or back up it
     fn lip(&self, sheet: &mut Sheet, at: usize, facing: f32) {
         const STEPS: usize = 4;
         let f = self.lane.frames[at];
@@ -215,7 +212,6 @@ impl<'a> Slide<'a> {
         }
     }
 
-    // Closes the hollow under each divider where the branches' own walls take over
     fn wedges(&self, sheet: &mut Sheet, at: usize, facing: f32) {
         let f = self.lane.frames[at];
         if f.lanes < 2 {
@@ -237,7 +233,6 @@ impl<'a> Slide<'a> {
         self.strip(sheet, if facing > 0.0 { [top, bottom] } else { [bottom, top] }, [at as f32; 2]);
     }
 
-    // A painted arrow head across a ramp, its tip `s` metres along
     fn chevron(&self, sheet: &mut Sheet, s: f32) {
         const HALF: usize = 5;
         const WIDE: f32 = 1.1;

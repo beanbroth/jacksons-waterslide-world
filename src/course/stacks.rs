@@ -15,7 +15,6 @@ pub enum Shape {
 
 impl Shape {
     pub const STACKED: [Shape; 6] = [Shape::Row, Shape::Pyramid, Shape::Tower, Shape::Wall, Shape::Pins, Shape::Pyramid];
-    // What can stand on a tilted slide
     pub const LOOSE: [Shape; 2] = [Shape::Parade, Shape::Scatter];
 }
 
@@ -50,7 +49,6 @@ impl Put<'_> {
     }
 }
 
-// Things to crash through around `at`, against the `side` of the slide so the other stays open
 pub fn stack(props: &mut Vec<PropSpot>, lane: &Lane, at: Spot, side: f32, shape: Shape, rng: &mut Rng) {
     let flat = lane.frame(at.s).flat;
     let block = BLOCKS[rng.below(BLOCKS.len())];

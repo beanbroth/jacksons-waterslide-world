@@ -35,7 +35,6 @@ pub struct Pillars {
     parts: Vec<Part>,
 }
 
-// Somewhere the slide or a flying rider is, for legs to keep out of
 struct Block {
     pos: Vec3,
     half: f32,
@@ -102,7 +101,6 @@ impl Pillars {
         }
         for leg in legs.iter().flatten() {
             self.add(models.tube, rod(leg.top, leg.foot, leg.radius), STEEL, f32::MAX);
-            // A sleeve at the waterline
             self.add(models.collar, rod(leg.at(1.6), leg.at(-1.0), leg.radius * 1.3), JOINT_STEEL, CRADLE_FAR);
         }
 
@@ -140,7 +138,6 @@ impl Pillars {
     }
 }
 
-// A unit tube from one place to another
 fn rod(from: Vec3, to: Vec3, radius: f32) -> Affine3A {
     let along = to - from;
     let length = along.length();

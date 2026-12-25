@@ -16,7 +16,6 @@ pub fn drop(lip: f32, gap: f32, landing: f32) -> f32 {
     RIDE * landing.cos() + TOUCHDOWN * landing.sin() - height
 }
 
-// A rider's middle `time` seconds off a lip
 #[derive(Clone, Copy)]
 pub struct Flight {
     from: Vec3,
@@ -24,7 +23,6 @@ pub struct Flight {
 }
 
 impl Flight {
-    // Off the end of a lane, down its middle
     pub fn off(lane: &Lane) -> Self {
         let lip = lane.frame(f32::MAX);
         Self { from: lip.pos + lip.up * RIDE, speed: lip.tangent * SPEED }
@@ -34,7 +32,6 @@ impl Flight {
         self.from + self.speed * time - Vec3::Y * 0.5 * GRAVITY * time * time
     }
 
-    // When it comes down through height `y`
     pub fn time_down_to(&self, y: f32) -> f32 {
         let up = self.speed.y;
         (up + (up * up + 2.0 * GRAVITY * (self.from.y - y)).max(0.0).sqrt()) / GRAVITY

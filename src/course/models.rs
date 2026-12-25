@@ -138,7 +138,6 @@ fn rib(b: &mut Builder) {
     b.flat_polygon(&[at(far, STEPS, 0.2), at(far, STEPS, -0.2), at(near, STEPS, -0.2), at(near, STEPS, 0.2)]);
 }
 
-// A striped tube bent over the slide from rim to rim
 fn hoop(b: &mut Builder, half: f32, high: f32, tube: f32, stripes: usize) {
     let spine = |t: f32| {
         let (sin, cos) = (t * PI).sin_cos();
@@ -178,7 +177,6 @@ fn gate(b: &mut Builder) {
     b.paint(Paint::fixed(Rgb::hex(0xffd22e)).gloss(0.9).glow(0.2)).move_to(0.0, top + 2.0, 0.0).extrude(&outline, 0.35, 0.25);
 }
 
-// Where riders climb on, behind the first slice of the slide
 fn deck(b: &mut Builder) {
     const HALF: f32 = 7.4;
     const LONG: f32 = 8.0;

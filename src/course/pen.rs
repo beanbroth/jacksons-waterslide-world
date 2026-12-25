@@ -100,7 +100,6 @@ impl Draft {
         self.lanes = lanes;
     }
 
-    // The other way round, from the first slice
     pub fn join(&mut self, lanes: u8, flat: f32) {
         for i in 0..self.len() {
             self.flat[i] = mix(flat, self.flat[i], ramp(18.0, 48.0, i as f32));
