@@ -47,6 +47,7 @@ const profile = await mkdtemp(join(tmpdir(), 'waterslide-'));
 const child = spawn(browser, [
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio',
   '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
+  '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding',
   '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 
