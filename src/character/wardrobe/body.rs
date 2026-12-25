@@ -1,11 +1,8 @@
-use super::kit::{HEAD, HEAD_ROUND, Ring, Sheet, head_ring, loft};
-use crate::core::Rgb;
+use super::kit::{HEAD, HEAD_ROUND, Ring, head_ring, loft};
 use crate::render::{Builder, Paint};
-use glam::{Affine3A, Vec3};
 use std::f32::consts::FRAC_PI_2;
 
 pub const SKIN: Paint = Paint::A.gloss(0.25);
-const NAVEL: Paint = Paint::A.shade(Rgb::hex(0xc9b8b0)).gloss(0.1);
 const EDGE: f32 = 0.12;
 const CORNER: f32 = 0.035;
 
@@ -56,12 +53,6 @@ pub fn head(b: &mut Builder) {
     let low = (0..=3).map(|i| (bevel(i).0, -bevel(i).1));
     let profile: Vec<(f32, f32)> = low.chain((0..=3).rev().map(bevel)).collect();
     loft(b, &head_ring(18), &[(SKIN, &profile)]);
-}
-
-pub fn torso(b: &mut Builder) {
-    stack(b, &torso_ring(), -1.0, &[(SKIN, 0.0, 1.0)]);
-    b.paint(NAVEL);
-    Sheet::flat(Affine3A::from_translation(Vec3::Z * 0.48), 0.01).dot(b, 0.0, -0.42, (0.045, 0.07), 10);
 }
 
 pub fn limb(b: &mut Builder) {

@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{CLIMB, HEAD, Ring, Sheet, bend, head_ring, hug, loft, round, scalp, sculpt, sides, star, tube, turned};
+use super::kit::{CLIMB, HEAD, Ring, Sheet, bend, head_ring, hug, loft, scalp, sculpt, sides, star, tube, turned};
 use crate::core::Rgb;
 use crate::core::color::WHITE;
 use crate::core::{mix, ramp};
@@ -60,6 +60,9 @@ pub const HATS: &[Hat] = &[
     (item("UNICORN", 900, &[0xffe08a, 0xff8fd0]), unicorn, Under::Loose),
     (item("HALO", 1200, &[0xffe36b]), halo, Under::Loose),
 ];
+
+// The hat with a spinning part of its own
+pub const PROPELLED: usize = 12;
 
 // A round-topped shell over the head from the hat line up
 fn shell(low: f32, shoulder: f32, top: f32, grow: f32) -> Vec<(f32, f32)> {
