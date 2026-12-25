@@ -5,6 +5,9 @@ mod new_york;
 mod park;
 mod street;
 
+pub use street::pick;
+
+use super::bustle::Bustle;
 use super::keepout::Keepout;
 use super::piece::Piece;
 use super::thing::Thing;
@@ -23,6 +26,7 @@ pub struct Plot<'a> {
     pub things: &'a mut Vec<Thing>,
     pub pieces: &'a mut Vec<Piece>,
     pub hills: &'a mut HillMesh,
+    pub bustle: &'a mut Bustle,
 }
 
 pub fn theme(scene: Scene) -> Theme {

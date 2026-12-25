@@ -1,3 +1,4 @@
+use super::bustle::Bustle;
 use super::keepout::Keepout;
 use super::lagoon::Lagoon;
 use super::models::{Kind, shape};
@@ -29,7 +30,7 @@ fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     Lagoon::default().build(course, theme, &wardrobe, &keepout, &mut things);
     let (mut land, mut hills) = (LandMap::default(), HillMesh::default());
     land.build(course);
-    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, land: &mut land, things: &mut things, pieces: &mut pieces, hills: &mut hills });
+    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, land: &mut land, things: &mut things, pieces: &mut pieces, hills: &mut hills, bustle: &mut Bustle::default() });
     // The slide's end hangs over the open side of the pool, inside the island's circle but not over its land
     things.retain(|t| !matches!(t.kind, Kind::Crescent | Kind::Ropes));
     (things, pieces)

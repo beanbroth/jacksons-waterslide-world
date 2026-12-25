@@ -84,12 +84,15 @@ def shaft():
     box(0, 0, 0, 10, 10, 100, wall, roof)
 
 
-# A tall sign on a building's side, and a wide one
-def sign():
-    box(0, 0, 0, 6, 0.7, 13, dark)
-    box(0, -0.4, 0.4, 5.4, 0.3, 12.2, wall)
-    box(0, 0.6, 2, 0.5, 1.4, 0.5, steel)
-    box(0, 0.6, 10, 0.5, 1.4, 0.5, steel)
+# The broad roof the slide starts on
+def rooftop():
+    box(0, 0, 0, 44, 44, TOP, wall, roof)
+    parapet(44.6, 44.6, TOP - 1, 2.2, 0.8, trim)
+    for x, y, w, d, h in ((-17, 14, 5, 7, 3), (17, 16, 6, 5, 2.4), (17, -12, 4, 6, 1.8), (-18, -14, 4, 4, 1.8), (-17, 0, 3, 3, 1.4)):
+        box(x, y, TOP, w, d, h, trim, steel)
+    for x in (-15, 15):
+        post(x, -5, TOP, 0.5, 0.5, 1.6, steel, 6)
+        post(x, -5, TOP + 1.6, 0.9, 0.2, 0.5, steel, 6)
 
 
-{f.__name__: f for f in (brick, loft_house, step, crown, deco, slab, slant, shaft, sign)}[entry["shape"]]()
+{f.__name__: f for f in (brick, loft_house, step, crown, deco, slab, slant, shaft, rooftop)}[entry["shape"]]()

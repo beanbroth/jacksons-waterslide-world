@@ -1,4 +1,4 @@
-use super::Theme;
+use super::{Ground, Theme};
 use super::audience::Audience;
 use super::keepout::Keepout;
 use super::models::{Kind, rides::POOL_RING, rides::STAND_DEPTH, rides::STAND_FRONT, rides::STAND_RISE};
@@ -87,7 +87,8 @@ impl Lagoon {
         for turn in FLAGS {
             put(Kind::Pennant, turn, 28.5, 10.0, turn.signum() * 1.4, 1.6, None);
         }
-        for (kind, turn, r, y, scale) in BEHIND {
+        // Rides on islands stand out at sea. A city has its own skyline there
+        for (kind, turn, r, y, scale) in BEHIND.into_iter().filter(|b| theme.ground == Ground::Sea || b.3 > 0.0) {
             put(kind, turn, r, y, turn, scale, None);
         }
 
