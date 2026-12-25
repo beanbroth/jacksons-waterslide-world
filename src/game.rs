@@ -119,7 +119,7 @@ impl Game {
             puppet: Puppet::new(0),
             crowd: Crowd::new(meshes),
             stars: Stars::new(meshes),
-            furniture: Furniture::new(meshes),
+            furniture: Furniture::new(meshes, &library),
             smash: Smash::new(&library),
             world: World::new(meshes, &library),
             library,

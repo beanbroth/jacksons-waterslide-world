@@ -4,7 +4,6 @@ mod frame;
 mod furniture;
 pub mod generate;
 pub mod mesh;
-mod models;
 mod pen;
 mod pillars;
 pub mod rim;
