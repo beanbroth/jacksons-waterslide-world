@@ -226,8 +226,11 @@ impl Smash {
             // The nearest it came on its way here this frame
             let back = (pos - prop.middle).dot(ahead).clamp(0.0, rider.came);
             let off = prop.middle - (pos - ahead * back);
-            let reach = TOYS[prop.kind as usize].feel.radius * prop.scale + RIDER;
-            if off.length_squared() > reach * reach {
+            let toy = &TOYS[prop.kind as usize];
+            // Anywhere from its middle down to its base, so sliding under a balloon takes its string
+            let below = off.dot(prop.up).clamp(0.0, toy.middle * prop.scale);
+            let reach = toy.feel.radius * prop.scale + RIDER;
+            if (off - prop.up * below).length_squared() > reach * reach {
                 continue;
             }
             let (kind, at, stack) = (prop.kind, prop.middle, prop.stack);
@@ -459,5 +462,17 @@ mod tests {
             assert!(smash.props.iter().all(|p| p.state == State::Gone), "some of the stack still stands at dt {dt}");
             assert!(speed > 26.0 * 0.8, "slowed to {speed}");
         }
+    }
+
+    #[test]
+    fn a_rider_sliding_under_a_balloon_pops_it() {
+        let mut course = stacked(1);
+        course.props[0].kind = PropKind::Balloon;
+        course.props[0].pos = course.lanes[0].frame(60.0).pos;
+        let mut smash = Smash::new(&mut Meshes::default());
+        smash.reset(&course);
+        let f = course.lanes[0].frame(60.0);
+        smash.step(&course, &[(f.pos + f.up * 0.45, f.tangent * 26.0)], 1.0 / 60.0, &mut Fx::default());
+        assert!(smash.props[0].state == State::Gone && smash.bodies.live.is_empty());
     }
 }
