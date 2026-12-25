@@ -7,12 +7,14 @@ use std::f32::consts::TAU;
 // Seconds after which the shaders' clock starts again. Everything they animate by it repeats in this time
 const LOOP: f32 = 64.0;
 // Pattern repeats a second that each layer of water on the slide runs down it
-const RUSH: [f64; 4] = [0.36, 0.95, 0.8, 0.45];
+const RUSH: [f64; 4] = [0.27, 0.3, 0.9, 0.0];
 // Pattern repeats a second that the sea's two layers drift, x and z of each
 const SWELL: [f64; 4] = [0.0065, 0.004, -0.009, 0.013];
-const AMBIENT: f32 = 0.5;
+const AMBIENT: f32 = 0.6;
 // How much of the sky's own colour ambient light keeps. More turns yellow plastic olive in the shade
 const AMBIENT_HUE: f32 = 0.22;
+// Toys stay bright and clean at night too
+const DIMMEST: f32 = 0.7;
 const GREY: Vec3 = Vec3::new(0.25, 0.6, 0.15);
 
 #[derive(Clone, Copy, Default)]
@@ -65,7 +67,7 @@ impl Scene {
         let tall = (view.fov * 0.5).tan();
         let scroll = |rates: [f64; 4]| rates.map(|r| (view.time as f64 * r).rem_euclid(1.0) as f32);
         let [sky, horizon, bounce] = [theme.sky, theme.horizon, theme.bounce].map(|c| Vec3::from(c.linear()));
-        let ambient = |c: Vec3| (Vec3::splat(c.dot(GREY)).lerp(c, AMBIENT_HUE) * AMBIENT).to_array();
+        let ambient = |c: Vec3| (Vec3::splat(DIMMEST.max(c.dot(GREY))).lerp(c, AMBIENT_HUE) * AMBIENT).to_array();
         let color = |c: [f32; 3], w: f32| [c[0], c[1], c[2], w];
         Self {
             view: matrix.to_cols_array(),

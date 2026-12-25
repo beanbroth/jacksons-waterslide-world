@@ -1,7 +1,7 @@
 // Rings round the camera out to the horizon. SEA_VERTICES in ../renderer.rs counts them
 const int SIDES = 48;
 const float RINGS[6] = float[6](0.0, 60.0, 240.0, 860.0, 3000.0, 60000.0);
-const int CORNERS[6] = int[6](0, 1, 2, 2, 1, 3);
+const int CORNERS[6] = int[6](0, 2, 1, 1, 2, 3);
 out vec3 vPos;
 out vec3 vMap;
 

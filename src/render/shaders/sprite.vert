@@ -12,25 +12,31 @@ flat out float vSpin;
 void main() {
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
     float size = max(iPosSize.w, 1e-4), spin = iAxisSpin.w;
-    vec3 right = normalize(uRight.xyz), up = normalize(uUp.xyz), axis = iAxisSpin.xyz;
-    vec2 turn = vec2(cos(spin), sin(spin));
+    vec3 right = normalize(uRight.xyz), up = normalize(uUp.xyz), axis = iAxisSpin.xyz, reach = vec3(0.0);
     vLong = 0.0;
     if (iShape.y > 0.5) {
-        up = normalize(cross(axis, abs(axis.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
-        right = cross(up, normalize(axis));
+        axis = normalize(axis);
+        right = normalize(cross(axis, abs(axis.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0)));
+        up = cross(right, axis);
     } else {
-        vec2 seen = vec2(dot(axis, right), dot(axis, up));
+        // How long it looks from here. The quad runs along the true axis, with ends that face the eye
+        vec3 look = normalize(iPosSize.xyz - uEye.xyz);
+        vec3 seen = axis - look * dot(axis, look);
         float far = length(seen);
-        vLong = far / size;
-        // Turned to lie along its motion once it is long enough to show
-        if (vLong > 0.2) turn = vec2(seen.y, -seen.x) / far;
+        if (far > 0.2 * size) {
+            vLong = far / size;
+            up = seen / far;
+            right = cross(look, up);
+            reach = axis;
+            spin = 0.0;
+        }
     }
-    vec3 x = right * turn.x + up * turn.y, y = up * turn.x - right * turn.y;
+    vec2 turn = vec2(cos(spin), sin(spin));
+    vec3 off = right * dot(corner, vec2(turn.x, -turn.y)) + up * dot(corner, turn.yx);
     vUv = vec2(corner.x, corner.y * (1.0 + vLong));
     vColor = vec4(iColor.rgb * iColor.rgb, iColor.a);
     vShape = int(iShape.x + 0.5);
-    vSpin = spin;
-    vec3 pos = iPosSize.xyz + (x * vUv.x + y * vUv.y) * size;
+    vSpin = iAxisSpin.w;
     vFog = fogged(iPosSize.xyz);
-    gl_Position = uView * vec4(pos, 1.0);
+    gl_Position = uView * vec4(iPosSize.xyz + off * size + reach * corner.y, 1.0);
 }

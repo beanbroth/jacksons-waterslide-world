@@ -8,7 +8,7 @@ void main() {
     if (sun > 0.9) {
         float night = uSunColor.w;
         float glow = smoothstep(0.9, 1.0, sun);
-        c += uSunColor.rgb * (glow * glow * mix(0.35, 0.12, night));
+        c += uSunColor.rgb * (glow * glow * mix(0.2, 0.1, night));
         vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uSun.xyz));
         vec2 at = vec2(dot(dir, side), dot(dir, cross(uSun.xyz, side))) * 14.0;
         float disc = 1.0 - smoothstep(0.94, 1.0, length(at));

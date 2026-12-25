@@ -21,10 +21,10 @@ float shaded(vec3 at) {
 vec3 lit(vec3 albedo, vec3 n, float shadow) {
     float facing = dot(n, uSun.xyz);
     float direct = max(facing, 0.0);
-    float wrap = max(facing * 0.7 + 0.3, 0.0) - direct;
+    float wrap = max(facing * 0.62 + 0.38, 0.0) - direct;
     float sun = direct * shadow + wrap * (0.4 + 0.6 * shadow);
     vec3 ambient = mix(uAmbientDown.rgb, uAmbientUp.rgb, n.y * 0.5 + 0.5);
-    return albedo * ((0.55 + 0.45 * albedo) * ambient + uSunColor.rgb * (sun * 0.72));
+    return albedo * ((0.45 + 0.55 * albedo) * ambient + uSunColor.rgb * (sun * 0.66));
 }
 
 // Keeps colours as picked up to a bright surface, then rolls off

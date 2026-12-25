@@ -57,16 +57,17 @@ impl Renderer {
         options.set_power_preference(WebGlPowerPreference::HighPerformance);
         let gl: Gl = canvas.get_context_with_context_options("webgl2", &options)?.ok_or("WebGL2 is not available")?.dyn_into()?;
         let programs = programs(&gl)?;
+        // Before anything draws: a program whose block has no buffer draws nothing
+        let scene = gl.create_buffer();
+        gl.bind_buffer(Gl::UNIFORM_BUFFER, scene.as_ref());
+        gl.buffer_data_with_i32(Gl::UNIFORM_BUFFER, size_of::<Scene>() as i32, Gl::DYNAMIC_DRAW);
+        gl.bind_buffer_base(Gl::UNIFORM_BUFFER, 0, scene.as_ref());
         let empty = gl.create_vertex_array();
         bake::textures(&gl, empty.as_ref())?;
         gl.enable(Gl::DEPTH_TEST);
         gl.depth_func(Gl::LEQUAL);
         gl.enable(Gl::CULL_FACE);
         gl.blend_func(Gl::ONE, Gl::ONE_MINUS_SRC_ALPHA);
-        let scene = gl.create_buffer();
-        gl.bind_buffer(Gl::UNIFORM_BUFFER, scene.as_ref());
-        gl.buffer_data_with_i32(Gl::UNIFORM_BUFFER, size_of::<Scene>() as i32, Gl::DYNAMIC_DRAW);
-        gl.bind_buffer_base(Gl::UNIFORM_BUFFER, 0, scene.as_ref());
         Ok(Self {
             size: (1, 1),
             programs,
