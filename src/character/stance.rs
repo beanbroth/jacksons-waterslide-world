@@ -132,6 +132,7 @@ pub fn variety(act: Act) -> (usize, f32, f32) {
         // Each goes by the clock and never varies
         Act::Hail | Act::Point => (2, 9.0, 9.0),
         Act::Trick => (moves::TRICKS.len(), 9.0, 9.0),
+        Act::Soar => (moves::HEROES.len(), 1.6, 2.8),
     }
 }
 

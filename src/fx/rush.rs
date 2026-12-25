@@ -8,12 +8,12 @@ const LINES: usize = 22;
 const DEEP: f32 = 24.0;
 const LONG: f32 = 1.8;
 const WIDE: f32 = 0.016;
-const FAINT: f32 = 120.0;
+const FAINT: f32 = 150.0;
 // How far out of the middle a line begins to show and is whole, 1 being the screen's edge
 const EDGE: (f32, f32) = (0.62, 1.0);
 // Metres a second where the lines start, above the pace of the stream, and where they are fullest
-pub(super) const SPEEDS: (f32, f32) = (33.0, 52.0);
-const EASE: Tune = Tune::new(1.2, 1.0);
+pub(super) const SPEEDS: (f32, f32) = (32.0, 48.0);
+const EASE: Tune = Tune::new(2.0, 1.0);
 
 struct Line {
     // Metres from the line of sight, as shares of the view's half width and height a metre away
