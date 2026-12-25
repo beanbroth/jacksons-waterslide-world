@@ -123,6 +123,15 @@ pub fn chip(b: &mut Builder, size: Vec3, round: f32) -> &mut Builder {
     b
 }
 
+// Cheaper still, for thin things: only its upright corners are soft
+pub fn plate(b: &mut Builder, size: Vec3, round: f32) -> &mut Builder {
+    let (h, inner) = (size.y * 0.5, size.x.min(size.z) * -0.5);
+    let path = [(inner, -h), (0.0, -h), (0.0, h), (inner, h)].map(Vec2::from);
+    let walls: Vec<Wall> = path.windows(2).map(|p| (p[0], p[1], None)).collect();
+    raise(b, &Ring::rect(size.x, size.z, round, 1), &walls);
+    b
+}
+
 fn raise(b: &mut Builder, ring: &Ring, walls: &[Wall]) {
     let slope = |i: usize| {
         let edge = walls[i].1 - walls[i].0;

@@ -1,12 +1,12 @@
 use super::body::{limb_ring, wrap};
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, chip, cup, drum, hoop, sculpt, round, sides, star, tube, turned};
+use super::kit::{Ring, Sheet, chip, cup, drum, hoop, loft, sculpt, round, sides, star, tube, turned};
 use super::shirts::Dye;
 use crate::core::Rgb;
 use crate::core::color::STEEL;
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 const MAIN: Paint = Paint::A.gloss(0.35);
 const TRIM: Paint = Paint::B.gloss(0.35);
@@ -64,7 +64,7 @@ fn mouth(b: &mut Builder, y: f32) {
     let inside = MAIN.shade(Rgb::hex(0x55555f)).gloss(0.0);
     let hole = Sheet::flat(turned(0.0, y, 0.0, Quat::from_rotation_x(-FRAC_PI_2)), 0.006);
     b.paint(inside);
-    hole.fan(b, &star(0.0, 0.0, 0.6, 4, 0.93).iter().map(|p| Vec2::from_angle(0.785).rotate(*p)).collect::<Vec<_>>());
+    hole.fan(b, &[(0.49, 0.34), (0.34, 0.49), (-0.34, 0.49), (-0.49, 0.34), (-0.49, -0.34), (-0.34, -0.49), (0.34, -0.49), (0.49, -0.34)].map(Vec2::from));
 }
 
 fn foot(b: &mut Builder) {
@@ -74,17 +74,16 @@ fn foot(b: &mut Builder) {
 // The heel closes over a trouser leg, and the instep slopes down from it to five toes
 fn bare(b: &mut Builder, low: f32) {
     const COLS: usize = 15;
-    cup(b, &limb_ring(), &[(BARE, &[(-0.1, low), (0.008, low + 0.08), (0.008, -0.86), (-0.006, -0.72)])]);
+    loft(b, &limb_ring(), &[(BARE, &[(-0.1, low), (0.008, low + 0.08), (0.008, -0.86), (-0.006, -0.72)])]);
     b.paint(BARE);
-    let toe = |u: f32| {
-        let lobe = (u * 5.0).fract();
-        0.66 + if (0.1..0.9).contains(&lobe) { 0.075 } else { 0.0 } - 0.5 * (u - 0.5).powi(2)
-    };
     let top = |u: f32, v: f32| {
-        const SIDE: [(f32, f32); 5] = [(-0.05, 0.0), (0.0, 0.07), (-0.05, 0.16), (-0.18, 0.19), (-0.42, 0.33)];
-        let (back, up) = SIDE[(v * 4.0).round() as usize % 5];
-        let edge = 1.0 - (u * 2.0 - 1.0).abs().powi(9);
-        Vec3::new((u - 0.5) * 0.97, low + up * edge, toe(u) + back)
+        // How far back, how high and how much of the gaps between the toes
+        const SIDE: [(f32, f32, f32); 5] = [(-0.05, 0.0, 1.0), (0.0, 0.08, 1.0), (-0.06, 0.17, 1.0), (-0.2, 0.19, 0.0), (-0.42, 0.31, 0.0)];
+        let (back, up, toes) = SIDE[(v * 4.0).round() as usize % 5];
+        let edge = 1.0 - (u * 2.0 - 1.0).abs().powi(7);
+        let gap = toes * (1.0 - (u * 5.0 * PI).sin().abs());
+        let curve = 0.74 - 0.5 * (u - 0.5).powi(2);
+        Vec3::new((u - 0.5) * (0.97 - 0.07 * toes), low + up * edge * (1.0 - gap * 0.45), curve + back - gap * 0.11)
     };
     sculpt(b, COLS, 4, &|u, v| {
         let row = (v * 4.0).clamp(0.0, 4.0);
@@ -226,7 +225,7 @@ fn skates(b: &mut Builder) {
     wrap(b, &limb_ring(), -0.8, &[(MAIN, 0.045, -0.3), (TRIM, 0.075, -0.18)]);
     for (x, z) in [(0.5, -0.34), (0.34, 0.58)] {
         sides(|s| {
-            drum(b.paint(TRIM.gloss(0.7)).at(turned(x * s, -0.86, z, Quat::from_rotation_z(FRAC_PI_2))), 0.17, 0.17, 0.22, 0.04, 10);
+            drum(b.paint(TRIM.gloss(0.7)).at(turned(x * s, -0.86, z, Quat::from_rotation_z(FRAC_PI_2))), 0.17, 0.17, 0.22, 0.04, 8);
             b.at(Affine3A::IDENTITY).paint(METAL);
             Sheet::flat(turned((x + 0.11) * s, -0.86, z, Quat::from_rotation_y(FRAC_PI_2 * s)), 0.008).dot(b, 0.0, 0.0, (0.07, 0.07), 7);
         });

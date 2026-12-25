@@ -7,11 +7,11 @@ const EDGE: f32 = 0.09;
 
 // A little inside the parts' boxes, so neighbours show a seam and clothes have room
 pub fn torso_ring() -> Ring {
-    Ring::rect(1.96, 0.96, 0.16, 2)
+    Ring::rect(1.96, 0.96, 0.13, 1)
 }
 
 pub fn limb_ring() -> Ring {
-    Ring::rect(0.96, 0.96, 0.18, 2)
+    Ring::rect(0.96, 0.96, 0.14, 1)
 }
 
 type Profile = Vec<(f32, f32)>;

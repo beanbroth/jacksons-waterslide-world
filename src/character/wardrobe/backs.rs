@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, bend, chip, drum, hoop, loft, sculpt, sides, star, tube, turned};
+use super::kit::{Ring, Sheet, bend, chip, drum, hoop, loft, plate, sculpt, sides, star, tube, turned};
 use crate::core::color::{STEEL, WHITE};
 use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
@@ -66,9 +66,9 @@ fn v(x: f32, y: f32) -> Vec2 {
 pub fn straps(b: &mut Builder) {
     b.paint(TRIM);
     sides(|s| {
-        chip(b.move_to(0.56 * s, 0.4, 0.51), Vec3::new(0.24, 1.16, 0.08), 0.03);
-        chip(b.move_to(0.56 * s, 1.0, 0.0), Vec3::new(0.24, 0.08, 1.1), 0.03);
-        chip(b.at(turned(0.72 * s, -0.24, 0.5, Quat::from_rotation_z(0.75 * s))), Vec3::new(0.2, 0.46, 0.07), 0.03);
+        plate(b.move_to(0.56 * s, 0.4, 0.51), Vec3::new(0.24, 1.16, 0.08), 0.03);
+        plate(b.move_to(0.56 * s, 1.0, 0.0), Vec3::new(0.24, 0.08, 1.1), 0.03);
+        plate(b.at(turned(0.72 * s, -0.24, 0.5, Quat::from_rotation_z(0.75 * s))), Vec3::new(0.2, 0.46, 0.07), 0.03);
     });
     b.at(Affine3A::IDENTITY);
 }
@@ -165,10 +165,10 @@ fn sack(b: &mut Builder) {
         let at = turned(x, y, BACK - 0.62, Quat::from_rotation_z(turn) * Quat::from_rotation_y(turn));
         chip(b.paint(paint).at(at), Vec3::splat(size), 0.05);
         b.paint(Paint::fixed(WHITE).gloss(0.4));
-        chip(b, Vec3::new(size + 0.03, size + 0.03, 0.11), 0.02).block(Vec3::new(0.11, size + 0.03, size + 0.03), 0.02, 1);
+        plate(plate(b, Vec3::new(size + 0.03, size + 0.03, 0.11), 0.02), Vec3::new(0.11, size + 0.03, size + 0.03), 0.02);
         sides(|s| {
-        b.at(at * turned(0.09 * s, size * 0.56, 0.0, Quat::from_rotation_z(0.6 * s))).ellipsoid(Vec3::new(0.12, 0.06, 0.06), 6).at(at);
-    });
+            b.at(at * turned(0.09 * s, size * 0.56, 0.0, Quat::from_rotation_z(0.6 * s))).ellipsoid(Vec3::new(0.12, 0.06, 0.06), 5);
+        });
     }
     b.at(Affine3A::IDENTITY).paint(CLOTH);
     sculpt(b, 14, 9, &|u, v| {

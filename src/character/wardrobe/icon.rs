@@ -1,4 +1,7 @@
+use super::hair::{HAIR, Tuck};
 use super::hats::{HATS, Under};
+use super::pants::PANTS;
+use super::shoes::SHOES;
 use super::{Outfit, Wardrobe, Wear};
 use crate::character::rig::{Part, Parts, Pose, STUD};
 use crate::core::Rgb;
@@ -55,8 +58,10 @@ impl Wardrobe {
             self.head(&outfit, head, queue);
             outfit.items[Wear::Hat as usize] = 0;
             self.hair(&outfit, head, queue);
-            let (middle, reach) = with_head(self.hair[outfit.item(Wear::Hair, self.hair.len())].bounds);
-            frame(head, middle, reach, 0.6, 0.2)
+            let hair = outfit.item(Wear::Hair, self.hair.len());
+            let (middle, reach) = with_head(self.hair[hair].bounds);
+            let turn = if HAIR[hair].2 == Tuck::Pony { 2.0 } else { 0.6 };
+            frame(head, middle, reach, turn, 0.2)
         } else if at(Wear::Hat) {
             let hat = outfit.item(Wear::Hat, HATS.len());
             self.hat(&outfit, head, queue);
@@ -67,17 +72,19 @@ impl Wardrobe {
                 self.head(&outfit, head, queue);
                 with_head(self.hats[hat].bounds)
             };
-            frame(head, middle, reach, 0.5, 0.24)
+            frame(head, middle, reach, 0.5, if HATS[hat].2 == Under::Loose { 0.5 } else { 0.28 })
         } else if at(Wear::Shirt) {
             self.shirt(&outfit, &parts, queue);
-            frame(torso, Vec3::new(0.0, 0.02, 0.0), 1.72, 0.42, 0.16)
+            frame(torso, Vec3::new(0.0, 0.02, 0.0), 1.98, 0.42, 0.16)
         } else if at(Wear::Pants) {
             self.legs(&outfit, &parts, true, queue);
-            frame(torso, Vec3::new(0.0, -1.84, 0.0), 1.36, 0.5, 0.18)
+            let skirt = PANTS[outfit.item(Wear::Pants, PANTS.len())].waist.skirt();
+            frame(torso, Vec3::new(0.0, -1.84, 0.0), if skirt { 1.62 } else { 1.36 }, 0.5, 0.18)
         } else if at(Wear::Shoes) {
             self.shoes(&outfit, right_leg, queue);
             self.shoes(&outfit, left_leg, queue);
-            frame(torso, Vec3::new(0.0, -2.6, 0.2), 1.12, 0.62, 0.42)
+            let (long, reach) = if SHOES[outfit.item(Wear::Shoes, SHOES.len())].fins { (0.55, 1.5) } else { (0.2, 1.12) };
+            frame(torso, Vec3::new(0.0, -2.6, long), reach, 0.62, 0.42)
         } else if at(Wear::Back) {
             // Turned round, so the sun is on the side that shows
             let parts: Parts = pose.solve(Affine3A::from_rotation_y(PI));
@@ -98,7 +105,7 @@ impl Wardrobe {
         let item = outfit.item(Wear::Back, BACKS.len());
         let (middle, reach) = self.backs[item].bounds;
         match BACKS[item].hang {
-            Hang::Fixed => (middle, reach, 0.75),
+            Hang::Fixed => (middle, reach, 0.62),
             Hang::Cape => (middle + Vec3::new(0.0, 0.92, -0.5), reach, 0.45),
             Hang::Wings => (Vec3::new(0.0, 0.3 + middle.y, -0.8), 1.95, 0.25),
             Hang::Key => (Vec3::new(0.0, 0.1, -0.85), reach * 1.15, 0.7),

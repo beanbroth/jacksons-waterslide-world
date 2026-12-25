@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{HEAD, Sheet, arc, bend, chip, heart, loft, round, sides, smooth, star, tube, turned, Ring};
+use super::kit::{HEAD, Ring, Sheet, arc, bend, heart, loft, plate, round, sides, smooth, star, tube, turned};
 use crate::core::Rgb;
 use crate::core::color::WHITE;
 use crate::render::{Builder, Paint};
@@ -173,16 +173,16 @@ fn shades(b: &mut Builder) {
     // Lenses stand proud of the face, with arms back to the ears
     sides(|s| {
         b.at(turned(0.225 * s, 0.09, 0.565, Quat::from_rotation_y(0.2 * s) * Quat::from_rotation_x(FRAC_PI_2)));
-        let ring = Ring::oval(0.4, 0.3, 3.4, 12);
+        let ring = Ring::oval(0.4, 0.3, 3.4, 10);
         let gloss = Paint::A.gloss(0.95);
         loft(b, &ring, &[(ACCENT.gloss(0.6), &[(0.03, 0.0), (0.03, 0.06), (0.0, 0.075)]), (gloss, &[(0.0, 0.075), (-0.03, 0.08)])]);
         b.paint(PLAIN);
         b.at(turned(0.225 * s, 0.09, 0.565, Quat::from_rotation_y(0.2 * s)));
         let shine = [v(-0.12, -0.02), v(-0.05, 0.075), v(0.0, 0.075), v(-0.1, -0.075)].map(|p| p.extend(0.09));
         b.flat_polygon(&[shine[0], shine[3], shine[2], shine[1]]);
-        chip(b.paint(ACCENT.gloss(0.6)).at(turned(0.585 * s, 0.13, 0.17, Quat::IDENTITY)), Vec3::new(0.06, 0.07, 0.62), 0.02);
+        plate(b.paint(ACCENT.gloss(0.6)).at(turned(0.585 * s, 0.13, 0.17, Quat::IDENTITY)), Vec3::new(0.06, 0.07, 0.62), 0.02);
     });
-    chip(b.paint(ACCENT.gloss(0.6)).move_to(0.0, 0.14, 0.62), Vec3::new(0.14, 0.055, 0.05), 0.02);
+    plate(b.paint(ACCENT.gloss(0.6)).move_to(0.0, 0.14, 0.62), Vec3::new(0.14, 0.055, 0.05), 0.02);
     b.move_to(0.0, 0.0, 0.0);
     line(b, PUPIL, &[v(-0.15, -0.26), v(-0.04, -0.28), v(0.08, -0.265), v(0.17, -0.2)]);
 }

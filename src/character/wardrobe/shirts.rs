@@ -1,6 +1,6 @@
 use super::body::{limb_ring, stack, torso_ring, wrap};
 use super::catalog::{Item, item};
-use super::kit::{self, Ring, Sheet, arc, chip, hoop, loft, round, sides, smooth, star, tube, turned};
+use super::kit::{self, Ring, Sheet, arc, chip, hoop, loft, plate, round, sides, smooth, star, tube, turned};
 use crate::core::Rgb;
 use crate::core::color::{STEEL, WHITE};
 use crate::render::{Builder, Paint};
@@ -334,18 +334,18 @@ fn football(b: &mut Builder) {
         sides(|s| sheet.boxy(b, 0.72 * s, 0.0, 0.1, 1.74));
     }
     let seven = |b: &mut Builder, sheet: &Sheet, y: f32, size: f32, width: f32| {
-        sheet.boxy(b, 0.0, y + size * 0.86, size * 1.15, width);
-        let foot = v(-size * 0.22, y - size);
-        let top = v(size * 0.48, y + size * 0.86);
-        sheet.fan(b, &[foot, foot + v(width * 1.15, 0.0), top + v(width * 0.4, 0.0), top - v(width * 0.8, 0.0)]);
+        let (half, top) = (size * 0.62, y + size);
+        sheet.boxy(b, 0.0, top - width * 0.5, half * 2.0, width);
+        let foot = v(-size * 0.34, y - size);
+        sheet.fan(b, &[foot, foot + v(width * 1.1, 0.0), v(half, top - width), v(half - width * 1.2, top - width)]);
     };
-    seven(b, &chest(THIN), 0.02, 0.36, 0.17);
-    seven(b, &spine(THIN), -0.02, 0.6, 0.27);
+    seven(b, &chest(THIN), 0.04, 0.44, 0.2);
+    seven(b, &spine(THIN), 0.02, 0.62, 0.28);
 }
 
 fn jumper(b: &mut Builder) {
     stack(b, &torso_ring(), -1.0, &[(TRIM, 0.075, -0.82), (CLOTH, 0.05, 1.0)]);
-    collar(b, TRIM, 0.07);
+    collar(b, TRIM, 0.05);
     for sheet in [chest(0.05), spine(0.05)] {
         b.paint(TRIM);
         zigzag(b, &sheet, -0.62, 1.6, 7, 0.13);
@@ -414,20 +414,20 @@ fn hawaiian(b: &mut Builder) {
 
 fn life_vest(b: &mut Builder) {
     let foam = CLOTH.gloss(0.4);
-    let puffs = [(-0.05, -1.0), (0.09, -0.93), (0.12, -0.7), (0.09, -0.46), (0.05, -0.42), (0.09, -0.38), (0.13, -0.1), (0.09, 0.18), (0.05, 0.22), (0.09, 0.26), (0.13, 0.55), (0.09, 0.85), (-0.03, 0.98), (-0.2, 1.02)];
+    let puffs = [(-0.05, -1.0), (0.09, -0.93), (0.12, -0.7), (0.05, -0.42), (0.13, -0.1), (0.05, 0.22), (0.13, 0.55), (0.09, 0.85), (-0.03, 0.98), (-0.2, 1.02)];
     loft(b, &torso_ring(), &[(foam, &puffs)]);
     hem(b, TRIM, 0.15, -0.5, -0.34);
     hem(b, TRIM, 0.15, 0.14, 0.3);
     b.paint(foam);
     chip(b.move_to(0.0, 0.94, -0.42), Vec3::new(1.06, 0.34, 0.3), 0.1);
     b.paint(Paint::fixed(Rgb::hex(0x2a2d36)).gloss(0.5));
-    chip(b.move_to(0.0, 0.1, FRONT + 0.125), Vec3::new(0.05, 1.8, 0.05), 0.02);
+    plate(b.move_to(0.0, 0.1, FRONT + 0.125), Vec3::new(0.05, 1.8, 0.05), 0.02);
     for y in [-0.42, 0.22] {
         chip(b.move_to(0.0, y, FRONT + 0.17), Vec3::new(0.34, 0.22, 0.08), 0.03);
     }
     b.paint(PLAIN.glow(0.1));
     sides(|s| {
-        chip(b.move_to(0.6 * s, 0.6, FRONT + 0.125), Vec3::new(0.36, 0.12, 0.04), 0.015).at(Affine3A::IDENTITY);
+        plate(b.move_to(0.6 * s, 0.6, FRONT + 0.125), Vec3::new(0.36, 0.12, 0.04), 0.015).at(Affine3A::IDENTITY);
     });
 }
 

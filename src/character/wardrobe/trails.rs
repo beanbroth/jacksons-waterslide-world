@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{chip, heart, sculpt, star, tube, turned};
+use super::kit::{chip, drum, heart, sculpt, star, tube, turned};
 use crate::core::color::WHITE;
 use crate::core::{Rgb, mix};
 use crate::render::{Builder, Paint};
@@ -17,11 +17,11 @@ pub const TRAILS: &[Trail] = &[
     (item("WATER", 0, &[0x2fb4ff]), water),
     (item("BUBBLES", 0, &[0x8fe3ff]), bubbles),
     (item("STARS", 0, &[0xffd22e]), stars),
+    (item("RAINBOW", 1000, &[]), rainbow),
+    (item("HEARTS", 180, &[0xff3f6e]), hearts),
     (item("CONFETTI", 0, &[0xff4fa0, 0x3ddc84]), confetti),
     (item("SNOW", 100, &[0xe9f8ff]), snow),
-    (item("HEARTS", 180, &[0xff3f6e]), hearts),
     (item("FIRE", 450, &[0xff5a1f, 0xffd22e]), fire),
-    (item("RAINBOW", 1000, &[]), rainbow),
 ];
 
 fn pillow(b: &mut Builder, outline: &[Vec2], depth: f32) {
@@ -77,7 +77,7 @@ fn confetti(b: &mut Builder) {
         b.paint(if i % 2 == 0 { MAIN } else { TRIM });
         let at = turned(x, y, 0.0, Quat::from_rotation_z(turn) * Quat::from_rotation_y(turn * 1.3));
         if i % 3 == 2 {
-            b.at(at * Affine3A::from_rotation_x(FRAC_PI_2)).cylinder(0.17, 0.17, 0.07, 0.02, 12);
+            drum(b.at(at * Affine3A::from_rotation_x(FRAC_PI_2)), 0.17, 0.17, 0.07, 0.02, 12);
         } else if i == 4 || i == 3 {
             b.at(at);
             let curl: Vec<(Vec3, f32)> = (0..=10).map(|k| {

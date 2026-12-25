@@ -125,7 +125,7 @@ fn dots(b: &mut Builder) {
     for (i, sheet) in faces(BAGGY).iter().enumerate() {
         let flip = if i % 2 == 0 { 1.0 } else { -1.0 };
         for (x, y) in [(-0.2, 0.34), (0.2, 0.52), (-0.18, 0.74)] {
-            sheet.dot(b, x * flip, y, (0.105, 0.105), 10);
+            sheet.dot(b, x * flip, y, (0.105, 0.105), 8);
         }
     }
 }
@@ -335,7 +335,7 @@ fn tutu(b: &mut Builder) {
         let frill = |u: f32, v: f32| {
             let (at, out) = ring.along(u);
             let p = at + out * reach * v;
-            Vec3::new(p.x, y - 0.42 * v.powf(1.5) + 0.1 * v * ((u * 11.0 + layer as f32 * 0.5) * TAU).sin(), p.y)
+            Vec3::new(p.x, y - 0.42 * v.powf(1.5) + 0.1 * v * ((u * 8.0 + layer as f32 * 0.5) * TAU).sin(), p.y)
         };
         b.paint(paint);
         sculpt(b, 44, 2, &|u, v| frill(u, 1.0 - v) + Vec3::Y * 0.02);

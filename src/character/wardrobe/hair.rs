@@ -1,6 +1,6 @@
 use super::catalog::{Item, item};
 use super::kit::{CLIMB, HEAD, bend, head_ring, hug, loft, scalp, sculpt, sides, tube, turned};
-use crate::core::{mix, ramp};
+use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -160,6 +160,16 @@ fn long_puff(turn: f32, v: f32) -> f32 {
 fn long(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
     b.paint(STRANDS.gloss(0.6));
     hug(b, 20, &CLIMB, &long_edge, puff);
+    lining(b, STRANDS);
+}
+
+// The side that hangs clear of the head shows its inside
+fn lining(b: &mut Builder, paint: Paint) {
+    b.paint(paint.shade(Rgb::hex(0x9a9aa4)));
+    sculpt(b, 20, 1, &|u, v| {
+        let turn = -u * TAU;
+        scalp(turn, long_edge(turn), v * CLIMB[2], 0.0)
+    });
 }
 
 fn long_edge(turn: f32) -> f32 {
@@ -173,6 +183,7 @@ fn dip(b: &mut Builder) {
     hug(b, 20, &[0.0, 0.1, 0.22], &long_edge, &long_puff);
     b.paint(STRANDS.gloss(0.6));
     hug(b, 20, &[0.22, 0.45, 0.57, 0.69, 0.8, 1.0], &long_edge, &long_puff);
+    lining(b, TIE);
 }
 
 fn parted(b: &mut Builder) {
