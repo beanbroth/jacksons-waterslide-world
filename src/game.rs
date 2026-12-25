@@ -1,5 +1,5 @@
 use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe, wardrobe::Wear};
-use crate::core::{Spring, Tune, wave};
+use crate::core::{Spring, Tune};
 use crate::course::{Course, Furniture, Spot, generate, mesh};
 use crate::events::Event;
 use crate::fx::Fx;
@@ -7,7 +7,7 @@ use crate::hud::Hud;
 use crate::props::{Smash, Stars};
 use crate::render::{Library, Meshes, Queue, SlideChunk, View, Wake};
 use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
-use crate::world::{STAGE, Theme, World};
+use crate::world::{STAGE, Theme, World, home};
 use glam::{Affine3A, Vec3};
 
 const LONGEST_FRAME: f32 = 0.05;
@@ -90,7 +90,7 @@ impl Game {
             stars: Stars::new(meshes),
             furniture: Furniture::new(meshes),
             smash: Smash::new(meshes),
-            world: World::new(meshes),
+            world: World::new(meshes, &library),
             library,
             camera: Camera::default(),
             bodies: Vec::new(),
@@ -224,12 +224,8 @@ impl Game {
         self.puppet.step(&Drive { act, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y }, dt);
         self.fill_hud();
 
-        // The menu's column takes the left of a wide screen and the bottom of a tall one
-        let middle = STAGE + Vec3::Y * 1.0;
-        let (side, drop, back, lift) = if aspect > 1.0 { (-1.1, 0.0, 4.4, 0.7) } else { (0.0, -0.9, 6.8, 1.4) };
-        let drift = Vec3::new(0.12 * wave(self.clock * 0.05), 0.06 * wave(self.clock * 0.08), 0.0);
-        let target = middle + Vec3::new(side, drop, 0.0);
-        aim(target + Vec3::new(0.0, lift, back) + drift, target, 0.75, STAGE, self.clock, &self.fx.shake)
+        let (eye, target, fov) = self.world.stage.frame(aspect, self.clock);
+        aim(eye, target, fov, STAGE, self.clock, &self.fx.shake)
     }
 
     fn drive(&self) -> Drive {
@@ -259,7 +255,13 @@ impl Game {
         h.wet = self.player.wet;
     }
 
+    // The menus have their own light, whatever level is next
+    pub fn light(&self) -> Theme {
+        if self.screen == Screen::Race { self.theme } else { home() }
+    }
+
     pub fn draw(&self, view: &View, queue: &mut Queue) {
+        queue.staged = self.screen != Screen::Race;
         self.world.draw(view, &self.wardrobe, queue);
         self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
         self.fx.draw(view, queue);
