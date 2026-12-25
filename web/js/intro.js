@@ -11,6 +11,8 @@ import { cover } from './wipe.js';
 import { prepare, shout } from './words.js';
 
 const SIZE = 60;
+// Design pixels the longest caption takes at that size
+const LONGEST = 370;
 const CAPTIONS = {
   [TAKE.Bend]: [['RACE DOWN', RED], ['THE SLIDES!', RED]],
   [TAKE.Jump]: [['FLY!', BLUE]],
@@ -30,7 +32,7 @@ export function intro() {
   const start = button('play primary snowy start', () => {}, icon('play'), 'TAP TO START');
   start.dataset.main = '';
   const x = new Spring(FOLLOW), y = new Spring(FOLLOW), shown = new Spring(FADE, 1);
-  let open = false, take = TAKE.Hello, ends = [], rest = null;
+  let open = false, take = TAKE.Hello, ends = [], rest = null, size = SIZE;
   addEventListener('resize', () => { rest = null; });
 
   function leave() {
@@ -45,7 +47,7 @@ export function intro() {
     take = to;
     for (const end of ends) end();
     const lines = CAPTIONS[take];
-    ends = (lines ?? []).map(([text, paint], i) => shout(root, text, { at: [0.5, HIGH + i * SIZE * px() / innerHeight], size: SIZE, paint, hold: HOLD, rise: 0 }));
+    ends = (lines ?? []).map(([text, paint], i) => shout(root, text, { at: [0.5, HIGH + i * size * px() / innerHeight], size, paint, hold: HOLD, rise: 0 }));
     bubble.hidden = Boolean(lines);
     if (take === TAKE.Ready) {
       bubble.firstChild.textContent = 'Ready to slide?';
@@ -69,7 +71,7 @@ export function intro() {
     if (bubble.hidden) return false;
     // It waits where the still's head is, and follows the real one from there
     rest ??= ['--head-x', '--head-y'].map(name => Number(getComputedStyle(root).getPropertyValue(name)));
-    x.step((hud.headX - rest[0]) * innerWidth, dt);
+    x.step(innerWidth > innerHeight ? (hud.headX - rest[0]) * innerWidth : 0, dt);
     y.step((hud.headY - rest[1]) * innerHeight, dt);
     bubble.style.transform = `translate(${x.value.toFixed(1)}px, ${y.value.toFixed(1)}px)`;
     return false;
@@ -79,7 +81,8 @@ export function intro() {
     root,
     open() {
       open = true;
-      prepare(Object.values(CAPTIONS).flat().map(([text, paint]) => [text, SIZE, paint]));
+      size = Math.floor(SIZE * Math.min(1, innerWidth / px() / LONGEST));
+      prepare(Object.values(CAPTIONS).flat().map(([text, paint]) => [text, size, paint]));
       wake(step);
       loaded(() => {
         root.append(start);
