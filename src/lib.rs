@@ -52,7 +52,7 @@ impl App {
         let view = self.game.step(dt, aspect);
         self.queue.clear();
         self.game.draw(&view, &mut self.queue);
-        self.renderer.draw(&view, &self.game.theme, &self.queue);
+        self.renderer.draw(&view, &self.game.light(), &self.queue);
 
         let matrix = view.matrix(aspect);
         let events = &mut self.game.fx.events;
