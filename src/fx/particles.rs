@@ -7,6 +7,7 @@ const MOST: usize = 1200;
 const NEAR: (f32, f32) = (1.2, 3.6);
 // Share of a particle's life its fade out takes
 const FADE: f32 = 0.35;
+const SEA: f32 = 0.0;
 
 #[derive(Clone, Copy)]
 struct Particle {
@@ -148,7 +149,7 @@ impl Particles {
             p.vel *= (-p.look.drag * dt).exp();
             p.vel.y -= p.look.gravity * dt;
             p.pos += p.vel * dt;
-            p.age < p.life
+            p.age < p.life && (p.pos.y > SEA || p.vel.y > 0.0 || p.flat != Vec3::ZERO || p.look.shape == SpriteShape::Foam)
         });
     }
 
@@ -176,8 +177,13 @@ impl Particles {
                 size *= 0.25 + 0.75 * turn.cos().abs();
             }
             let color = color.alpha(alpha as u8);
+            let mut pos = p.pos;
+            if p.look.shape == SpriteShape::Foam {
+                // Froth floats: a sprite that sank would be cut off along a hard line
+                pos.y = pos.y.max(SEA + size * 0.9);
+            }
             queue.sprites.push(if p.flat == Vec3::ZERO {
-                Sprite::new(p.look.shape, p.pos, size, axis, turn, color)
+                Sprite::new(p.look.shape, pos, size, axis, turn, color)
             } else {
                 Sprite::flat(p.look.shape, p.pos, size, p.flat, turn, color)
             });

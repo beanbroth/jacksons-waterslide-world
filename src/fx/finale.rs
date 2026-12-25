@@ -12,7 +12,7 @@ const RAIN: (f32, f32) = (0.9, 2.4);
 const LENGTH: f32 = 3.0;
 const CROWN: usize = 84;
 
-const SHEET: Look = Look { size: (0.08, 0.2), life: (0.9, 1.5), stretch: 0.05, gravity: 14.0, drag: 0.2, ..DROP };
+const SHEET: Look = Look { size: (0.06, 0.17), life: (0.9, 1.5), stretch: 0.03, gravity: 14.0, drag: 0.2, ..DROP };
 const PLUME: Look = Look { size: (0.45, 1.05), life: (0.7, 1.3), grow: (0.4, 1.0), gravity: 13.0, drag: 0.3, ..FOAM };
 const WAVE: Look = Look { colors: &[WHITE.alpha(150)], life: (1.3, 1.5), ..RIPPLE };
 const SURF: Look = Look { size: (0.7, 1.3), life: (1.2, 1.8), gravity: 0.0, drag: 0.9, ..FOAM };
@@ -31,6 +31,7 @@ impl Fx {
     // Into the lagoon. `vel` is how the rider came in
     pub fn big_splash(&mut self, at: Vec3, vel: Vec3) {
         let ahead = Vec3::new(vel.x, 0.0, vel.z).normalize_or(Vec3::NEG_Z);
+        let at = Vec3::new(at.x, 0.0, at.z);
         self.finale = Finale { at, ahead, clock: 0.0, running: true, carry: 0.0 };
         for i in 0..CROWN {
             let turn = Vec2::from_angle((i as f32 + self.rng.unit()) / CROWN as f32 * TAU);
@@ -39,8 +40,9 @@ impl Fx {
             let tongue = 1.0 + 0.3 * wave(i as f32 / CROWN as f32 * 9.0);
             let vel = (out * self.rng.range(4.0, 6.0) + Vec3::Y * self.rng.range(6.0, 11.0)) * tongue;
             self.particles.add(&SHEET, at + out * 0.9, vel, &mut self.rng);
-            self.particles.add(&PLUME, at + out * 0.8, vel * self.rng.range(0.35, 0.85), &mut self.rng);
             if i % 2 == 0 {
+                self.particles.add(&PLUME, at + out * 0.8, vel * self.rng.range(0.35, 0.85), &mut self.rng);
+            } else {
                 let run = out * self.rng.range(8.0, 10.0);
                 self.particles.flat(&SURF, Vec3::Y, at + out + Vec3::Y * 0.12, run, &mut self.rng);
             }
@@ -79,8 +81,8 @@ impl Fx {
         let side = ahead.cross(Vec3::Y);
         for (i, _) in CANNONS.iter().enumerate().filter(|(_, t)| reached(**t)) {
             let way = if i % 2 == 0 { 1.0 } else { -1.0 };
-            let from = at + side * way * (5.5 + i as f32 * 0.5) + ahead * (2.0 + i as f32 * 0.8);
-            let push = Vec3::Y * 15.0 - side * way * 5.0;
+            let from = at + side * way * (3.2 + i as f32 * 0.4) + ahead * (4.0 + i as f32 * 0.8);
+            let push = Vec3::Y * 15.0 - side * way * 3.0;
             self.poof(from, push * 0.3, WHITE, 0.4);
             self.confetti(from, push, 1.0);
         }
