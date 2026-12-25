@@ -110,7 +110,7 @@ impl Game {
             crowd: Crowd::new(meshes),
             stars: Stars::new(meshes),
             furniture: Furniture::new(meshes),
-            smash: Smash::new(meshes),
+            smash: Smash::new(&library),
             world: World::new(meshes, &library),
             library,
             camera: Camera::default(),

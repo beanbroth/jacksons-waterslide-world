@@ -1,6 +1,6 @@
 use super::flight::{Flight, SPEED};
 use super::rim::{Arc, Leap, edge};
-use super::stacks::{Shape, stack};
+use super::stacks::{Cast, Shape, stack};
 use super::{Course, Flavor, Lane, PropKind, PropSpot, Spot, StarSpot};
 use crate::core::{Rng, mix, ramp, wave};
 use glam::Vec3;
@@ -48,7 +48,15 @@ const STEEPEST_STACK: f32 = 0.14;
 
 pub fn fill(course: &mut Course, rng: Rng) {
     let level = course.level.min(40) as f32;
-    let mut scatter = Scatter { rng, lanes: &course.lanes, stars: Vec::new(), props: Vec::new(), boosts: Vec::new(), leaps: Vec::new() };
+    let mut scatter = Scatter {
+        rng,
+        lanes: &course.lanes,
+        stars: Vec::new(),
+        props: Vec::new(),
+        cast: Cast::of(course.level),
+        boosts: Vec::new(),
+        leaps: Vec::new(),
+    };
     for lane in 0..scatter.lanes.len() {
         scatter.flight(lane);
     }
@@ -80,6 +88,7 @@ struct Scatter<'a> {
     lanes: &'a [Lane],
     stars: Vec<StarSpot>,
     props: Vec<PropSpot>,
+    cast: Cast,
     boosts: Vec<Spot>,
     leaps: Vec<Leap>,
 }
@@ -196,8 +205,9 @@ impl Scatter<'_> {
         let l = &self.lanes[lane];
         let f = l.frame(s);
         let calm = f.right.y.abs() < STEEPEST_STACK && turn(l, s).abs() < 0.008 && f.tangent.y.abs() < 0.32;
-        let shape = if calm { Shape::STACKED[self.rng.below(Shape::STACKED.len())] } else { Shape::LOOSE[self.rng.below(Shape::LOOSE.len())] };
-        stack(&mut self.props, l, Spot { lane, s, x: l.stream(s).x }, side, shape, &mut self.rng);
+        let shape =
+            if calm { Shape::STACKED[self.rng.below(Shape::STACKED.len())] } else { Shape::LOOSE[self.rng.below(Shape::LOOSE.len())] };
+        stack(&mut self.props, l, Spot { lane, s, x: l.stream(s).x }, side, shape, &self.cast, &mut self.rng);
     }
 
     fn flight(&mut self, lane: usize) {
@@ -221,12 +231,19 @@ impl Scatter<'_> {
             let far = gap * share;
             let x = side * self.rng.range(1.9, 2.6);
             let pos = flight.at(far / level_speed) + lip.right * x - Vec3::Y * 0.5;
-            self.props.push(PropSpot { kind: PropKind::Balloon, pos, yaw: 0.0, scale: 1.0, spot: Spot { x, ..place(far) } });
+            self.props.push(PropSpot {
+                kind: PropKind::Balloon,
+                pos,
+                yaw: 0.0,
+                scale: 1.0,
+                spot: Spot { x, ..place(far) },
+                look: self.props.len(),
+            });
             side = -side;
         }
         if let Some(lane) = next {
             let shape = if self.rng.chance(0.6) { Shape::Pins } else { Shape::Pyramid };
-            stack(&mut self.props, &self.lanes[lane], Spot { lane, s: 21.0, x: 0.0 }, side, shape, &mut self.rng);
+            stack(&mut self.props, &self.lanes[lane], Spot { lane, s: 21.0, x: 0.0 }, side, shape, &self.cast, &mut self.rng);
         }
     }
 
