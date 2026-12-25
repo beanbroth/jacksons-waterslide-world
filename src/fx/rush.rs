@@ -1,0 +1,71 @@
+use crate::core::color::WHITE;
+use crate::core::{Rng, Spring, Tune, ramp};
+use crate::render::{Queue, Sprite, SpriteShape, View};
+use glam::{Vec2, Vec3};
+use std::f32::consts::TAU;
+
+const LINES: usize = 26;
+const DEEP: f32 = 34.0;
+const LONG: f32 = 2.6;
+const WIDE: f32 = 0.022;
+const FAINT: f32 = 120.0;
+// Metres a second where the lines start and where they are fullest
+const SPEEDS: (f32, f32) = (27.0, 42.0);
+const EASE: Tune = Tune::new(1.5, 1.0);
+
+struct Line {
+    out: Vec2,
+    depth: f32,
+}
+
+// Speed lines: streaks in a tube round the view that shoot past its edges
+pub struct Rush {
+    lines: [Line; LINES],
+    strength: Spring,
+    vel: Vec3,
+    wanted: f32,
+}
+
+impl Rush {
+    pub fn new(rng: &mut Rng) -> Self {
+        let lines = std::array::from_fn(|i| {
+            let turn = (i as f32 + rng.unit()) / LINES as f32 * TAU;
+            Line { out: Vec2::from_angle(turn) * rng.range(3.4, 7.5), depth: rng.range(0.0, DEEP) }
+        });
+        Self { lines, strength: Spring::default(), vel: Vec3::ZERO, wanted: 0.0 }
+    }
+
+    pub fn at(&mut self, vel: Vec3) {
+        self.vel = vel;
+        self.wanted = ramp(SPEEDS.0, SPEEDS.1, vel.length());
+    }
+
+    pub fn step(&mut self, dt: f32) {
+        self.strength.step(self.wanted, EASE, dt);
+        self.wanted = 0.0;
+        let by = self.vel.length() * 1.3 * dt;
+        for line in &mut self.lines {
+            line.depth = (line.depth - by).rem_euclid(DEEP);
+        }
+    }
+
+    pub fn draw(&self, view: &View, queue: &mut Queue) {
+        if self.strength.value < 0.02 {
+            return;
+        }
+        let forward = (view.target - view.eye).normalize_or(Vec3::NEG_Z);
+        let right = forward.cross(view.up).normalize_or(Vec3::X);
+        let up = right.cross(forward);
+        let along = (forward + self.vel.normalize_or(forward)).normalize_or(forward);
+        for line in &self.lines {
+            let near = ramp(1.5, 5.0, line.depth) * ramp(DEEP, DEEP * 0.5, line.depth);
+            let edge = ramp(0.25, 0.6, line.out.length() / line.depth.max(0.1));
+            let alpha = FAINT * near * edge * self.strength.value.min(1.0);
+            if alpha < 1.0 {
+                continue;
+            }
+            let pos = view.eye + forward * line.depth + right * line.out.x + up * line.out.y;
+            queue.sprites.push(Sprite::new(SpriteShape::Streak, pos, WIDE, along * LONG, 0.0, WHITE.alpha(alpha as u8)));
+        }
+    }
+}
