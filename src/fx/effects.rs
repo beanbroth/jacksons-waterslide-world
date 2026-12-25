@@ -217,10 +217,10 @@ impl Fx {
 
     // A cartoon wallop: a frame of light, a ring and stars flung out of it
     pub fn wallop(&mut self, at: Vec3, push: Vec3, strength: f32) {
-        let big = 0.7 + strength;
+        let big = 0.5 + 0.7 * strength;
         self.particles.add(&Look { size: (1.6 * big, 1.8 * big), ..FLASH }, at, push, &mut self.rng);
         self.particles.add(&Look { size: (1.3 * big, 1.5 * big), ..SHOCK }, at, push, &mut self.rng);
-        for _ in 0..(4.0 + 12.0 * strength) as usize {
+        for _ in 0..(3.0 + 6.0 * strength) as usize {
             let vel = push + self.rng.ball() * (7.0 + 5.0 * strength) + Vec3::Y * 3.0;
             self.particles.add(&SPARK, at, vel, &mut self.rng);
         }

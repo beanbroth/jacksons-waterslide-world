@@ -1,5 +1,6 @@
 mod bake;
 mod cull;
+mod foam;
 mod gl;
 mod hills;
 mod land;
@@ -18,11 +19,11 @@ mod toys;
 
 pub use cull::Ball;
 pub use hills::{HillMesh, HillVertex};
+pub use foam::{Foam, FoamKind, FoamVertex};
 pub use library::{Library, Model};
 pub use mesh::{Builder, MeshData, Paint, Slot};
 pub use queue::{Instance, MeshId, Meshes, Queue, Sprite, SpriteShape};
 pub use renderer::Renderer;
-pub use scene::Wake;
 pub use thin::{Stretch, thin};
 
 use crate::core::Rgb;
