@@ -1,0 +1,231 @@
+use super::stance::{Cue, LEFT, STAGE, Stance, hop};
+use crate::core::wave;
+use glam::Vec3;
+use std::f32::consts::TAU;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Fidget {
+    Look,
+    Scratch,
+    Stretch,
+    Hop,
+    Hands,
+    Rock,
+    Tap,
+    Kick,
+}
+
+pub const FIDGETS: [Fidget; 8] =
+    [Fidget::Look, Fidget::Scratch, Fidget::Stretch, Fidget::Hop, Fidget::Hands, Fidget::Rock, Fidget::Tap, Fidget::Kick];
+
+const FIDGET_SECONDS: f32 = 2.4;
+
+// Stiff arms swaying a tenth of a radian, a slow breath and its weight on one leg then the other
+pub fn stand(cue: &Cue) -> Stance {
+    let mut s = Stance::new(STAGE);
+    let c = cue.clock;
+    let breath = wave(c * 0.27);
+    let weight = (2.5 * wave(c * 0.08)).clamp(-1.0, 1.0);
+    let sway = 0.1 * wave(c * 0.17);
+    s.shift.x = 0.13 * weight;
+    s.body = Vec3::new(0.015 * breath, 0.07 * wave(c * 0.05), -0.035 * weight);
+    s.head = Vec3::new(0.03 * breath, 0.14 * wave(c * 0.07 + 0.2), 0.05 * weight);
+    s.arms = [Vec3::new(sway, 0.05 + 0.02 * breath, 0.0), Vec3::new(-sway, 0.05 + 0.02 * breath, 0.0)];
+    s.squash = 1.0 + 0.012 * breath;
+    s
+}
+
+// Every idle ends with something to do
+pub fn idle(cue: &Cue) -> Stance {
+    let mut s = stand(cue);
+    let t = cue.t - (cue.length - FIDGET_SECONDS);
+    if t < 0.0 {
+        return s;
+    }
+    let side = cue.side;
+    let (hand, other) = cue.hands();
+    let out = |angle: f32| [Vec3::new(0.0, angle, 0.0); 2];
+    match FIDGETS[cue.pick % FIDGETS.len()] {
+        Fidget::Look => {
+            let way = if t < 0.9 { side } else if t < 1.9 { -side } else { 0.0 };
+            s.head = Vec3::new(-0.08, 0.95 * way, 0.0);
+            s.body.y += 0.28 * way;
+        }
+        Fidget::Scratch if t < 2.0 => {
+            s.arms[hand] = Vec3::new(2.95, -0.12 + 0.12 * wave(t * 4.5), 0.0);
+            s.arms[other] = Vec3::new(-0.15, 0.12, 0.0);
+            s.head = Vec3::new(0.12, -0.25 * side, 0.2 * side);
+            s.body.z += 0.06 * side;
+        }
+        Fidget::Stretch if t < 0.25 => {
+            s.arms = out(0.35);
+            s.body.x = 0.14;
+            s.squash = 0.95;
+        }
+        Fidget::Stretch if t < 1.8 => {
+            s.arms = out(2.75 + 0.03 * wave(t * 7.0));
+            s.body.x = -0.16;
+            s.head.x = -0.4;
+            s.squash = 1.055;
+        }
+        Fidget::Hop => {
+            let up = hop(t, 0.2, 0.4, 0.8) + hop(t, 0.8, 0.4, 0.8);
+            s.shift.y = up;
+            s.arms = out(0.15 + 1.1 * up);
+            s.legs = out(0.25 * up);
+            s.squash = if t < 0.2 || (0.6..0.8).contains(&t) { 0.92 } else { 1.0 + 0.05 * up };
+        }
+        Fidget::Hands if t < 2.1 => {
+            let near = if t < 1.1 { hand } else { other };
+            let roll = if (t * 2.0) as usize % 2 == 0 { 0.0 } else { 1.2 };
+            s.arms = [Vec3::new(1.05, 0.0, roll); 2];
+            s.arms[near].x = 1.35;
+            s.head = Vec3::new(0.45, if near == LEFT { 0.4 } else { -0.4 }, 0.0);
+            s.body.x = 0.05;
+        }
+        Fidget::Rock => {
+            let rock = wave(t * 0.85);
+            s.body.x = 0.14 * rock;
+            s.shift.z = 0.2 * rock;
+            s.arms = [Vec3::new(-0.45, 0.02, 0.0); 2];
+            s.head = Vec3::new(-0.3, 0.3 * side, 0.12 * side);
+        }
+        Fidget::Tap if t < 2.1 => {
+            s.legs[hand] = Vec3::new(0.1 + 0.28 * wave(t * 2.2).max(0.0), 0.16, 0.0);
+            s.arms = out(0.42);
+            s.shift.x = -0.2 * side;
+            s.head = Vec3::new(0.1, 0.35 * side, 0.12 * side);
+        }
+        Fidget::Kick => {
+            let swing = if t < 0.3 { -0.6 } else if t < 0.75 { 1.25 } else { 0.0 };
+            s.legs[hand].x = swing;
+            s.arms[hand].x = -0.8 * swing;
+            s.arms[other].x = 0.8 * swing;
+            s.body.x = -0.1 * swing;
+            s.shift.x = -0.2 * side;
+        }
+        _ => {}
+    }
+    s
+}
+
+pub fn greet(cue: &Cue) -> Stance {
+    let mut s = stand(cue);
+    let (t, side) = (cue.t, cue.side);
+    let (hand, other) = cue.hands();
+    if t < 0.14 {
+        s.arms[hand] = Vec3::new(-0.5, 0.15, 0.0);
+        s.body.z = side * -0.1;
+        s.squash = 0.94;
+    } else if t < cue.length - 0.45 {
+        let shake = 2.5 + 0.42 * wave((t - 0.14) * 2.5);
+        let lean = 0.13 * side;
+        s.arms[hand] = Vec3::new(0.12, shake, 0.0);
+        s.arms[other] = Vec3::new(0.0, 0.32 + 0.08 * wave(t * 1.25), 0.0);
+        s.shift.x = 0.22 * side;
+        s.shift.y = hop(t, 0.14, 0.34, 0.6);
+        s.body.z = lean;
+        s.head = Vec3::new(-0.08, 0.1 * side, -0.16 * side);
+        if cue.pick == 1 {
+            s.arms[other] = Vec3::new(0.12, shake, 0.0);
+            s.shift = Vec3::new(0.25 * wave(t * 1.25), hop(t % 0.8, 0.14, 0.34, 0.5), 0.0);
+            s.body.z = -0.1 * wave(t * 1.25);
+        }
+    }
+    s
+}
+
+pub fn cheer(cue: &Cue) -> Stance {
+    let mut s = stand(cue);
+    let (t, side) = (cue.t, cue.side);
+    let (hand, other) = cue.hands();
+    match cue.pick {
+        // Star jumps, then holding it
+        0 => {
+            let u = if t < 1.6 { t % 0.8 } else { 0.8 };
+            if u < 0.16 {
+                s.arms = [Vec3::new(-0.7, 0.35, 0.0); 2];
+                s.body.x = 0.16;
+                s.squash = 0.88;
+            } else {
+                let up = hop(u, 0.16, 0.46, 1.3);
+                s.shift.y = up;
+                s.arms = [Vec3::new(0.1, 2.5 + 0.12 * wave(t * 3.2), 0.0); 2];
+                s.legs = [Vec3::new(0.0, 0.12 + 0.35 * up, 0.0); 2];
+                s.body.x = -0.1;
+                s.head.x = -0.3;
+                s.squash = 1.0 + 0.05 * up;
+            }
+        }
+        // One fist to the sky
+        1 => {
+            let pump = wave(t * 2.0);
+            s.arms[hand] = if t < 0.16 { Vec3::new(-0.6, 0.1, 0.0) } else { Vec3::new(2.75 + 0.45 * pump, 0.1, 0.0) };
+            s.arms[other] = Vec3::new(-0.2 * pump, 0.55, 0.0);
+            s.shift.y = 0.35 * pump.max(0.0);
+            s.legs[other] = Vec3::new(0.0, 0.2, 0.0);
+            s.body = Vec3::new(-0.06, -0.3 * side, -0.08 * side);
+            s.head = Vec3::new(-0.28, 0.25 * side, 0.0);
+        }
+        // Both arms pumping in turn
+        _ => {
+            let pump = wave(t * 1.8);
+            s.arms[hand] = Vec3::new(0.1, 2.45 + 0.4 * pump, 0.0);
+            s.arms[other] = Vec3::new(0.1, 2.45 - 0.4 * pump, 0.0);
+            s.shift = Vec3::new(0.2 * pump, 0.3 * wave(t * 3.6).max(0.0), 0.0);
+            s.legs = [Vec3::new(0.0, 0.16, 0.0); 2];
+            s.body.z = 0.1 * pump;
+            s.head = Vec3::new(-0.2, 0.0, 0.14 * pump);
+        }
+    }
+    s
+}
+
+// Looks its new outfit over, twirls and strikes a pose
+pub fn admire(cue: &Cue) -> Stance {
+    let mut s = stand(cue);
+    let (t, side) = (cue.t, cue.side);
+    let (hand, other) = cue.hands();
+    if t < 0.45 {
+        s.arms = [Vec3::new(0.25, 0.65, 0.0); 2];
+        s.head = Vec3::new(0.6, if t < 0.24 { 0.4 } else { -0.4 } * side, 0.0);
+        s.body = Vec3::new(0.1, 0.25 * side, 0.0);
+        return s;
+    }
+    let spin = ((t - 0.45) / 0.5).min(1.0);
+    if spin < 1.0 {
+        s.body.y = TAU * spin * side;
+        s.shift.y = hop(t, 0.45, 0.42, 0.55);
+        s.arms = [Vec3::new(0.0, 1.35, 0.0); 2];
+        s.legs[hand].y = 0.25;
+        return s;
+    }
+    let hold = 0.03 * wave(t * 1.1);
+    match cue.pick {
+        // Ta-da
+        0 => {
+            s.arms = [Vec3::new(0.2, 2.15 + hold, 0.0); 2];
+            s.body.x = -0.12;
+            s.head.x = -0.15;
+            s.legs[other] = Vec3::new(0.35, 0.2, 0.0);
+        }
+        // Up, up and away
+        1 => {
+            s.arms[hand] = Vec3::new(2.95 + hold, 0.05, 0.0);
+            s.arms[other] = Vec3::new(-0.1, 0.6, 0.0);
+            s.legs = [Vec3::new(0.0, 0.24, 0.0); 2];
+            s.body = Vec3::new(-0.06, -0.35 * side, 0.0);
+            s.head = Vec3::new(-0.3, 0.35 * side, 0.0);
+        }
+        // Drawing a bow
+        _ => {
+            s.arms[hand] = Vec3::new(0.0, 2.2 + hold, 0.0);
+            s.arms[other] = Vec3::new(0.0, 1.0 - hold, 0.0);
+            s.shift.x = -0.35 * side;
+            s.legs = [Vec3::new(0.0, 0.22, 0.0); 2];
+            s.body.z = 0.2 * side;
+            s.head = Vec3::new(-0.15, 0.5 * side, 0.0);
+        }
+    }
+    s
+}

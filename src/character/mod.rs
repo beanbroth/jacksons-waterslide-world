@@ -1,5 +1,10 @@
+mod dances;
+mod emotes;
+mod limb;
+mod moves;
 pub mod puppet;
 pub mod rig;
+mod stance;
 pub mod wardrobe;
 
 pub use puppet::{Act, Drive, Puppet};
