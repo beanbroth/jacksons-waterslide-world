@@ -48,7 +48,7 @@ impl Wake {
                 normal: Vec3::Y,
                 radius: 1.0,
                 age: 0.0,
-                life: rng.range(0.4, 0.7),
+                life: rng.range(0.25, 0.45),
                 size: size * rng.range(0.8, 1.25),
                 turn: rng.range(0.0, 6.0),
                 alpha,
