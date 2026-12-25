@@ -10,7 +10,9 @@ const SLOPE: f32 = -0.135;
 // Half the flat floor of a branch where it leaves and meets the trunk
 const FLAT: f32 = 0.9;
 // Metres a branch takes to swing out to its own path, and back
-const SWING: f32 = 62.0;
+const SWING: f32 = 58.0;
+// Radius of the bend the whole fork follows
+const SWEEP: f32 = 150.0;
 const LANDING: f32 = -0.27;
 const GAP: usize = 30;
 const LANDING_FLAT: f32 = 3.0;
@@ -85,7 +87,7 @@ fn climbs(flavor: Flavor, span: usize, rng: &mut Rng) -> Vec<Climb> {
         return vec![up, climb(start, y, slopes, None)];
     }
     let (rise, waves) = match flavor {
-        Flavor::Stars => (4.0, 0.12),
+        Flavor::Stars => (4.0, 0.1),
         Flavor::Boosts => (-4.5, 0.08),
         _ => (0.0, 0.0),
     };
@@ -108,16 +110,15 @@ fn climbs(flavor: Flavor, span: usize, rng: &mut Rng) -> Vec<Climb> {
 // Walks `pen` from the end of the trunk to the start of the next one, and makes a branch for each flavour between them
 pub fn build(pen: &mut Pen, flavors: &[Flavor], rng: &mut Rng) -> (f32, Vec<Branch>) {
     let jumps = flavors.contains(&Flavor::Jumps);
-    let span = if jumps { 206 + rng.below(8) } else { 160 + rng.below(24) };
+    let span = if jumps { 200 + rng.below(8) } else { 138 + rng.below(20) };
     let length = span as f32;
 
-    let mut turns = vec![0.0; span + 1];
-    let (leaving, meeting) = (rng.signed() * 0.2, rng.signed() * 0.2);
-    for i in 0..36 {
-        turns[14 + i] = leaving / 36.0;
-        turns[span - 14 - i] = meeting / 36.0;
-    }
-    soften(&mut turns, 4, &mut Vec::new());
+    // Straight in the middle where one branch may have its jump
+    let straight = if jumps { SWING as usize - 6..span - SWING as usize + 6 } else { 0..0 };
+    let sweep = if rng.chance(0.5) { 1.0 / SWEEP } else { -1.0 / SWEEP };
+    let mut turns: Vec<f32> =
+        (0..=span).map(|i| if i < 21 || i > span - 21 || straight.contains(&i) { 0.0 } else { sweep }).collect();
+    soften(&mut turns, 7, &mut Vec::new());
     let (start, start_yaw) = (pen.pos, pen.yaw);
     let mut spine = vec![(start, start_yaw)];
     for pair in turns.windows(2) {
@@ -130,7 +131,7 @@ pub fn build(pen: &mut Pen, flavors: &[Flavor], rng: &mut Rng) -> (f32, Vec<Bran
     pen.pos.y += fall;
 
     let count = flavors.len();
-    let reach = if count == 2 { rng.range(14.0, 18.0) } else { rng.range(16.0, 19.0) };
+    let reach = if count == 2 { rng.range(13.0, 15.0) } else { rng.range(14.0, 15.0) };
     let branches = flavors
         .iter()
         .enumerate()
@@ -142,7 +143,7 @@ pub fn build(pen: &mut Pen, flavors: &[Flavor], rng: &mut Rng) -> (f32, Vec<Bran
             for c in &mut climbs {
                 for (i, y) in c.y.iter_mut().enumerate() {
                     let u = (c.from + i) as f32;
-                    *y += missing * 0.5 * (ease((u - 4.0) / 54.0) + ease((u - length + 58.0) / 54.0));
+                    *y += missing * 0.5 * (ease((u - 4.0) / 50.0) + ease((u - length + 54.0) / 50.0));
                 }
             }
             let runs = climbs

@@ -90,9 +90,11 @@ pub fn section(f: &Frame) -> Vec<Point> {
     for (lane, trough) in inside.chunks(each).enumerate() {
         if lane > 0 {
             let x = trough[0].x;
-            let size = BEAD * ramp(0.0, 0.35, f.ridge);
+            // Swells where it meets the two rims it splits into
+            let meet = ramp(0.75, 1.0, f.ridge);
+            let size = BEAD * (ramp(0.0, 0.35, f.ridge) + 0.75 * meet);
             let crest = f.point(x - 0.001);
-            bead(&mut points, crest + f.up * size * 0.2, -f.right, f.up, size, x);
+            bead(&mut points, crest + f.up * (size * 0.2 - 0.1 * meet), -f.right, f.up, size, x);
         }
         points.extend_from_slice(trough);
     }

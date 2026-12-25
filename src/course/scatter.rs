@@ -16,6 +16,7 @@ const QUIET_FORK: f32 = 34.0;
 const QUIET_BRANCH: f32 = 26.0;
 const MOST_STARS: usize = 158;
 const MOST_PROPS: usize = 156;
+const LEAST_TRUNK_STARS: usize = 35;
 const LINE: usize = 7;
 const STACK: f32 = 5.5;
 const MOST_BOOSTS: usize = 3;
@@ -169,12 +170,13 @@ impl Scatter<'_> {
             let count = ((to - from) / BEAT).round().max(0.0) as usize;
             beats.extend((0..count).map(|i| (n, mix(from, to, (i as f32 + 0.5) / count as f32))));
         }
+        let stars = stars.clamp(self.stars.len() + LEAST_TRUNK_STARS, MOST_STARS.max(self.stars.len() + LEAST_TRUNK_STARS));
         let mut boosted = vec![0; self.lanes.len()];
         let mut idle = true;
         for (i, &(lane, s)) in beats.iter().enumerate() {
             let left = (beats.len() - i) as f32;
             let odds = |want: usize, have: usize, each: f32| want.saturating_sub(have) as f32 / (each * left);
-            let (star, smash) = (odds(stars.max(self.stars.len() + 35 * (beats.len() - i) / beats.len()), self.stars.len(), LINE as f32), odds(props, self.props.len(), STACK));
+            let (star, smash) = (odds(stars, self.stars.len(), LINE as f32), odds(props, self.props.len(), STACK));
             let (mut treat, mut crash) = (self.rng.chance(star), self.rng.chance(smash));
             if !treat && !crash && idle {
                 (treat, crash) = (star >= smash, star < smash);

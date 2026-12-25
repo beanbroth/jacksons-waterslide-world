@@ -1,6 +1,7 @@
 use super::models::{ARCH_HALF, DISC_HEIGHT, GATE_HALF, Models};
 use super::pillars::Pillars;
-use super::{Course, Flavor, Frame};
+use super::section::TRIM;
+use super::{Course, Flavor, Frame, Lane};
 use crate::core::color::{INK, STEEL, WHITE};
 use crate::core::{Rgb, wave};
 use crate::render::{MeshId, Meshes, Queue};
@@ -10,12 +11,15 @@ use std::f32::consts::PI;
 const FAR: f32 = 260.0;
 const PAD_FAR: f32 = 160.0;
 const PAD_CHEVRONS: usize = 3;
-const PAD_DIM: Rgb = Rgb::hex(0x0d62c9);
+const PAD_BLUE: Rgb = Rgb::hex(0x0b2f8a);
+const PAD_DIM: Rgb = Rgb::hex(0x1a7dff);
 const PAD_BRIGHT: Rgb = Rgb::hex(0x7dfcff);
 const GATE_BLUE: Rgb = Rgb::hex(0x1f7bff);
 const MARKER_YELLOW: Rgb = Rgb::hex(0xffd22e);
 const MARKERS: usize = 3;
 const MARKERS_APART: f32 = 5.0;
+const BOARDS_APART: f32 = 13.0;
+const SHARP_BEND: f32 = 0.02;
 
 #[derive(Clone, Copy)]
 pub struct Part {
@@ -78,12 +82,16 @@ impl Furniture {
         self.still.push(Part { mesh: self.models.deck, at: Affine3A::from_mat3_translation(standing(&top), top.pos), a: GATE_BLUE, b: STEEL });
         self.gate(&course.lanes[0].frame(16.0));
         for lane in &course.lanes {
+            for f in [lane.frames[0], lane.frames[lane.frames.len() - 1]].iter().filter(|f| f.ridge > 0.0) {
+                self.noses(f);
+            }
             if lane.exits.len() > 1 {
                 for exit in &lane.exits {
                     let branch = &course.lanes[exit.lane];
                     self.arch(&branch.frame(2.0), branch.flavor);
                 }
             }
+            self.boards(lane);
             if lane.jump {
                 self.markers(lane.len(), |s| lane.frame(s));
             }
@@ -110,6 +118,31 @@ impl Furniture {
         let fit = Affine3A::from_scale(Vec3::new((f.half_width() - 0.3) / ARCH_HALF, 1.0, 1.0));
         self.still.push(Part { mesh: m.arch, at: at * fit, a: color, b: WHITE });
         self.signs.push(Sign { at, symbol, color, disc, ink });
+    }
+
+    // Arrows along the outside of the sharper bends
+    fn boards(&mut self, lane: &Lane) {
+        let mut s = BOARDS_APART;
+        while s < lane.len() - BOARDS_APART {
+            let f = lane.frame(s);
+            let bend = f.tangent.cross(lane.frame(s + 4.0).tangent).dot(Vec3::NEG_Y) / 4.0;
+            if bend.abs() > SHARP_BEND && f.lanes < 2 {
+                let out = -bend.signum();
+                let facing = Mat3::from_rotation_y(-out * 0.4 + if out > 0.0 { PI } else { 0.0 }) * 0.85;
+                let foot = f.point(out * f.half_width()) + f.right * out * 0.3;
+                self.still.push(Part { mesh: self.models.board, at: Affine3A::from_mat3_translation(standing(&f) * facing, foot), a: WHITE, b: GATE_BLUE });
+            }
+            s += BOARDS_APART;
+        }
+    }
+
+    // Covers the ends of the branches' rims where they meet on a divider
+    fn noses(&mut self, f: &Frame) {
+        for lane in 1..f.lanes as usize {
+            let x = lane as f32 * f.lane_width() - f.half_width();
+            let at = Affine3A::from_mat3_translation(standing(f), f.point(x));
+            self.still.push(Part { mesh: self.models.nose, at, a: TRIM, b: TRIM });
+        }
     }
 
     // Striped poles with pennants up both sides of a ramp
@@ -144,7 +177,7 @@ impl Furniture {
             self.sign(sign, i as f32 * 0.37, queue);
         }
         for pad in self.pads.iter().filter(|p| near(p, PAD_FAR)) {
-            queue.push(self.models.plate, *pad, INK, INK);
+            queue.push(self.models.plate, *pad, PAD_BLUE, WHITE);
             for i in 0..PAD_CHEVRONS {
                 let beat = (wave(self.clock * 1.5 - i as f32 * 0.2) * 0.5 + 0.5).powi(2);
                 let at = Vec3::new(0.0, 0.08, 1.1 - 1.15 * i as f32);
@@ -165,13 +198,13 @@ impl Furniture {
             queue.push(sign.symbol, hub * at, sign.ink, sign.ink.scale(0.6));
         };
         if sign.symbol == self.models.chevron {
-            for y in [-0.55, 0.3] {
-                symbol(0.0, y, 0.32, Vec3::new(1.1, 1.3, 1.6), Quat::IDENTITY);
+            for y in [-0.65, 0.4] {
+                symbol(0.0, y, 0.32, Vec3::new(1.45, 1.6, 1.8), Quat::IDENTITY);
             }
         } else if sign.symbol == self.models.crate_ {
-            symbol(0.0, 0.0, 0.2, Vec3::splat(0.95), Quat::from_rotation_y(0.35));
+            symbol(0.0, 0.0, 0.2, Vec3::splat(1.3), Quat::from_rotation_y(0.35));
         } else {
-            symbol(0.0, 0.0, 0.3, Vec3::ONE, Quat::IDENTITY);
+            symbol(0.0, 0.0, 0.3, Vec3::splat(1.3), Quat::IDENTITY);
         }
     }
 }

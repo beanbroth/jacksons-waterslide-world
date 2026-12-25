@@ -18,9 +18,11 @@ const LANDING_RUN: f32 = 42.0;
 const JOIN_RUN: f32 = 40.0;
 const START_RUN: f32 = 52.0;
 const SPIRAL_ROOM: f32 = 215.0;
-const SHORTEST: f32 = 1330.0;
-const LONGER_EACH_LEVEL: f32 = 14.0;
-const GROWS_UNTIL: u32 = 36;
+const SHORTEST: f32 = 1400.0;
+const LONGER_EACH_LEVEL: f32 = 13.0;
+const GROWS_UNTIL: u32 = 34;
+// The most of a level that jumps and forks may take, so bends fill the rest
+const MOST_FIXED: f32 = 0.66;
 const TRIES: u64 = 60;
 // Least height between the middles of two passes of the slide, and how near on the plan counts as passing
 const CLEARANCE: f32 = 14.0;
@@ -46,28 +48,32 @@ type Piece = (f32, f32, f32);
 
 impl Move {
     fn pieces(self, side: f32, rng: &mut Rng) -> Vec<Piece> {
-        let radius = rng.range(33.0, 46.0);
+        let radius = rng.range(33.0, 44.0);
         let bend = |angle: f32, radius: f32, pitch: f32| (angle * radius, side / radius, pitch);
         let back = |(length, turn, pitch): Piece| (length, -turn, pitch);
         match self {
-            Move::Bend => vec![bend(rng.range(1.1, 2.3), radius, -0.13), (10.0, 0.0, CRUISE)],
+            Move::Bend => vec![bend(rng.range(1.4, 2.6), radius, -0.13), (10.0, 0.0, CRUISE)],
             Move::Wiggle => {
-                let angle = rng.range(0.7, 1.0);
+                let angle = rng.range(0.8, 1.1);
                 let (out, over) = (bend(angle, radius, -0.1), bend(angle * 2.0, radius, -0.15));
                 vec![out, (14.0, 0.0, -0.12), back(over), (14.0, 0.0, -0.12), out, (8.0, 0.0, CRUISE)]
             }
-            Move::Drop => vec![(14.0, 0.0, -0.05), (rng.range(30.0, 38.0), 0.0, -0.46), (22.0, 0.0, -0.07)],
+            Move::Drop => {
+                let turn = rng.range(0.7, 1.2);
+                vec![bend(turn, radius, -0.08), (rng.range(34.0, 40.0), 0.0, -0.43), (18.0, 0.0, -0.08), back(bend(turn, radius, -0.1)), (8.0, 0.0, CRUISE)]
+            }
             Move::Rollers => {
-                let mut waves = vec![(12.0, 0.0, -0.2)];
+                let sweep = side / rng.range(70.0, 110.0);
+                let mut waves = vec![(12.0, sweep, -0.2)];
                 for _ in 0..3 {
-                    waves.extend([(16.0, 0.0, 0.04), (18.0, 0.0, -0.3)]);
+                    waves.extend([(16.0, sweep, 0.04), (18.0, sweep, -0.3)]);
                 }
                 waves.push((10.0, 0.0, CRUISE));
                 waves
             }
             Move::Swoop => {
-                let angle = rng.range(0.9, 1.4);
-                vec![bend(angle, 48.0, -0.32), (16.0, 0.0, -0.2), back(bend(angle * rng.range(0.9, 1.5), 40.0, -0.06)), (10.0, 0.0, CRUISE)]
+                let angle = rng.range(1.1, 1.7);
+                vec![bend(angle, 48.0, -0.32), (16.0, 0.0, -0.2), back(bend(angle * rng.range(0.9, 1.4), 38.0, -0.06)), (10.0, 0.0, CRUISE)]
             }
             Move::Spiral => vec![bend(rng.range(5.4, 6.1), rng.range(34.0, 38.0), -0.14), (12.0, 0.0, CRUISE)],
         }
@@ -88,9 +94,9 @@ impl Level {
         let mut jumps = 2 + rng.below(1 + (level as usize / 3).min(2));
         let mut count = if level < 2 { 1 } else { 1 + rng.below((1 + level as usize / 2).min(3)) };
         let fixed = |jumps: usize, count: usize| {
-            START_RUN + jumps as f32 * (LANDING_RUN + 36.0) + (jumps + 1) as f32 * (RUN_UP + RAMP as f32) + count as f32 * (FORK_RUN + JOIN_RUN + 185.0)
+            START_RUN + jumps as f32 * (LANDING_RUN + 36.0) + (jumps + 1) as f32 * (RUN_UP + RAMP as f32) + count as f32 * (FORK_RUN + JOIN_RUN + 170.0)
         };
-        while fixed(jumps, count) > target * 0.74 {
+        while fixed(jumps, count) > target * MOST_FIXED {
             if jumps > 2 { jumps -= 1 } else { count -= 1 }
         }
         let mut forks = vec![0; jumps + 1];

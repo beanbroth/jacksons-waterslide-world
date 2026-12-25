@@ -9,7 +9,7 @@ use crate::core::color::STEEL;
 use crate::render::Queue;
 use glam::{Affine3A, Mat3, Quat, Vec3};
 
-const APART: f32 = 20.0;
+const APART: f32 = 23.0;
 const FOOT: f32 = -4.0;
 const FAR: f32 = 260.0;
 // Joints and braces are too small to see from further than this
@@ -71,7 +71,7 @@ impl Pillars {
             let apart = lane.len() / count as f32;
             for i in 0..count {
                 let s = (i as f32 + 0.5) * apart;
-                let slim = (i + n) % 3 == 0;
+                let slim = (i + n) % 2 == 0;
                 let found = SHIFTS.iter().find_map(|by| {
                     let f = lane.frame((s + by).clamp(1.0, lane.len() - 1.0));
                     [slim, !slim].into_iter().find_map(|slim| {
@@ -93,7 +93,8 @@ impl Pillars {
         let turned = Mat3::from_cols(f.right, f.up, -f.tangent);
         let under = f.pos - f.up * (THICK + BEAM * 0.5);
         let wide = 2.0 * (f.flat + 0.5);
-        self.add(models.beam, Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, 0.5)), under), JOINT_STEEL);
+        let deep = legs.iter().flatten().map(|leg| leg.radius * 2.5).fold(0.0, f32::max);
+        self.add(models.beam, Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, deep)), under), JOINT_STEEL);
         for (side, half_turn) in [(1.0, 0.0), (-1.0, std::f32::consts::PI)] {
             let at = Affine3A::from_mat3_translation(turned * Mat3::from_rotation_y(half_turn), f.pos + f.right * f.flat * side);
             self.add(models.rib, at, JOINT_STEEL);
@@ -156,7 +157,7 @@ fn rod(from: Vec3, to: Vec3, radius: f32) -> Affine3A {
 }
 
 fn thick(height: f32) -> f32 {
-    0.34 + height * 0.0012
+    0.3 + height * 0.001
 }
 
 fn mast(f: &Frame) -> [Option<Leg>; 2] {

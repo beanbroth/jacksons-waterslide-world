@@ -93,7 +93,7 @@ fn bends_are_smooth_and_wide() {
         for (n, lane) in course.lanes.iter().enumerate() {
             let turns: Vec<Vec3> = lane.frames.windows(2).map(|p| (p[1].tangent - p[0].tangent) / STEP).collect();
             for (i, t) in turns.iter().enumerate() {
-                assert!(1.0 / t.length().max(1e-5) > 26.0, "level {level} lane {n} bends to {} m at {i}", 1.0 / t.length());
+                assert!(1.0 / t.length().max(1e-5) > 27.0, "level {level} lane {n} bends to {} m at {i}", 1.0 / t.length());
             }
             for (i, p) in turns.windows(2).enumerate() {
                 assert!(p[0].distance(p[1]) < 0.009, "level {level} lane {n} kinks at {i} of {} by {}", turns.len(), p[0].distance(p[1]));

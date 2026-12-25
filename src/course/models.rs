@@ -1,6 +1,6 @@
 use super::pen::RADIUS;
 use super::section::THICK;
-use crate::core::color::{INK, SLIDE_RED, WHITE};
+use crate::core::color::{INK, SLIDE_RED, STEEL, WHITE};
 use crate::core::Rgb;
 use crate::render::{Builder, MeshId, Meshes, Paint};
 use glam::{Affine3A, Quat, Vec2, Vec3};
@@ -25,12 +25,16 @@ pub struct Models {
     pub deck: MeshId,
     pub pole: MeshId,
     pub flag: MeshId,
+    pub nose: MeshId,
+    // Points along x on both of its faces
+    pub board: MeshId,
 }
 
 // Half the width between an arch's legs, and the height of a rim they stand on
 pub const ARCH_HALF: f32 = 3.8;
 pub const GATE_HALF: f32 = 6.3;
-pub const DISC_HEIGHT: f32 = 7.7;
+pub const DISC_HEIGHT: f32 = 8.2;
+const DISC: f32 = 2.2;
 const RIM: f32 = 2.1;
 
 impl Models {
@@ -52,7 +56,8 @@ impl Models {
             }),
             rib: make(&rib),
             plate: make(&|b| {
-                b.paint(Paint::A.gloss(0.8)).block(Vec3::new(2.5, 0.1, 4.0), 0.05, 1);
+                b.paint(Paint::B.gloss(0.8)).block(Vec3::new(2.8, 0.08, 4.3), 0.04, 1);
+                b.paint(Paint::A.gloss(0.8)).move_to(0.0, 0.01, 0.0).block(Vec3::new(2.45, 0.1, 3.95), 0.05, 1);
             }),
             chevron: make(&|b| {
                 b.paint(Paint::A.gloss(0.6).glow(0.55));
@@ -68,8 +73,8 @@ impl Models {
             arch: make(&|b| hoop(b, ARCH_HALF, 4.1, 0.42, 11)),
             disc: make(&|b| {
                 b.at(Affine3A::from_rotation_x(PI * 0.5));
-                b.paint(Paint::A.gloss(0.7)).cylinder(1.75, 1.75, 0.5, 0.1, 24);
-                b.paint(Paint::B.gloss(0.7)).torus(1.8, 0.26, 24, 6);
+                b.paint(Paint::A.gloss(0.7)).cylinder(DISC, DISC, 0.5, 0.1, 24);
+                b.paint(Paint::B.gloss(0.7)).torus(DISC + 0.05, 0.3, 24, 6);
             }),
             star: make(&|b| {
                 let outline: Vec<Vec2> =
@@ -103,6 +108,20 @@ impl Models {
             }),
             flag: make(&|b| {
                 b.extrude(&[Vec2::new(0.1, 2.4), Vec2::new(0.1, 1.5), Vec2::new(1.5, 1.95)], 0.06, 0.0);
+            }),
+            nose: make(&|b| {
+                b.paint(Paint::A.gloss(0.7)).move_to(0.0, -0.04, 0.0).ellipsoid(Vec3::new(0.38, 0.34, 0.8), 12);
+            }),
+            board: make(&|b| {
+                b.paint(Paint::B.gloss(0.7)).move_to(0.0, 1.5, 0.0).block(Vec3::new(2.6, 1.7, 0.2), 0.1, 1);
+                b.paint(Paint::A.gloss(0.6).glow(0.15));
+                for x in [-0.55, 0.45] {
+                    for (y, turn) in [(0.27, -PI * 0.25), (-0.27, PI * 0.25)] {
+                        b.at(Affine3A::from_rotation_translation(Quat::from_rotation_z(turn), Vec3::new(x, 1.5 + y, 0.0)));
+                        b.block(Vec3::new(1.05, 0.32, 0.3), 0.0, 0);
+                    }
+                }
+                b.paint(Paint::fixed(STEEL)).move_to(0.0, 0.35, -0.02).lathe(&[(0.11, -0.4), (0.11, 0.4)], 8);
             }),
         }
     }
@@ -153,14 +172,14 @@ fn checks(b: &mut Builder, wide: f32, high: f32, cols: usize, rows: usize) {
 fn gate(b: &mut Builder) {
     hoop(b, GATE_HALF, 5.4, 0.5, 15);
     let top = RIM + 5.4;
-    b.paint(Paint::A.gloss(0.7)).move_to(0.0, top, 0.0).block(Vec3::new(8.4, 2.1, 0.7), 0.2, 2);
-    for (z, turn) in [(0.37, 0.0), (-0.37, PI)] {
+    b.paint(Paint::A.gloss(0.7)).move_to(0.0, top, 0.0).block(Vec3::new(8.8, 2.3, 1.3), 0.25, 2);
+    for (z, turn) in [(0.67, 0.0), (-0.67, PI)] {
         b.at(Affine3A::from_rotation_translation(Quat::from_rotation_y(turn), Vec3::new(0.0, top, z)));
-        checks(b, 7.6, 1.4, 11, 2);
+        checks(b, 8.0, 1.6, 10, 2);
     }
     let outline: Vec<Vec2> =
         (0..10).map(|i| Vec2::from_angle(TAU * (i as f32 / 10.0 + 0.25)) * if i % 2 == 0 { 1.1 } else { 0.5 }).collect();
-    b.paint(Paint::fixed(Rgb::hex(0xffd22e)).gloss(0.9).glow(0.2)).move_to(0.0, top + 1.8, 0.0).extrude(&outline, 0.35, 0.25);
+    b.paint(Paint::fixed(Rgb::hex(0xffd22e)).gloss(0.9).glow(0.2)).move_to(0.0, top + 2.0, 0.0).extrude(&outline, 0.35, 0.25);
 }
 
 // Where riders climb on, behind the first slice of the slide
