@@ -1,5 +1,6 @@
 use super::*;
 use crate::character::rig::Pose;
+use crate::character::{Act, Drive, Puppet};
 use std::collections::BTreeSet;
 
 const CROWD: u32 = 2_000;
@@ -116,4 +117,64 @@ fn names_and_defaults_point_at_the_right_items() {
             assert_eq!(*color, Rgb::hex(*own), "{}", item.name);
         }
     }
+}
+
+#[test]
+fn the_cast_is_dressed_and_pictured() {
+    let (meshes, wardrobe) = closet();
+    for who in [Cast::Jackson, Cast::Malcolm, Cast::Sarah, Cast::Dash] {
+        let outfit = Outfit::of(who);
+        let (triangles, instances) = drawn(&wardrobe, &meshes, &outfit);
+        assert!(triangles < 5_500 && instances <= 17, "{who:?}: {triangles} in {instances}");
+        let mut queue = Queue::new(meshes.0.len());
+        let view = wardrobe.portrait(&outfit, &mut queue);
+        assert!(view.eye.is_finite() && view.eye.distance(view.target) > 0.1);
+    }
+    let text = wardrobe.cast();
+    assert!(Cast::PICK.iter().all(|who| text.contains(&format!("{who:?}").to_uppercase())));
+    assert!(!text.contains("DASH") && !text.contains(",]") && text.starts_with("[{") && text.ends_with("}]"));
+}
+
+// Long hair on someone sliding and knocked over, who has the slide just under them
+#[test]
+fn long_hair_stays_off_the_slide() {
+    // Metres, sliding and tumbling over, where any hair at all sinks in a little
+    const DEEP: [f32; 2] = [0.01, 0.1];
+    let (meshes, wardrobe) = closet();
+    for who in [Cast::Jackson, Cast::Sarah, Cast::Dash] {
+        let mut outfit = Outfit::of(who);
+        let bare = Outfit { items: [0; WEARS], ..outfit };
+        outfit.items[Wear::Hat as usize] = 0;
+        let hair = Outfit { items: std::array::from_fn(|slot| if slot == Wear::Hair as usize { outfit.items[slot] } else { 0 }), ..outfit };
+        let mut puppet = Puppet::new(who as u32);
+        let mut worst = [0.0f32; 2];
+        for (i, act) in [Act::Belly, Act::Tumble].into_iter().enumerate() {
+            let drive = |t: f32| Drive {
+                act,
+                root: Affine3A::from_translation(Vec3::new(0.0, 0.17, t * 20.0)),
+                velocity: Vec3::Z * 20.0,
+                steer: (t * 1.7).sin(),
+                ground: Vec3::new(0.0, 0.0, t * 20.0),
+                up: Vec3::Y,
+            };
+            puppet.place(&drive(0.0));
+            for frame in 1..600 {
+                let t = frame as f32 / 60.0;
+                puppet.step(&drive(t), 1.0 / 60.0);
+                let low = |outfit: &Outfit| lowest(&wardrobe, &meshes, outfit, puppet.parts());
+                // Whatever the body does itself is not the hair's doing
+                worst[i] = worst[i].min(low(&hair) - low(&bare).min(0.0));
+            }
+        }
+        assert!(worst.iter().zip(DEEP).all(|(low, deep)| *low > -deep), "{who:?}: {worst:?}");
+    }
+}
+
+fn lowest(wardrobe: &Wardrobe, meshes: &Meshes, outfit: &Outfit, parts: &Parts) -> f32 {
+    let mut queue = Queue::new(meshes.0.len());
+    wardrobe.draw(outfit, parts, &mut queue);
+    queue.buckets.iter().zip(&meshes.0).flat_map(|(bucket, mesh)| bucket.iter().map(move |instance| (instance, mesh))).fold(f32::MAX, |low, (instance, mesh)| {
+        let row = glam::Vec4::from(instance.rows[1]);
+        mesh.verts.iter().fold(low, |low, v| low.min(row.dot(Vec3::from(v.pos).extend(1.0))))
+    })
 }

@@ -11,7 +11,7 @@ pub mod render;
 pub mod sim;
 pub mod world;
 
-use crate::character::Act;
+use crate::character::{Act, Cast, Outfit};
 use crate::core::Rgb;
 use crate::course::mesh::Skins;
 use crate::events::{EVENT_FLOATS, Event};
@@ -163,11 +163,43 @@ impl App {
         self.game.wardrobe.catalog()
     }
 
+    // The ready-made people
+    pub fn cast(&self) -> String {
+        self.game.wardrobe.cast()
+    }
+
+    // One of the `cast` by place, or someone of the player's own past its end. What they wear is set apart
+    pub fn be(&mut self, who: usize) {
+        self.game.who = Cast::PICK.get(who).copied();
+        self.game.outfit.size = Cast::size(self.game.who);
+    }
+
+    pub fn cheer(&mut self) {
+        self.game.act(Act::Cheer, 2.2);
+    }
+
+    // As `thumbnail`, of someone whole. `colors` has two a slot
+    pub fn portrait(&mut self, who: usize, worn: &[u8], colors: &[u32], skin: u32, size: u32) -> Vec<u8> {
+        let mut outfit = Outfit { skin: Rgb::hex(skin), size: Cast::size(Cast::PICK.get(who).copied()), ..Outfit::default() };
+        outfit.items.iter_mut().zip(worn).for_each(|(slot, item)| *slot = *item);
+        outfit.colors.iter_mut().flatten().zip(colors).for_each(|(slot, color)| *slot = Rgb::hex(*color));
+        self.queue.clear();
+        let view = self.game.wardrobe.portrait(&outfit, &mut self.queue);
+        self.renderer.thumbnail(&view, &crate::world::Theme::of(1), &self.queue, size)
+    }
+
     // RGBA rows for an ImageData, `size` pixels square
     pub fn thumbnail(&mut self, slot: usize, item: u8, a: u32, b: u32, size: u32) -> Vec<u8> {
         self.queue.clear();
         let view = self.game.wardrobe.icon(slot, item, Rgb::hex(a), Rgb::hex(b), &mut self.queue);
         self.renderer.thumbnail(&view, &crate::world::Theme::of(1), &self.queue, size)
+    }
+
+    // As `thumbnail`, of Dash. Only for tools/still.mjs
+    pub fn still(&mut self, arm: bool, size: u32) -> Vec<u8> {
+        self.queue.clear();
+        let view = self.game.still(arm, &mut self.queue);
+        self.renderer.thumbnail(&view, &crate::world::home(), &self.queue, size)
     }
 
     pub fn theme(&self) -> String {

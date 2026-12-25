@@ -100,6 +100,15 @@ pub enum Trick {
 
 pub const TRICKS: [Trick; 3] = [Trick::Star, Trick::Flap, Trick::Fist];
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Hero {
+    Both,
+    Fist,
+    Wide,
+}
+
+pub const HEROES: [Hero; 4] = [Hero::Both, Hero::Fist, Hero::Both, Hero::Wide];
+
 pub fn belly(cue: &Cue) -> Stance {
     let mut s = Stance::new(LYING);
     let c = cue.clock;
@@ -201,6 +210,28 @@ pub fn trick(cue: &Cue) -> Stance {
         Trick::Fist => {
             s.arms[hand] = Vec3::new(0.2, 2.9, 0.0);
             s.arms[other] = Vec3::new(-0.3, 1.0 + 0.3 * wave(c * 2.4), 0.0);
+        }
+    }
+    s
+}
+
+// Flat out with its arms ahead, riding up and down on the beat of the wings
+pub fn soar(cue: &Cue) -> Stance {
+    let mut s = Stance::new(SHOWING);
+    let c = cue.clock;
+    let steer = cue.steer;
+    s.body = Vec3::new(FRAC_PI_2 - 0.12, -0.35 * steer, 0.5 * steer + 0.06 * wave(c * 0.7));
+    s.head = Vec3::new(-0.95, -0.4 * steer, 0.0);
+    s.legs = [1.0, -1.0].map(|side| Vec3::new(-0.12 + 0.1 * side * wave(c * 1.5), 0.1, 0.0));
+    let ahead = Vec3::new(0.12 + 0.05 * wave(c * 1.3), 2.95, 0.0);
+    let (hand, other) = cue.hands();
+    s.arms = [ahead; 2];
+    match HEROES[cue.pick % HEROES.len()] {
+        Hero::Both => {}
+        Hero::Fist => s.arms[other] = Vec3::new(-0.15, 0.25, 0.0),
+        Hero::Wide => {
+            s.arms[hand] = Vec3::new(0.1, 1.9 + 0.1 * wave(c * 1.1), 0.0);
+            s.arms[other] = Vec3::new(0.1, 1.9 - 0.1 * wave(c * 1.1), 0.0);
         }
     }
     s

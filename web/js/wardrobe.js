@@ -1,18 +1,21 @@
 import { play } from './audio.js';
 import { app } from './bridge.js';
+import { become, everyone, gather, given, sitter } from './cast.js';
 import { confetti } from './confetti.js';
-import { button, el, iconButton, star, write } from './dom.js';
+import { button, el, iconButton, lights, star, write } from './dom.js';
 import { enter, kick, refuse, wake } from './feel.js';
 import { fly, middle } from './flight.js';
 import { show } from './flow.js';
 import { icon } from './icons.js';
 import { keep, save } from './save.js';
 import { SKINS, SWATCHES, hex, lip } from './swatches.js';
-import { thumbnail } from './thumbs.js';
+import { portrait, thumbnail } from './thumbs.js';
 
 // Mirrors Wear in src/character/wardrobe/mod.rs
 const SLOTS = ['face', 'hair', 'hat', 'shirt', 'pants', 'shoes', 'back', 'trail'];
 const SKIN = SLOTS.length;
+// The people to be, on the first tab
+const CAST = SKIN + 1;
 const SHORT_SECONDS = 1.6;
 const PAID = 12;
 
@@ -20,7 +23,7 @@ let catalog = [];
 
 const key = (slot, item) => `${slot}:${item}`;
 const itemOf = (slot, item) => catalog[slot]?.items[item];
-const owned = (slot, item) => !itemOf(slot, item)?.price || save.owned.includes(key(slot, item));
+const owned = (slot, item) => !itemOf(slot, item)?.price || given(slot, item) || save.owned.includes(key(slot, item));
 const paintsOf = (slot, item) => itemOf(slot, item).colors.map((color, i) => save.paints[key(slot, item)]?.[i] ?? hex(color));
 
 function put(slot, item) {
@@ -31,6 +34,7 @@ function put(slot, item) {
 
 export function dress() {
   catalog = JSON.parse(app.catalog());
+  gather(catalog);
   save.worn.forEach((item, slot) => {
     if (!itemOf(slot, item)) save.worn[slot] = 0;
     put(slot, save.worn[slot]);
@@ -43,9 +47,10 @@ export function wardrobe(air) {
   let slot = 0, which = 0, trying = null, cards = [], short = 0;
   const worn = () => trying ?? save.worn[slot];
 
-  const tabs = [...SLOTS, 'skin'].map((name, i) => {
-    const tab = iconButton('tab', name, name, () => { play('click'); turnTo(i); });
+  const tabs = ['cast', ...SLOTS, 'skin'].map((name, i) => {
+    const to = i ? i - 1 : CAST, tab = iconButton('tab', name, name, () => { play('click'); turnTo(to); });
     tab.setAttribute('role', 'tab');
+    tab.to = to;
     return tab;
   });
   const tablist = el('div', 'tabs', ...tabs);
@@ -62,11 +67,11 @@ export function wardrobe(air) {
   const palette = el('div', 'palette', ...swatches, custom.root);
   const skinPage = el('div', 'grid skins', ...skins, customSkin.root);
   const price = el('span'), buy = button('play primary buy', purchase, el('span', '', 'GET IT'), star(), price);
-  const done = button('play done in-pop', () => { play('click'); show('title'); }, icon('check'), 'DONE');
+  const done = button('play done primary snowy in-pop', () => { play('click'); show('title'); }, icon('check'), 'DONE');
   done.dataset.main = '';
   const stars = el('span'), purse = el('div', 'chip in-top', star(), stars);
-  const root = el('section', 'screen',
-    el('div', 'panel closet in-bottom', tablist, el('div', 'bar row', name, ...parts, dice), grid, skinPage, palette),
+  const root = el('section', 'screen', lights(),
+    el('div', 'panel closet snowy in-bottom', tablist, el('div', 'bar row', name, ...parts, dice), grid, skinPage, palette),
     el('div', 'purse', purse), done, buy);
 
   function turnTo(to) {
@@ -76,14 +81,29 @@ export function wardrobe(air) {
     which = 0;
     grid.scrollTop = 0;
     const items = catalog[slot]?.items ?? [];
-    cards = items.map((item, i) => card(slot, item, i, () => choose(i)));
+    cards = slot === CAST ? everyone().map(who => person(who, () => be(who))) : items.map((item, i) => card(slot, item, i, () => choose(i)));
+    grid.classList.toggle('people', slot === CAST);
     grid.replaceChildren(...cards.map(c => c.root));
-    grid.hidden = palette.hidden = slot === SKIN;
+    grid.hidden = slot === SKIN;
+    palette.hidden = slot === SKIN || slot === CAST;
     skinPage.hidden = slot !== SKIN;
     const shown = slot === SKIN ? [...skinPage.children] : cards.map(c => c.root);
     shown.forEach((element, i) => enter(element, 'in-pop', i * 0.018));
     draw();
     cards[worn()]?.root.scrollIntoView({ block: 'nearest' });
+  }
+
+  function be(who) {
+    play('pop');
+    become(who);
+    keep();
+    dress();
+    app.cheer();
+    cards.forEach(c => c.draw());
+    const { root } = cards.find(c => c.who === who);
+    kick(root);
+    confetti(middle(root), 30, { spread: 1, speed: 460, size: 8 });
+    draw();
   }
 
   function choose(item) {
@@ -176,12 +196,12 @@ export function wardrobe(air) {
 
   function draw() {
     write(stars, String(save.stars));
-    tabs.forEach((tab, i) => {
-      tab.classList.toggle('selected', i === slot);
-      tab.setAttribute('aria-selected', i === slot);
+    tabs.forEach(tab => {
+      tab.classList.toggle('selected', tab.to === slot);
+      tab.setAttribute('aria-selected', tab.to === slot);
     });
     const item = itemOf(slot, worn()), colors = slot === SKIN ? [save.skin ?? SKINS[0]] : item ? paintsOf(slot, worn()) : [];
-    write(name, slot === SKIN ? 'SKIN' : item?.name ?? '');
+    write(name, slot === SKIN ? 'SKIN' : slot === CAST ? save.who : item?.name ?? '');
     name.style.setProperty('--letters', name.textContent.length || 1);
     parts.forEach((part, i) => {
       part.hidden = colors.length < 2;
@@ -193,7 +213,7 @@ export function wardrobe(air) {
     custom.show(now, key(slot, worn()) in save.paints && !SWATCHES.includes(now));
     customSkin.show(now, !SKINS.includes(now));
     palette.inert = !colors.length;
-    cards.forEach((c, i) => c.root.classList.toggle('selected', i === worn()));
+    cards.forEach((c, i) => c.root.classList.toggle('selected', slot === CAST ? c.who === save.who : i === worn()));
     buy.hidden = trying === null;
     if (trying === null) return;
     short = 0;
@@ -203,7 +223,7 @@ export function wardrobe(air) {
 
   return {
     root,
-    open: () => turnTo(0),
+    open: () => turnTo(CAST),
     close() {
       if (trying !== null) put(slot, save.worn[slot]);
       trying = null;
@@ -237,6 +257,13 @@ function rainbow(act) {
       if (color !== undefined) input.value = '#' + color.toString(16).padStart(6, '0');
     },
   };
+}
+
+function person(who, act) {
+  const canvas = el('canvas'), root = button('card person', act, canvas, el('span', 'who', who));
+  const draw = () => portrait(canvas, sitter(who));
+  draw();
+  return { root, draw, who };
 }
 
 function card(slot, item, index, act) {

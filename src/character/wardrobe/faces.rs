@@ -37,6 +37,9 @@ pub const FACES: &[Face] = &[
     (item("STARSTRUCK", 350, &[0x1b1a20, 0xffc21f]), starstruck),
     (item("PIRATE PATCH", 400, &[0x1b1a20, 0x8a4b2a]), patch),
     (item("ROBOT", 700, &[0x27303d, 0x3dffd0]), robot),
+    (item("LASHES", 0, &[0x3a2620, 0xe8747c]), lashes),
+    (item("GAPPY GRIN", 0, &[0x1b1a20]), gappy),
+    (item("WARM SMILE", 0, &[0x1f1a1c]), warm),
 ];
 
 // A face of one colour has the other free for skin, so the head is part of its mesh
@@ -105,6 +108,45 @@ fn wink(b: &mut Builder) {
     eye(b, -1.0);
     line(b, MAIN, &arc(EYE.0, EYE.1 - 0.02, 0.2, -0.075, 3));
     line(b, MAIN, &[v(-0.17, -0.2), v(-0.06, -0.255), v(0.06, -0.25), v(0.15, -0.205), v(0.21, -0.14)]);
+}
+
+fn lashes(b: &mut Builder) {
+    eyes(b);
+    b.paint(MAIN);
+    sides(|s| {
+        on().stroke(b, &smooth(&[v(0.13 * s, 0.215), v(0.22 * s, 0.24), v(0.295 * s, 0.185)]), 0.036);
+        for (from, to) in [((0.262, 0.215), (0.315, 0.275)), ((0.29, 0.175), (0.36, 0.205))] {
+            on().stroke(b, &[v(from.0 * s, from.1), v(to.0 * s, to.1)], 0.03);
+        }
+    });
+    line(b, ACCENT, &arc(0.0, -0.18, 0.34, 0.1, 4));
+    b.paint(Paint::fixed(Rgb::hex(0xff9d92)).gloss(0.1));
+    sides(|s| on().dot(b, 0.36 * s, -0.09, (0.062, 0.042), 10));
+}
+
+fn brows(b: &mut Builder, y: f32, arch: f32) {
+    b.paint(MAIN);
+    sides(|s| on().stroke(b, &smooth(&[v(0.1 * s, y), v(0.21 * s, y + arch), v(0.32 * s, y - 0.01)]), 0.05));
+}
+
+// A front tooth is missing
+fn gappy(b: &mut Builder) {
+    eyes(b);
+    brows(b, 0.3, 0.045);
+    mouth(b, -0.13, 0.5, 0.25);
+    b.paint(PLAIN);
+    for (x, width) in [(-0.125, 0.13), (0.09, 0.2)] {
+        on().over().boxy(b, x, -0.175, width, 0.07);
+    }
+    b.paint(TONGUE);
+    on().over().dot(b, 0.0, -0.315, (0.11, 0.045), 10);
+}
+
+fn warm(b: &mut Builder) {
+    eyes(b);
+    brows(b, 0.3, 0.05);
+    mouth(b, -0.17, 0.4, 0.16);
+    teeth(b, -0.17, 0.34, 0.055);
 }
 
 fn cheeky(b: &mut Builder) {

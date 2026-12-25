@@ -83,7 +83,7 @@ void main() {
     float seen = water * mix(0.8, 0.97, max(smoothstep(0.1, 0.6, shore), foam));
     seen *= 1.0 - cut(1.08 - fall * 1.1, fast.x * 0.5 + net.x * 0.3 + hills.x * 0.3, 0.05);
     // Beside it the plastic is damp: a dark gloss that fades out
-    float damp = smoothstep(-0.45, -0.05, vState.x) * (1.0 - water) * (1.0 - fall) * 0.3 * calm;
+    float damp = smoothstep(-0.45, -0.05, vState.x) * (1.0 - water) * max(1.0 - fall * 40.0, 0.0) * 0.3 * calm;
     color = finish(c, vFog);
     color = vec4(color.rgb * seen, seen + damp * (1.0 - seen));
 }

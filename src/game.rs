@@ -1,4 +1,4 @@
-use crate::character::{Act, Cast, Drive, Outfit, Part, Puppet, STAND, Wardrobe, wardrobe::Wear};
+use crate::character::{Act, Cast, Drive, Outfit, Part, Puppet, STAND, Wardrobe, Wings, wardrobe::Wear};
 use crate::core::{Spring, Tune};
 use crate::course::{Course, Furniture, Spot, generate, mesh::{self, Skins}};
 use crate::events::Event;
@@ -16,11 +16,20 @@ const LONGEST_FRAME: f32 = 0.05;
 pub const SUBSTEP: f32 = 1.0 / 90.0;
 const COUNT_SECONDS: f32 = 2.4;
 const FINISH_WAIT: f32 = 2.2;
+// Seconds the autopilot lets the wings button be seen before it presses it
+const BUTTON_SEEN: f32 = 1.2;
 const TURN: Tune = Tune::new(1.4, 0.6);
 // How hard the rider is pulled on to the line a scene of the intro asks for
 const STRAIGHT: f32 = 0.05;
 // The top of the head, in its own studs
 const CROWN: Vec3 = Vec3::new(0.0, 0.8, 0.0);
+// Where an arm hinges, in its own space
+const SHOULDER: Vec3 = Vec3::new(0.0, 0.5, 0.0);
+
+// The picture of Dash waving: how far into the wave, metres up to its middle, and radians it takes in
+const STILL_FRAMES: usize = 60;
+const STILL_MIDDLE: f32 = 1.0;
+const STILL_FOV: f32 = 0.62;
 
 // Mirrored by SCREEN in web/js/bridge.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -47,6 +56,8 @@ pub struct Game {
     pub hud: Hud,
     pub fx: Fx,
     pub outfit: Outfit,
+    // Who the player is, if not someone of their own
+    pub who: Option<Cast>,
     pub wardrobe: Wardrobe,
     pub steering: Input,
     pub paused: bool,
@@ -73,6 +84,17 @@ pub struct Game {
     phase_clock: f32,
     counted: u32,
     place: u32,
+    power: Power,
+    wings: Wings,
+}
+
+// The level's wings, from the first star to the button
+#[derive(Clone, Copy, PartialEq)]
+enum Power {
+    Earning,
+    // Seconds the button has been up
+    Ready(f32),
+    Spent,
 }
 
 impl Game {
@@ -86,6 +108,7 @@ impl Game {
             hud: Hud::default(),
             fx: Fx::default(),
             outfit: Outfit::default(),
+            who: None,
             wardrobe: Wardrobe::new(meshes),
             steering: Input::default(),
             paused: false,
@@ -97,7 +120,7 @@ impl Game {
             crowd: Crowd::new(meshes),
             stars: Stars::new(meshes),
             furniture: Furniture::new(meshes),
-            smash: Smash::new(meshes),
+            smash: Smash::new(&library),
             world: World::new(meshes, &library),
             library,
             camera: Camera::default(),
@@ -111,6 +134,8 @@ impl Game {
             phase_clock: 0.0,
             counted: 4,
             place: 1,
+            power: Power::Earning,
+            wings: Wings::new(meshes),
         }
     }
 
@@ -120,19 +145,21 @@ impl Game {
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
         self.player.player = true;
-        self.crowd.reset(&self.course, &self.wardrobe);
+        self.crowd.reset(&self.course, &self.wardrobe, self.who);
         self.stars.reset(&self.course);
         self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
         self.world.build(&self.course, &self.theme, &self.wardrobe, &self.library);
         self.fx.reset();
         self.camera.cut(&self.player);
+        self.wings.fold();
         let drive = self.drive();
         self.puppet.place(&drive);
         self.screen = Screen::Race;
         self.phase = Phase::Count;
         self.phase_clock = 0.0;
         self.counted = 4;
+        self.power = if self.course.wings.is_some() { Power::Earning } else { Power::Spent };
         self.hud.time = 0.0;
         self.steering = Input::default();
         mesh::build(&self.course)
@@ -150,11 +177,38 @@ impl Game {
         self.screen = screen;
         self.turn = 0.0;
         self.act_left = 0.0;
+        self.wings.fold();
         self.fx.reset();
     }
 
     // The wings button was pressed
-    pub fn soar(&mut self) {}
+    pub fn soar(&mut self) {
+        if matches!(self.power, Power::Ready(_)) && self.phase == Phase::Run && self.player.can_soar(&self.course) {
+            self.power = Power::Spent;
+            self.player.soar(&self.course, &mut self.fx);
+        }
+    }
+
+    // Share of the stars the wings need
+    fn earned(&self) -> f32 {
+        self.course.wings.map_or(0.0, |target| (self.stars.count as f32 / target as f32).min(1.0))
+    }
+
+    fn earn(&mut self, dt: f32) {
+        match self.power {
+            Power::Ready(shown) => {
+                self.power = Power::Ready(shown + dt);
+                if self.autopilot && shown > BUTTON_SEEN {
+                    self.soar();
+                }
+            }
+            Power::Earning if self.earned() >= 1.0 => {
+                self.power = Power::Ready(0.0);
+                self.fx.say(Event::Wings, self.player.pos, 0.0, 0.0, 0.0);
+            }
+            _ => {}
+        }
+    }
 
     // Plays an act on the title or wardrobe stage, then goes back to idling
     pub fn act(&mut self, act: Act, seconds: f32) {
@@ -167,6 +221,7 @@ impl Game {
         self.clock += real;
         let dt = self.fx.step(real);
         self.world.step(self.player.pos, dt);
+        self.puppet.size = self.shown().size;
         let view = match self.screen {
             Screen::Race => {
                 self.race(dt);
@@ -194,6 +249,7 @@ impl Game {
         } else {
             self.run(dt);
         }
+        self.wings.step(self.player.mode == Mode::Soar, dt);
         let drive = self.drive();
         let knock = std::mem::take(&mut self.player.knock);
         if knock != Vec3::ZERO {
@@ -248,7 +304,8 @@ impl Game {
             self.player.step(&self.course, input, dt, &mut self.fx);
             self.crowd.step(&self.course, &mut self.player, dt, &mut self.fx);
         }
-        self.stars.step(self.player.pos, dt, &mut self.fx);
+        self.stars.step(self.player.pos, self.player.mode == Mode::Soar, dt, &mut self.fx);
+        self.earn(dt);
         self.bodies.clear();
         self.bodies.push((self.player.pos, self.player.vel));
         self.crowd.bodies(&mut self.bodies);
@@ -297,18 +354,30 @@ impl Game {
         view
     }
 
+    // Whatever is on the back makes way for the wings
+    fn shown(&self) -> Outfit {
+        let mut outfit = if self.screen == Screen::Intro { self.dash } else { self.outfit };
+        if self.wings.out() {
+            outfit.items[Wear::Back as usize] = 0;
+        }
+        outfit
+    }
+
     fn drive(&self) -> Drive {
         let p = &self.player;
         let act = match p.mode {
             Mode::Slide => Act::Belly,
             Mode::Fly => Act::Fly,
             Mode::Rim => Act::Trick,
+            Mode::Soar => Act::Soar,
             Mode::Pool => Act::Float,
         };
-        Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
+        let root = Affine3A::from_translation(Vec3::Y * self.wings.lift()) * p.root();
+        Drive { act, root, velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
     }
 
     fn fill_hud(&mut self) {
+        let earned = if self.power == Power::Spent || !self.player.can_soar(&self.course) { 0.0 } else { self.earned() };
         let h = &mut self.hud;
         h.phase = self.phase as u32 as f32;
         h.progress = self.player.progress(&self.course).clamp(0.0, 1.0);
@@ -319,10 +388,36 @@ impl Game {
         h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
-        h.wings = 0.0;
+        h.wings = earned;
         h.soar = self.player.soar;
         h.wet = self.player.wet;
         h.take = self.intro.take as u32 as f32;
+    }
+
+    // Queues Dash mid wave for the page's own picture, without the waving arm or nothing but it. `hud.head` is then the top of
+    // the head or the shoulder in the picture. See tools/still.mjs
+    pub fn still(&mut self, arm: bool, queue: &mut Queue) -> View {
+        let root = Affine3A::from_translation(STAGE + Vec3::Y * STAND);
+        let drive = Drive { act: Act::Hail, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y };
+        let mut puppet = Puppet::new(0);
+        puppet.place(&drive);
+        for _ in 0..STILL_FRAMES {
+            puppet.step(&drive, 1.0 / 60.0);
+        }
+        let mut parts = *puppet.parts();
+        let (eye, _, _) = self.world.stage.frame(1.6, true, 0.0);
+        let target = STAGE + Vec3::Y * STILL_MIDDLE;
+        let view = View { eye, target, up: Vec3::Y, fov: STILL_FOV, focus: STAGE, time: 0.0 };
+        let mark = if arm { parts[Part::LeftArm as usize].transform_point3(SHOULDER) } else { parts[Part::Head as usize].transform_point3(CROWN) };
+        let mark = view.matrix(1.0).project_point3(mark);
+        self.hud.head = [mark.x * 0.5 + 0.5, 0.5 - mark.y * 0.5];
+        for (i, part) in parts.iter_mut().enumerate() {
+            if (i == Part::LeftArm as usize) != arm {
+                part.translation.y -= 100.0;
+            }
+        }
+        self.wardrobe.draw(&self.dash, &parts, queue);
+        view
     }
 
     // The menus have their own light, whatever level is next
@@ -341,8 +436,8 @@ impl Game {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         queue.staged = self.staged();
         self.world.draw(view, &self.wardrobe, queue);
-        let outfit = if self.screen == Screen::Intro { &self.dash } else { &self.outfit };
-        self.wardrobe.draw(outfit, self.puppet.parts(), queue);
+        self.wardrobe.draw(&self.shown(), self.puppet.parts(), queue);
+        self.wings.draw(self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if !queue.staged {
             self.fx.draw_wakes(&self.course, queue);

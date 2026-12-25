@@ -14,12 +14,14 @@ mod icon;
 mod kit;
 mod motion;
 mod pants;
+mod prints;
 mod shirts;
 mod shoes;
 mod sleeves;
 #[cfg(test)]
 mod tests;
 mod trails;
+mod tresses;
 
 pub use cast::Cast;
 
@@ -27,6 +29,7 @@ use super::rig::Parts;
 use crate::core::Rgb;
 use crate::render::{Builder, MeshData, MeshId, Meshes, Queue};
 use glam::{Affine3A, Vec3};
+use hair::Tuck;
 use hats::Under;
 use pants::Waist;
 use shirts::Dye;
@@ -54,6 +57,8 @@ pub struct Outfit {
     pub items: [u8; WEARS],
     pub colors: [[Rgb; 2]; WEARS],
     pub skin: Rgb,
+    // Against a grown-up's five studs
+    pub size: f32,
 }
 
 impl Default for Outfit {
@@ -72,6 +77,7 @@ impl Default for Outfit {
             items: [0, 1, 0, 0, 0, 0, 0, 0],
             colors: COLORS.map(|pair| pair.map(Rgb::hex)),
             skin: Rgb::hex(0xffcf3f),
+            size: 1.0,
         }
     }
 }
@@ -91,6 +97,9 @@ impl Outfit {
     }
 }
 
+// Share of its width long hair has over a backpack, and how long it is there, in studs
+const OVER_PACK: Vec3 = Vec3::new(0.8, 0.95, 1.0);
+
 struct Model {
     mesh: MeshId,
     // Its middle and how far it reaches from there, in studs
@@ -103,6 +112,8 @@ pub struct Wardrobe {
     faces: Vec<Model>,
     hair: Vec<Model>,
     tucked: Vec<Model>,
+    // The mane and the lock of each `Tuck` that has them
+    tresses: Vec<Option<(Model, Option<Model>)>>,
     hats: Vec<Model>,
     propeller: Model,
     shirts: Vec<Model>,
@@ -119,7 +130,7 @@ pub struct Wardrobe {
 }
 
 // Poles and pointed ends leave triangles with no area
-fn strip(mesh: &mut MeshData) {
+pub fn strip(mesh: &mut MeshData) {
     let corner = |i: u16| Vec3::from(mesh.verts[i as usize].pos);
     let whole = |t: &&[u16]| (corner(t[1]) - corner(t[0])).cross(corner(t[2]) - corner(t[0])).length_squared() > 1e-12;
     mesh.indices = mesh.indices.chunks_exact(3).filter(whole).flatten().copied().collect();
@@ -158,6 +169,7 @@ impl Wardrobe {
             })).collect(),
             hair: hair::HAIR.iter().map(|h| add(&h.1)).collect(),
             tucked: hair::TUCKS.iter().map(|t| add(t)).collect(),
+            tresses: Tuck::ALL.iter().map(|t| t.tress().map(|t| (add(&t.mane), t.lock.map(|(build, _)| add(&build))))).collect(),
             hats: hats::HATS.iter().map(|h| add(&h.1)).collect(),
             propeller: add(&hats::propeller),
             shirts: shirts::SHIRTS.iter().map(|s| add(&s.torso)).collect(),
@@ -173,18 +185,12 @@ impl Wardrobe {
         }
     }
 
-    // [{"slot":0,"name":"FACE","items":[{"name":"SMILE","price":0,"colors":["#1b1a20"]}]}], read once by the menus
     pub fn catalog(&self) -> String {
-        catalog::json(&[
-            ("FACE", faces::FACES.iter().map(|f| f.0).collect()),
-            ("HAIR", hair::HAIR.iter().map(|h| h.0).collect()),
-            ("HAT", hats::HATS.iter().map(|h| h.0).collect()),
-            ("SHIRT", shirts::SHIRTS.iter().map(|s| s.item).collect()),
-            ("PANTS", pants::PANTS.iter().map(|p| p.item).collect()),
-            ("SHOES", shoes::SHOES.iter().map(|s| s.item).collect()),
-            ("BACK", backs::BACKS.iter().map(|b| b.item).collect()),
-            ("TRAIL", trails::TRAILS.iter().map(|t| t.0).collect()),
-        ])
+        catalog::json()
+    }
+
+    pub fn cast(&self) -> String {
+        cast::json()
     }
 
     // One of the crowd. The same seed is always the same person
@@ -196,6 +202,7 @@ impl Wardrobe {
         let [torso, head, right_arm, _, right_leg, left_leg] = parts;
         self.face(outfit, head, queue);
         self.hair(outfit, head, queue);
+        self.tress(outfit, head, torso, queue);
         self.hat(outfit, head, queue);
         self.shirt(outfit, parts, queue);
         let shirt = &shirts::SHIRTS[outfit.item(Wear::Shirt, shirts::SHIRTS.len())];
@@ -239,6 +246,29 @@ impl Wardrobe {
             Under::Covered => return,
         };
         self.put(model, *head, outfit.colors[Wear::Hair as usize], queue);
+    }
+
+    fn tress(&self, outfit: &Outfit, head: &Affine3A, torso: &Affine3A, queue: &mut Queue) {
+        let tuck = hair::HAIR[outfit.item(Wear::Hair, self.hair.len())].2;
+        let covered = hats::HATS[outfit.item(Wear::Hat, self.hats.len())].2 == Under::Covered;
+        let (Some(tress), Some((mane, lock))) = (tuck.tress(), &self.tresses[tuck as usize]) else { return };
+        if covered {
+            return;
+        }
+        let colors = outfit.colors[Wear::Hair as usize];
+        let off = shirts::SHIRTS[outfit.item(Wear::Shirt, self.shirts.len())].bulk;
+        let mut at = motion::mane(head, torso, off, tress.long);
+        // What is on the back would swallow the rest
+        let back = outfit.item(Wear::Back, self.backs.len());
+        if back > 0 && !matches!(backs::BACKS[back].hang, backs::Hang::Cape) {
+            at = at * Affine3A::from_scale(OVER_PACK / Vec3::new(1.0, tress.long, 1.0));
+        }
+        self.put(mane, at, colors, queue);
+        if let (Some(lock), Some((_, long))) = (lock, tress.lock) {
+            for side in [-1.0, 1.0] {
+                self.put(lock, motion::lock(head, torso, side, off, long), colors, queue);
+            }
+        }
     }
 
     fn hat(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {
