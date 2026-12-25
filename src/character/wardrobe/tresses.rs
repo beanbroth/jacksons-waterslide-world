@@ -1,4 +1,4 @@
-use super::hair::{FLAT, STRANDS, away, dome, hairline, lock, parting};
+use super::hair::{FLAT, STRANDS, TIE, away, dome, hairline, lock, parting};
 use super::kit::{CLIMB, hug, sculpt, scalp, tube};
 use crate::core::{Rgb, mix, ramp, wave};
 use crate::render::{Builder, Paint};
@@ -17,9 +17,11 @@ pub struct Tress {
     pub lock: Option<(fn(&mut Builder), f32)>,
 }
 
+pub const LONG: Tress = Tress { mane: |b| sheet(b, 1.2), long: 1.2, lock: None };
+pub const DIPPED: Tress = Tress { mane: |b| wavy_mane(b, Some(TIE)), long: 1.75, lock: Some((|b| wavy_lock(b, Some(TIE)), 1.5)) };
 pub const SHOULDER: Tress = Tress { mane: shoulder_mane, long: 0.95, lock: None };
-pub const STRAIGHT: Tress = Tress { mane: straight_mane, long: 1.7, lock: Some((straight_lock, 1.35)) };
-pub const WAVY: Tress = Tress { mane: wavy_mane, long: 1.75, lock: Some((wavy_lock, 1.5)) };
+pub const STRAIGHT: Tress = Tress { mane: |b| sheet(b, 1.7), long: 1.7, lock: Some((straight_lock, 1.35)) };
+pub const WAVY: Tress = Tress { mane: |b| wavy_mane(b, None), long: 1.75, lock: Some((|b| wavy_lock(b, None), 1.5)) };
 
 struct Strand {
     // Across, from -1 to 1
@@ -34,12 +36,22 @@ struct Strand {
     flick: f32,
 }
 
+// A strand whose ends may be another colour, a little darker than its neighbours if it is not `light`
+fn dyed(b: &mut Builder, path: &[(Vec3, f32)], ends: Option<Paint>, light: bool) {
+    let shade = |paint: Paint| if light { paint } else { paint.shade(Rgb::hex(0xe4e4ea)) };
+    let Some(ends) = ends else { return tube(b.paint(shade(SHINE)), path, 6) };
+    let at = path.len() / 2 + 1 - 2 * light as usize;
+    // Flat where they meet, or a round end would show through the next strand
+    let flat = [(path[at].0, 0.0)];
+    tube(b.paint(shade(SHINE)), &[&path[..=at], &flat].concat(), 6);
+    tube(b.paint(shade(ends)), &[&flat, &path[at..]].concat(), 6);
+}
+
 // Strands side by side round the back of the head that come together behind the shoulders. They hang along -y from the
 // hinge, with the body on +z
-fn curtain(b: &mut Builder, strands: &[Strand], steps: usize) {
+fn curtain(b: &mut Builder, strands: &[Strand], steps: usize, ends: Option<Paint>) {
     b.at(Affine3A::IDENTITY);
     for (i, s) in strands.iter().enumerate() {
-        b.paint(if i % 2 == 0 { SHINE } else { SHINE.shade(Rgb::hex(0xe4e4ea)) });
         let path: Vec<(Vec3, f32)> = (0..=steps).map(|step| {
             let t = step as f32 / steps as f32;
             let round = 1.0 - (1.0 - s.at * s.at * 0.92).sqrt();
@@ -49,7 +61,7 @@ fn curtain(b: &mut Builder, strands: &[Strand], steps: usize) {
             let fat = s.fat * ramp(-0.35, 0.18, t) * (1.0 - ramp(0.55, 1.05, t) * 0.85);
             (Vec3::new(x, -s.long * t, z), if step == steps { 0.0 } else { fat })
         }).collect();
-        tube(b, &path, 6);
+        dyed(b, &path, ends, i % 2 == 0);
     }
 }
 
@@ -58,27 +70,26 @@ fn shoulder_mane(b: &mut Builder) {
     curtain(b, &[
         strand(-0.98, 0.86, 0.19, 0.16), strand(-0.56, 0.98, 0.22, 0.12), strand(-0.12, 0.9, 0.22, 0.18),
         strand(0.34, 1.0, 0.22, 0.12), strand(0.78, 0.9, 0.21, 0.18), strand(1.0, 0.8, 0.17, 0.14),
-    ], 5);
+    ], 5, None);
 }
 
-fn wavy_mane(b: &mut Builder) {
+fn wavy_mane(b: &mut Builder, ends: Option<Paint>) {
     let strand = |at: f32, long: f32, fat: f32| Strand { at, long, fat, curl: 0.075, turns: 1.7, phase: at * 0.3, flick: 0.05 };
     curtain(b, &[
         strand(-1.0, 1.55, 0.2), strand(-0.66, 1.75, 0.22), strand(-0.3, 1.68, 0.21), strand(0.04, 1.8, 0.23),
         strand(0.38, 1.66, 0.21), strand(0.7, 1.76, 0.22), strand(1.0, 1.58, 0.2),
-    ], 9);
+    ], 9, ends);
 }
 
 // One smooth sheet with soft folds, cut straight across
-fn straight_mane(b: &mut Builder) {
-    const LONG: f32 = 1.7;
+fn sheet(b: &mut Builder, long: f32) {
     let at = |u: f32, v: f32, out: f32| {
         let (turn, t) = ((u - 0.5) * PI * 1.05, 1.0 - v);
         let fold = 0.022 * (u * TAU * 5.0).cos() * ramp(0.0, 0.3, t);
         let wide = mix(0.64, 0.76, ramp(0.0, 0.6, t)) + out;
         let deep = mix(0.6, 0.13, ramp(0.0, 0.42, t));
         let tuck = 0.05 * ramp(0.85, 1.0, t);
-        Vec3::new(turn.sin() * (wide - tuck), -LONG * t, deep * (1.0 - turn.cos()) - out - fold + tuck - 0.02)
+        Vec3::new(turn.sin() * (wide - tuck), -long * t, deep * (1.0 - turn.cos()) - out - fold + tuck - 0.02)
     };
     b.at(Affine3A::IDENTITY).paint(SHINE);
     sculpt(b, 14, 6, &|u, v| at(1.0 - u, v, 0.07));
@@ -103,17 +114,16 @@ fn straight_lock(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
 }
 
-fn wavy_lock(b: &mut Builder) {
+fn wavy_lock(b: &mut Builder, ends: Option<Paint>) {
     b.at(Affine3A::from_scale(Vec3::new(1.0, 1.0, 0.75)));
     for (i, (x, long, fat)) in [(-0.1, 1.3, 0.17), (0.09, 1.5, 0.19)].into_iter().enumerate() {
-        b.paint(if i == 0 { SHINE.shade(Rgb::hex(0xe4e4ea)) } else { SHINE });
         let path: Vec<(Vec3, f32)> = (0..=8).map(|step| {
             let t = step as f32 / 8.0;
             let sway = 0.085 * wave(t * 1.6 + 0.3 * i as f32) * ramp(0.0, 0.3, t);
             let fat = fat * ramp(-0.4, 0.2, t) * (1.0 - 0.8 * ramp(0.6, 1.05, t));
             (Vec3::new(x + sway, -long * t, 0.22 * (t * PI).sin() + 0.04 * wave(t * 1.6 + 0.5)), if step == 8 { 0.0 } else { fat })
         }).collect();
-        tube(b, &path, 6);
+        dyed(b, &path, ends, i > 0);
     }
     b.at(Affine3A::IDENTITY);
 }
@@ -140,6 +150,12 @@ fn puff(hat: bool, side: f32) -> impl Fn(f32, f32) -> f32 {
 
 pub fn straight(b: &mut Builder, hat: bool) {
     cover(b, &|turn| 0.46 - 0.24 * ramp(0.05, 0.75, away(turn)), -0.46, &puff(hat, 0.11));
+}
+
+// Cut straight across the brow
+pub fn fringed(b: &mut Builder, hat: bool) {
+    let side = puff(hat, 0.11);
+    cover(b, &|turn| 0.26 + 0.015 * (turn * 11.0).cos(), -0.52, &|turn, v| side(turn, v) + 0.03 * ramp(0.9, 0.5, away(turn)) * ramp(0.5, 0.0, v));
 }
 
 pub fn wavy(b: &mut Builder, hat: bool) {
