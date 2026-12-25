@@ -1,7 +1,7 @@
 use super::flight::{self, Flight};
 use super::fork;
 use super::pen::{Draft, Pen, RAMP, heading};
-use super::{Course, Exit, Flavor, Frame, Lane, STEP, scatter};
+use super::{Course, Ending, Exit, Flavor, Frame, Lane, STEP, scatter, stream};
 use crate::core::Rng;
 use glam::Vec3;
 use std::f32::consts::{PI, TAU};
@@ -247,7 +247,7 @@ impl Layout {
         let next = self.lanes.len() + 1;
         let exits = if leads { vec![Exit { lane: next, offset: 0.0 }] } else { Vec::new() };
         let jump = frames[frames.len() - 1].tangent.y > 0.0;
-        let lane = Lane { frames, exits, flavor: Flavor::Trunk, start: self.distance, scale: 1.0, jump };
+        let lane = Lane { frames, stream: Vec::new(), exits, flavor: Flavor::Trunk, start: self.distance, scale: 1.0, jump };
         self.distance += lane.len();
         self.lanes.push(lane);
     }
@@ -270,7 +270,7 @@ impl Layout {
                 let exit = if jump { Exit { lane: first + i + 1, offset: 0.0 } } else { Exit { lane: join, offset: -branch.offset } };
                 let scale = (run.to - run.from) / ((run.frames.len() - 1) as f32 * STEP);
                 let start = self.distance + run.from;
-                self.lanes.push(Lane { frames: run.frames, exits: vec![exit], flavor: branch.flavor, start, scale, jump });
+                self.lanes.push(Lane { frames: run.frames, stream: Vec::new(), exits: vec![exit], flavor: branch.flavor, start, scale, jump });
             }
         }
         self.distance += span;
@@ -318,8 +318,18 @@ pub fn generate(level: u32) -> Course {
             break (layout, pool);
         }
     };
-    let mut course =
-        Course { level, lanes: layout.lanes, length: layout.distance, pool, stars: Vec::new(), props: Vec::new(), boosts: Vec::new() };
+    let mut course = Course {
+        level,
+        lanes: layout.lanes,
+        length: layout.distance,
+        pool,
+        ending: Ending::Pool,
+        wings: None,
+        stars: Vec::new(),
+        props: Vec::new(),
+        boosts: Vec::new(),
+    };
+    stream::pour(&mut course);
     scatter::fill(&mut course, layout.rng);
     course
 }

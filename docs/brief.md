@@ -34,6 +34,30 @@ fun for a young kid, look lovely, and hold 60 fps on a cheap phone.
 - A run lasts 50 to 75 seconds. Levels go on forever: the level number seeds the slide, and each is a little longer and
   busier than the last.
 
+- **The water**: the slide itself is dry red plastic. A stream of stylised blue water runs down it, at least half its
+  width, lying nearly flat on the surface. It is heavy: bends throw it up the outside wall and it swings back after them. In
+  it the rider goes clearly faster, so following the stream is the way to win.
+- **Off the edge**: riding up a wall fast enough shoots the rider up over the rim, along a row of stars, and back down
+  on to the slide.
+- **Wings**: some levels, not all, have a number of stars that fills a big button in the upper half of the screen. Pressing
+  it sprouts wings and the rider flies very fast just above the water for a few seconds.
+- **Two endings**: the pool, or a huge rocky hole. The hole starts wide and narrows. The rider falls in as a ragdoll with the
+  other racers, bonking off rocks and ledges with cartoon hurt sounds (never blood), and thumps down at the bottom in front
+  of a restaurant: a Wendy's or a Trader Joe's.
+
+## Worlds
+
+Levels go round five, in `WORLDS` order. Each passes through different areas on the way down. None has to make sense.
+
+1. **New York City**: skyscrapers, winding streets, taxis, water towers, the Empire State Building, the Chrysler Building,
+   the Statue of Liberty, the Brooklyn Bridge.
+2. **Christmas in New York**: snow, the Rockefeller Center tree and rink, lit shop windows, brownstones with wreaths, sleighs.
+3. **Coney Island**: the beach, the boardwalk, the Wonder Wheel, the Cyclone, the Parachute Jump, hot dogs.
+4. **Broadway Lights**: Times Square at night, billboards, theatre marquees, neon.
+5. **Central Park**: autumn trees, bridges, the lake and boats, the zoo, the carousel, the skyline behind.
+
+Levels that were reached can be picked again, and the first round of five is open from the start.
+
 ## After the race
 
 1. Place and stars count up. Placing first, second or third adds bonus stars.
@@ -51,19 +75,26 @@ that stiffness is the charm. Our own faces and clothes, never copies of Roblox's
 The wardrobe has faces, hair, hats, shirts, pants, shoes, back items and trails. **Everything can be recoloured, free,
 always.** Some items cost stars. Everyone starts with enough to feel spoiled.
 
+Three ready-made people can be picked, each with a shirt of their own: **Jackson**, a young boy with long brown hair and
+light yellowish skin; **Malcolm**, younger still, with dark skin and short curly hair; and **Sarah**, their mother, light
+skinned with long straight brown hair. **Dash** has long wavy dark hair down to the chest, dark clothes, a backpack and a
+Santa hat, and greets the player on the loading screen: "Hi Jackson, Merry Christmas!"
+
 ## Look
 
 The UI is Car Hunters': `D:\Documents\Unity\car-hunter`, `Assets/UI/Theme.uss` and `Assets/Hunt/UI/`. White pressable
 faces with a lip and an ink edge, an orange main action, ink sheets, Lilita One for the game's voice and Rubik for
-reading, and springs on everything. The logo is built as Car Hunters' is: sticker letters with a white backing and a
-dark outline that drop in, bob, lean at the pointer and jump when tapped. This game's own logo reads JACKSON'S over
-WATERSLIDE WORLD.
+reading, and springs on everything. The logo looks as Car Hunters' does, sticker letters with a white backing and a
+dark outline, but it is one picture that moves as a whole. It reads JACKSON'S over WATERSLIDE WORLD.
 
-The world is a clean, sunny toy water park high over a turquoise sea. Saturated but not harsh, soft shadows, hazy
-distance, glossy wet plastic.
+The menus are always Christmas, whatever level is next: snow, lights, a tree and New York behind. No birds anywhere.
+
+The game is set in a toy **New York City**: clean and saturated but not harsh, soft shadows, hazy distance, glossy plastic.
+Landmarks have to be known at a glance, so they are based on the real thing or on models people already made.
 
 ## Screens
 
 - Any aspect ratio and any phone rotation, from a tall phone to an ultrawide monitor, including notches.
 - Keyboard, mouse and touch at once, with no mode to pick.
-- Title: the logo, PLAY, CUSTOMIZE and SETTINGS, with the player's own character alive on a stage beside them.
+- Loading: Dash waves and says hello while the game loads and shows itself off.
+- Title: the logo, PLAY, CUSTOMIZE, SETTINGS and the level, which opens the level picker, with the player's own character alive on a stage beside them.

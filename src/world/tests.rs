@@ -2,10 +2,12 @@ use super::keepout::Keepout;
 use super::lagoon::Lagoon;
 use super::models::{Kind, shape};
 use super::thing::Thing;
-use super::{Theme, World, scenery};
+use super::piece::Piece;
+use super::places::{Plot, furnish};
+use super::{Theme, World};
 use crate::character::Wardrobe;
 use crate::course::{Course, Frame, generate::generate};
-use crate::render::{Instance, MeshData, Meshes, Queue, View};
+use crate::render::{Instance, Library, MeshData, Meshes, Queue, View};
 use glam::{Vec3, Vec3Swizzles, Vec4};
 use std::f32::consts::TAU;
 
@@ -15,29 +17,37 @@ const FLIGHT_ROOM: f32 = 4.0;
 const MOST_TRIANGLES: usize = 40_000;
 const MOST_MODELS: usize = 35;
 
-fn park(course: &Course, theme: &Theme) -> Vec<Thing> {
-    let wardrobe = Wardrobe::new(&mut Meshes::default());
+fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
+    let mut meshes = Meshes::default();
+    let (wardrobe, library) = (Wardrobe::new(&mut meshes), Library::from_disk(&mut meshes));
     let keepout = Keepout::new(course);
-    let mut things = Vec::new();
+    let (mut things, mut pieces) = (Vec::new(), Vec::new());
     Lagoon::default().build(course, theme, &wardrobe, &keepout, &mut things);
-    scenery::scatter(course, theme, &keepout, &mut things);
+    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, things: &mut things, pieces: &mut pieces });
     // The slide's end hangs over the open side of the pool, inside the island's circle but not over its land
     things.retain(|t| !matches!(t.kind, Kind::Crescent | Kind::Ropes));
-    things
+    (things, pieces)
 }
 
 #[test]
 fn nothing_stands_in_the_slide() {
     for level in 1..=12 {
         let course = generate(level);
-        let things = park(&course, &Theme::of(level));
-        assert!(things.len() > 100, "level {level} has only {} things", things.len());
+        let (things, pieces) = park(&course, &Theme::of(level));
+        assert!(things.len() + pieces.len() > 100, "level {level} has only {} things", things.len() + pieces.len());
         for thing in &things {
             let body = shape(thing.kind);
             let (radius, low) = (body.radius * thing.scale, thing.pos.y + body.low * thing.scale);
             for f in course.lanes.iter().flat_map(|l| &l.frames) {
                 let far = f.pos.xz().distance(thing.pos.xz()) - radius - f.half_width();
                 assert!(far > BESIDE || low > f.pos.y + ABOVE, "level {level}: {:?} at {} is {far} m from the slide", thing.kind, thing.pos);
+            }
+        }
+        for piece in &pieces {
+            let (radius, low, _) = piece.cylinder();
+            for f in course.lanes.iter().flat_map(|l| &l.frames) {
+                let far = f.pos.xz().distance(piece.pos.xz()) - radius - f.half_width();
+                assert!(far > BESIDE || low > f.pos.y + ABOVE, "level {level}: a piece at {} is {far} m from the slide", piece.pos);
             }
         }
     }
@@ -48,7 +58,7 @@ fn nothing_hangs_in_a_flight() {
     for level in 1..=12 {
         let course = generate(level);
         // The arch is wide but thin, and well past where a flight can end
-        let things: Vec<Thing> = park(&course, &Theme::of(level)).into_iter().filter(|t| t.kind != Kind::Arch).collect();
+        let things: Vec<Thing> = park(&course, &Theme::of(level)).0.into_iter().filter(|t| t.kind != Kind::Arch).collect();
         for lane in course.lanes.iter().filter(|l| l.jump) {
             let lip = lane.frame(f32::MAX);
             let floor = lane.exits.first().map_or(course.pool.y, |e| course.lanes[e.lane].frames[0].pos.y);
@@ -113,11 +123,11 @@ fn look(eye: Vec3, target: Vec3) -> View {
 fn the_view_stays_in_budget() {
     let mut meshes = Meshes::default();
     let mut world = World::new(&mut meshes);
-    let wardrobe = Wardrobe::new(&mut meshes);
+    let (wardrobe, library) = (Wardrobe::new(&mut meshes), Library::from_disk(&mut meshes));
     let mut queue = Queue::new(meshes.0.len());
     for level in 1..=12 {
         let course = generate(level);
-        world.build(&course, &Theme::of(level), &wardrobe);
+        world.build(&course, &Theme::of(level), &wardrobe, &library);
         let ride = course.lanes.iter().flat_map(|l| l.frames.iter().step_by(20)).map(riding);
         let swim = (0..48).map(|i| {
             let (turn, spot) = (i as f32 * TAU / 16.0, course.pool + Vec3::X * (i / 16) as f32 * 5.0);

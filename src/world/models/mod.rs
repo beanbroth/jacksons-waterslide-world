@@ -22,8 +22,6 @@ use look::Look;
 pub enum Kind {
     Cloud,
     Balloon,
-    BirdBody,
-    BirdWing,
     Islet,
     Bunting,
     Lantern,
@@ -80,8 +78,6 @@ type Make = fn(&mut Kit, &Look);
 const MODELS: [(Make, Body); KINDS] = [
     (|b, _| sky::cloud(b), body(6.0, -3.0, 3.4)),
     (|b, _| sky::balloon(b), body(4.6, -6.6, 5.8)),
-    (|b, _| sky::bird_body(b), body(9.0, -2.0, 2.0)),
-    (|b, _| sky::bird_wing(b), body(1.0, -1.0, 1.0)),
     (islands::islet, body(5.2, -7.0, 8.5)),
     (sky::bunting, body(10.0, -3.6, 5.2)),
     (|b, _| sky::lantern(b), body(6.5, -4.8, 4.8)),
@@ -150,9 +146,9 @@ impl Models {
 
     pub fn of(&self, scene: Scene) -> &[Pair; KINDS] {
         &self.0[match scene {
-            Scene::Sunny | Scene::Sunset => 0,
-            Scene::Winter => 1,
-            Scene::Night => 2,
+            Scene::NewYork | Scene::Coney | Scene::Park => 0,
+            Scene::Christmas => 1,
+            Scene::Broadway => 2,
         }]
     }
 }

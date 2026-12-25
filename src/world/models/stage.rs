@@ -24,7 +24,7 @@ fn rim(turn: f32, r: f32, y: f32) -> Vec3 {
 // The round top of a start tower, its floor at y = 0
 pub fn deck(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
-    let winter = look.scene == Scene::Winter;
+    let winter = look.scene == Scene::Christmas;
     b.at(at).paint(look.wood.shade(look.wood.color.scale(0.68))).lathe(&[(DECK, -0.1), (0.0, -0.1)], 32);
     const BOARDS: usize = 13;
     // Their ends follow the rim, just under its lip
@@ -53,7 +53,7 @@ pub fn deck(b: &mut Kit, look: &Look) {
         let low = rim(turn, DECK - 0.12, 0.0);
         let path: Vec<Vec3> = (0..=6).map(|i| low + Vec3::Y * i as f32 * 0.16).collect();
         tube(b, at, &path, if winter { &stripes } else { &[WHITE] }, 7, |_| 0.07);
-        b.paint(if look.scene == Scene::Night { look.window } else { look.accents[1] });
+        b.paint(if look.scene == Scene::Broadway { look.window } else { look.accents[1] });
         ball(b, at * Affine3A::from_translation(low), [0.0, 1.02, 0.0], [0.13; 3], 8);
     }
     for pair in posts.windows(2) {

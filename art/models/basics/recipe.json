@@ -1,0 +1,3 @@
+[
+  { "name": "beachball", "script": "beachball.py", "height": 1, "origin": "middle", "triangles": 400, "paint": { "*": { "gloss": 0.6 } } }
+]

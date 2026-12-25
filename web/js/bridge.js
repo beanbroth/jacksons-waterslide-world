@@ -4,17 +4,17 @@ import { tell } from './events.js';
 // Mirrors Phase in src/game.rs
 export const PHASE = Object.freeze({ Count: 0, Run: 1, Pool: 2, Done: 3 });
 // Mirrors Hud in src/hud.rs
-const HUD = ['phase', 'progress', 'speed', 'stars', 'place', 'racers', 'airborne', 'time', 'steer', 'length'];
+const HUD = ['phase', 'progress', 'speed', 'stars', 'place', 'racers', 'airborne', 'time', 'steer', 'length', 'wings', 'soar', 'wet'];
 const EVENT_FLOATS = 6;
 
 export const hud = Object.fromEntries(HUD.map(name => [name, 0]));
 export let app;
 let memory;
 
-// `module` is the wasm, as a promise of its Response or bytes
-export async function load(canvas, module) {
+// `module` is the wasm, as a promise of its Response or bytes, and `models` a promise of the model packs' bytes
+export async function load(canvas, module, models) {
   memory = (await init({ module_or_path: module })).memory;
-  app = new App(canvas);
+  app = new App(canvas, await models);
   return app;
 }
 

@@ -44,7 +44,7 @@ pub fn small(b: &mut Kit, look: &Look) {
     land(b, at * spot(-2.0, 1.2, -1.5), 6.5, 2.2, 0.45, 5, 14);
     trees(b, at, look, &[(-4.0, 3.2, -2.0), (0.4, 3.2, -3.6)], 1.5);
     boulders(b, at, look, &[(-7.5, 0.8, 3.5, 2.4), (8.0, 0.2, -5.0, 1.8)], 11);
-    if look.scene == Scene::Winter {
+    if look.scene == Scene::Christmas {
         snowman(b, at * sized(4.5, 1.7, 3.5, 0.7, 1.7), look, look.accents[2]);
         present(b, at * sized(-1.0, 1.9, 6.0, 0.4, 2.6), 1.0, look.accents[3], look.accents[1]);
     } else {
@@ -65,7 +65,7 @@ pub fn beach(b: &mut Kit, look: &Look) {
     trees(b, at, look, &[(-15.0, 4.6, -1.0), (-9.0, 7.7, -9.0), (-1.0, 4.6, -15.0), (5.0, 4.6, -3.0), (-10.0, 4.6, 5.0)], 1.7);
     boulders(b, at, look, &[(-19.0, 1.2, 8.0, 3.6), (17.0, 0.6, -13.0, 3.0), (-22.0, 0.3, 4.0, 2.2)], 21);
     let a = look.accents;
-    if look.scene == Scene::Winter {
+    if look.scene == Scene::Christmas {
         gingerbread_house(b, at * sized(-1.0, 4.4, 1.0, 0.5, 2.0), look);
         snowman(b, at * sized(11.0, 2.0, 8.0, 0.8, 2.1), look, a[2]);
         for (i, (x, z, size)) in [(14.0, 0.0, 4.4), (17.5, 4.0, 3.2), (2.0, 15.0, 3.6)].into_iter().enumerate() {
@@ -108,7 +108,7 @@ pub fn hill(b: &mut Kit, look: &Look) {
     trees(b, at, look, &[(9.0, 12.0, -6.0), (12.0, 12.0, 2.0), (-14.0, 11.8, 6.0), (0.0, 20.6, -12.0), (-9.0, 27.0, -9.0)], 1.8);
     boulders(b, at, look, &[(20.0, 1.2, 12.0, 4.0), (-22.0, 1.0, 14.0, 3.4), (24.0, 0.6, -6.0, 2.8)], 31);
     let a = look.accents;
-    if look.scene == Scene::Winter {
+    if look.scene == Scene::Christmas {
         candy_cane(b, at * spot(14.0, 1.6, 18.0), 11.0, a[2]);
         present(b, at * sized(6.0, 1.8, 22.0, 0.5, 4.5), 1.0, a[0], a[1]);
         snowman(b, at * sized(4.0, 11.8, 9.0, 0.4, 2.0), look, a[3]);
@@ -125,14 +125,14 @@ pub fn beacon(b: &mut Kit, look: &Look) {
     b.paint(look.sand);
     land(b, at, 16.0, 2.0, 1.5, 23, 18);
     mesa(b, at * spot(0.0, 0.4, 0.0), look, 9.5, 4.0, 25);
-    lighthouse(b, at * sized(-1.0, 4.8, -1.0, 0.0, 1.7), look, look.accents[if look.scene == Scene::Winter { 2 } else { 0 }]);
+    lighthouse(b, at * sized(-1.0, 4.8, -1.0, 0.0, 1.7), look, look.accents[if look.scene == Scene::Christmas { 2 } else { 0 }]);
     tree(b, at * sized(5.0, 5.0, 2.0, 0.0, 1.3), look, 4, false);
     boulders(b, at, look, &[(10.0, 0.6, 5.0, 3.0), (-9.0, 0.4, 8.0, 3.6), (-11.0, 0.3, -5.0, 2.6)], 41);
 }
 
 pub fn rocks(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
-    let winter = look.scene == Scene::Winter;
+    let winter = look.scene == Scene::Christmas;
     shallows(b, at, if winter { 9.0 } else { 6.0 }, 33, 14);
     if winter {
         b.paint(glowing(0xeaf6ff, 0.12));
@@ -162,11 +162,11 @@ pub fn islet(b: &mut Kit, look: &Look) {
     });
     let a = look.accents;
     match look.scene {
-        Scene::Winter => {
+        Scene::Christmas => {
             present(b, at * sized(1.9, 0.7, -0.4, 0.4, 1.2), 1.0, a[2], a[1]);
             candy_cane(b, at * sized(-2.2, 0.6, 1.4, 0.3, 1.0), 2.4, a[0]);
         }
-        Scene::Night => {
+        Scene::Broadway => {
             for (x, z, i) in [(2.0, 0.6, 1), (-1.9, 1.7, 2), (1.4, -2.0, 0)] {
                 b.paint(a[i].glow(1.0));
                 bead(b, at, [x, 1.5, z], 0.42);
@@ -213,7 +213,7 @@ pub fn crescent(b: &mut Kit, look: &Look) {
         tree(b, around(turn, 53.0 + rng.range(-4.0, 4.5), 3.7, rng.range(1.2, 1.7)), look, i * 3 + 2, false);
     }
     let a = look.accents;
-    if look.scene == Scene::Winter {
+    if look.scene == Scene::Christmas {
         gingerbread_house(b, around(-0.62, 49.0, 3.6, 1.8), look);
         gingerbread_house(b, around(0.86, 50.0, 3.6, 1.6), look);
         for (i, turn) in [-1.25, -0.3, 0.38, 1.3].into_iter().enumerate() {

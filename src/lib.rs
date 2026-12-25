@@ -14,7 +14,7 @@ use crate::character::Act;
 use crate::core::Rgb;
 use crate::events::{EVENT_FLOATS, Event};
 use crate::game::{Game, Screen};
-use crate::render::{Meshes, Queue, Renderer};
+use crate::render::{Library, Meshes, Queue, Renderer};
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
 
@@ -31,10 +31,12 @@ pub struct App {
 #[wasm_bindgen]
 impl App {
     #[wasm_bindgen(constructor)]
-    pub fn new(canvas: web_sys::HtmlCanvasElement) -> Result<App, JsValue> {
+    // `models` is every file of web/models, end to end
+    pub fn new(canvas: web_sys::HtmlCanvasElement, models: &[u8]) -> Result<App, JsValue> {
         std::panic::set_hook(Box::new(|info| web_sys::console::error_1(&info.to_string().into())));
         let mut meshes = Meshes::default();
-        let game = Game::new(&mut meshes);
+        let library = Library::read(models, &mut meshes);
+        let game = Game::new(&mut meshes, library);
         let renderer = Renderer::new(&canvas, &meshes)?;
         Ok(App { game, renderer, queue: Queue::new(meshes.0.len()) })
     }
@@ -73,6 +75,17 @@ impl App {
     pub fn quality(&mut self, shadow: u32, particles: usize) {
         self.renderer.set_shadow(shadow);
         self.game.fx.particles.limit = particles;
+    }
+
+    // Dash says hello before the title
+    pub fn intro(&mut self) {
+        self.game.screen = Screen::Intro;
+        self.game.turn = 0.0;
+    }
+
+    // The wings button
+    pub fn soar(&mut self) {
+        self.game.soar();
     }
 
     pub fn title(&mut self) {

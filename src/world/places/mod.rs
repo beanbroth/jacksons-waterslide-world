@@ -1,0 +1,42 @@
+mod broadway;
+mod christmas;
+mod coney;
+mod new_york;
+mod park;
+
+use super::keepout::Keepout;
+use super::piece::Piece;
+use super::thing::Thing;
+use super::{Scene, Theme};
+use crate::course::Course;
+use crate::render::Library;
+
+// What a world has to work with as it sets up round a level's slide
+pub struct Plot<'a> {
+    pub course: &'a Course,
+    pub theme: &'a Theme,
+    pub keepout: &'a Keepout,
+    pub library: &'a Library,
+    pub things: &'a mut Vec<Thing>,
+    pub pieces: &'a mut Vec<Piece>,
+}
+
+pub fn theme(scene: Scene) -> Theme {
+    match scene {
+        Scene::NewYork => new_york::theme(),
+        Scene::Christmas => christmas::theme(),
+        Scene::Coney => coney::theme(),
+        Scene::Broadway => broadway::theme(),
+        Scene::Park => park::theme(),
+    }
+}
+
+pub fn furnish(plot: &mut Plot) {
+    match plot.theme.scene {
+        Scene::NewYork => new_york::furnish(plot),
+        Scene::Christmas => christmas::furnish(plot),
+        Scene::Coney => coney::furnish(plot),
+        Scene::Broadway => broadway::furnish(plot),
+        Scene::Park => park::furnish(plot),
+    }
+}

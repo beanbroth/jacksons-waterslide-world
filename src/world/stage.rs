@@ -7,7 +7,7 @@ use glam::Vec3;
 
 // Kind, place round the stage, yaw and scale. The camera looks down -z with the character right of the middle on a wide
 // screen, and sees a tenth as far to each side as ahead on a tall one
-const SKY: [(Kind, [f32; 3], f32, f32); 16] = [
+const SKY: [(Kind, [f32; 3], f32, f32); 14] = [
     (Kind::Islet, [-19.0, 3.0, -40.0], 0.6, 1.0),
     (Kind::Islet, [17.0, 6.5, -44.0], 2.4, 1.1),
     (Kind::Balloon, [-7.0, 14.0, -66.0], 0.0, 1.2),
@@ -20,8 +20,6 @@ const SKY: [(Kind, [f32; 3], f32, f32); 16] = [
     (Kind::Cloud, [-52.0, 9.0, -110.0], -0.2, 3.0),
     (Kind::Cloud, [62.0, 30.0, -140.0], 0.1, 3.6),
     (Kind::Cloud, [-14.0, 30.0, -150.0], 0.3, 2.8),
-    (Kind::BirdBody, [9.0, 5.0, -29.0], 0.0, 0.8),
-    (Kind::BirdBody, [-17.0, 7.0, -38.0], 2.0, 0.9),
     (Kind::Blimp, [-70.0, 34.0, -170.0], 1.1, 3.0),
     (Kind::Bunting, [-13.0, 2.5, -25.0], 1.2, 0.9),
 ];
@@ -53,7 +51,7 @@ pub fn build(theme: &Theme, things: &mut Vec<Thing>) {
     let sea = Vec3::NEG_Y * STAGE.y;
     put(Kind::Deck, Vec3::ZERO, 0.0, 1.0, None);
     put(Kind::DeckSlide, Vec3::ZERO, 0.0, 1.0, None);
-    put(Kind::Tree, POT + Vec3::Y * 0.5, 0.8, if theme.scene == Scene::Winter { 0.26 } else { 0.34 }, None);
+    put(Kind::Tree, POT + Vec3::Y * 0.5, 0.8, if theme.scene == Scene::Christmas { 0.26 } else { 0.34 }, None);
     put(Kind::Duck, Vec3::new(-1.4, 0.13, 0.25), 0.5, 0.17, Some((Rgb::hex(0xffcc26), WHITE)));
     put(Kind::BeachBall, Vec3::new(1.45, 0.07, -0.2), 0.3, 0.15, None);
     for at in STARS {
@@ -61,16 +59,14 @@ pub fn build(theme: &Theme, things: &mut Vec<Thing>) {
     }
     for (kind, at, yaw, scale) in SKY {
         let kind = match (kind, theme.scene) {
-            (Kind::BirdBody, Scene::Night) | (Kind::Bunting, Scene::Night) => Kind::Lantern,
-            (Kind::BirdBody, Scene::Winter) => Kind::Parcel,
-            _ => kind,
+                            _ => kind,
         };
         put(kind, at.into(), yaw, scale, None);
     }
     for (kind, [x, z], yaw, scale) in SEA {
         put(kind, sea + Vec3::new(x, 0.0, z), yaw, scale, None);
     }
-    if theme.scene == Scene::Winter {
+    if theme.scene == Scene::Christmas {
         put(Kind::Sleigh, Vec3::new(4.0, 17.0, -92.0), 0.0, 1.5, None);
     }
 }

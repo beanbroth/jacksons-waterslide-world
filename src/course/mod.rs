@@ -11,6 +11,7 @@ mod scatter;
 mod section;
 mod sheet;
 mod stacks;
+mod stream;
 
 pub use frame::Frame;
 pub use furniture::Furniture;
@@ -42,8 +43,25 @@ pub struct Exit {
     pub offset: f32,
 }
 
+// Where the water runs across one slice of the slide: its middle in metres right of the centre, and half its width
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Stream {
+    pub x: f32,
+    pub half: f32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ending {
+    // Into the pool
+    Pool,
+    // Down the rocky hole
+    Hole,
+}
+
 pub struct Lane {
     pub frames: Vec<Frame>,
+    // One for each frame
+    pub stream: Vec<Stream>,
     // One to three. More than one is a fork. Empty is the end of the slide
     pub exits: Vec<Exit>,
     pub flavor: Flavor,
@@ -88,7 +106,11 @@ pub struct Course {
     pub lanes: Vec<Lane>,
     // Course distance to the end of the last lane, whose ramp throws riders at the pool
     pub length: f32,
+    // The middle of what the last ramp throws riders at, at the height of the ground there
     pub pool: Vec3,
+    pub ending: Ending,
+    // Stars that earn the wings, in a level that has them
+    pub wings: Option<u32>,
     pub stars: Vec<StarSpot>,
     pub props: Vec<PropSpot>,
     pub boosts: Vec<Spot>,
@@ -109,6 +131,15 @@ impl Lane {
         let at = (s / STEP).clamp(0.0, (self.frames.len() - 1) as f32);
         let i = (at as usize).min(self.frames.len().saturating_sub(2));
         self.frames[i].mix(&self.frames[(i + 1).min(self.frames.len() - 1)], at - i as f32)
+    }
+}
+
+impl Lane {
+    pub fn stream(&self, s: f32) -> Stream {
+        let at = (s / STEP).clamp(0.0, (self.stream.len() - 1) as f32);
+        let i = (at as usize).min(self.stream.len().saturating_sub(2));
+        let (a, b, t) = (self.stream[i], self.stream[(i + 1).min(self.stream.len() - 1)], at - i as f32);
+        Stream { x: a.x + (b.x - a.x) * t, half: a.half + (b.half - a.half) * t }
     }
 }
 

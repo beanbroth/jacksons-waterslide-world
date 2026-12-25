@@ -16,6 +16,12 @@ pub struct Hud {
     pub steer: f32,
     // Of the course's length, in metres
     pub length: f32,
+    // Share of the stars this level's wings need, 0 to 1. Always 0 where a level has none and once they are used
+    pub wings: f32,
+    // Share of the flight on wings still left, 0 when not flying
+    pub soar: f32,
+    // How far into the stream the player is, 0 to 1
+    pub wet: f32,
 }
 
 pub const HUD_FLOATS: usize = size_of::<Hud>() / 4;

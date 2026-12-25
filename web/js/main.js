@@ -8,6 +8,7 @@ import './lost.js';
 import { listenKeys } from './keys.js';
 import { download, loaded, loading, sorry } from './loading.js';
 import { pause } from './pause.js';
+import { models } from './models.js';
 import { measure, ratio } from './quality.js';
 import { results } from './results.js';
 import { save } from './save.js';
@@ -83,7 +84,7 @@ try {
   if (!document.createElement('canvas').getContext('webgl2')) {
     sorry("This browser can't draw the slides. Try a newer one, or another phone or computer!");
   } else {
-    await load(canvas, download(new URL('../pkg/waterslide_bg.wasm', import.meta.url)));
+    await load(canvas, download(new URL('../pkg/waterslide_bg.wasm', import.meta.url)), models());
     display = begin();
     show('title');
     loaded();

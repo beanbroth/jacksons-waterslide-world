@@ -9,4 +9,4 @@ pub mod wardrobe;
 
 pub use puppet::{Act, Drive, Puppet};
 pub use rig::{Part, Parts, STUD, STAND};
-pub use wardrobe::{Outfit, Wardrobe};
+pub use wardrobe::{Cast, Outfit, Wardrobe};

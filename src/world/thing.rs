@@ -3,7 +3,7 @@ use super::models::{KINDS, Kind, Pair, rides::WHEEL_HUB, shape};
 use crate::core::{Rgb, color::WHITE, ramp, wave};
 use crate::render::{Queue, Sprite, SpriteShape, View};
 use glam::{Affine3A, Mat3, Quat, Vec3};
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 // Things are drawn out to this many times their own size, and grow into view over the last stretch
 const SIGHT: f32 = 36.0;
@@ -15,8 +15,6 @@ const PLAIN_SIZE: f32 = 12.0;
 // Cosine of the widest angle from the middle of the view that can be on screen. The renderer culls to the exact view
 const EDGE: f32 = 0.3;
 
-pub const FLOCK: usize = 6;
-const FLOCK_RING: f32 = 6.5;
 pub const LANTERNS: usize = 5;
 const SLEIGH_RING: f32 = 46.0;
 
@@ -93,21 +91,6 @@ impl Thing {
             Kind::WheelStand => {
                 push(queue, self.kind, self.turned(0.0, yaw, scale));
                 push(queue, Kind::Wheel, self.turned(WHEEL_HUB * scale, yaw * Quat::from_rotation_z(t * 0.22), scale));
-            }
-            Kind::BirdBody => {
-                for i in 0..FLOCK {
-                    let k = i as f32;
-                    let turn = self.yaw + t * 0.75 + k * 0.42;
-                    let ring = FLOCK_RING + 0.9 * wave(k * 0.37);
-                    let (s, c) = turn.sin_cos();
-                    let at = self.pos + Vec3::new(s * ring, 0.8 * wave(k * 0.61 + t * 0.2), c * ring) * self.scale;
-                    let heading = Quat::from_rotation_y(turn + PI * 0.5) * Quat::from_rotation_z(-0.35);
-                    let flap = 0.15 + 0.6 * wave(t * 2.3 + k * 0.17);
-                    let place = |turn: Quat| Affine3A::from_scale_rotation_translation(Vec3::splat(scale), heading * turn, at);
-                    push(queue, Kind::BirdBody, place(Quat::IDENTITY));
-                    push(queue, Kind::BirdWing, place(Quat::from_rotation_z(flap)));
-                    push(queue, Kind::BirdWing, place(Quat::from_rotation_y(PI) * Quat::from_rotation_z(flap)));
-                }
             }
             Kind::Lantern => {
                 for i in 0..LANTERNS {

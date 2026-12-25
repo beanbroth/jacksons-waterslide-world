@@ -88,6 +88,10 @@ pub struct Rider {
     pub impact: f32,
     // Knocks since the puppet last took them
     pub knock: Vec3,
+    // How far into the stream it is, 0 to 1
+    pub wet: f32,
+    // Share of the flight on wings still left, 0 when not flying
+    pub soar: f32,
     pub flight: Option<Flight>,
     lift: f32,
     rise: f32,
@@ -149,6 +153,8 @@ impl Rider {
             player: false,
             impact: 0.0,
             knock: Vec3::ZERO,
+            wet: 1.0,
+            soar: 0.0,
             flight: None,
             lift: 0.0,
             rise: 0.0,

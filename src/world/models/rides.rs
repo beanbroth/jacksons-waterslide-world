@@ -156,7 +156,7 @@ pub fn wheel(b: &mut Kit, look: &Look) {
         if b.far {
             continue;
         }
-        b.paint(glowing(0xffe27a, if look.scene == Scene::Night { 1.0 } else { 0.5 }));
+        b.paint(glowing(0xffe27a, if look.scene == Scene::Broadway { 1.0 } else { 0.5 }));
         for i in 0..20 {
             bead(b, at, point(i as f32, 20.0, 15.5, z * 1.25), 0.42);
         }

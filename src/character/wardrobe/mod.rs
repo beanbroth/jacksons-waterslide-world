@@ -1,6 +1,7 @@
 mod backs;
 mod beasts;
 mod body;
+mod cast;
 mod catalog;
 mod crowd;
 mod faces;
@@ -16,6 +17,8 @@ mod sleeves;
 #[cfg(test)]
 mod tests;
 mod trails;
+
+pub use cast::Cast;
 
 use super::rig::Parts;
 use crate::core::Rgb;

@@ -1,0 +1,106 @@
+use super::mesh::Vertex;
+use super::{MeshData, MeshId, Meshes};
+use glam::Vec3;
+
+const MAGIC: &[u8] = b"JWP1";
+const NAMELESS: &str = "a model pack ends too soon";
+
+// A model from web/models, with its corners in its own space
+#[derive(Clone, Copy, Debug)]
+pub struct Model {
+    pub mesh: MeshId,
+    pub low: Vec3,
+    pub high: Vec3,
+}
+
+// Every model the game downloads, by the name its recipe gives it
+#[derive(Default)]
+pub struct Library(Vec<(String, Model)>);
+
+struct Reader<'a>(&'a [u8]);
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, count: usize) -> &'a [u8] {
+        let (taken, rest) = self.0.split_at_checked(count).expect(NAMELESS);
+        self.0 = rest;
+        taken
+    }
+
+    fn u8(&mut self) -> u8 {
+        self.take(1)[0]
+    }
+
+    fn u16(&mut self) -> u16 {
+        u16::from_le_bytes(self.take(2).try_into().expect(NAMELESS))
+    }
+
+    fn u32(&mut self) -> u32 {
+        u32::from_le_bytes(self.take(4).try_into().expect(NAMELESS))
+    }
+
+    fn vec3(&mut self) -> Vec3 {
+        Vec3::from_array(std::array::from_fn(|_| f32::from_bits(self.u32())))
+    }
+}
+
+impl Library {
+    // Packs written by tools/models/pack.py, end to end
+    pub fn read(packs: &[u8], meshes: &mut Meshes) -> Self {
+        let mut reader = Reader(packs);
+        let mut models = Vec::new();
+        while !reader.0.is_empty() {
+            assert!(reader.take(4) == MAGIC, "not a model pack");
+            for _ in 0..reader.u32() {
+                let length = reader.u8() as usize;
+                let name = String::from_utf8_lossy(reader.take(length)).into_owned();
+                let (low, size) = (reader.vec3(), reader.vec3());
+                let (colors, verts, indices) = (reader.u8() as usize, reader.u16() as usize, reader.u32() as usize);
+                let palette = reader.take(colors * 6);
+                let verts = (0..verts).map(|_| {
+                    let at = Vec3::from_array(std::array::from_fn(|_| reader.u16() as f32 / 65535.0));
+                    let normal = [reader.u8() as i8, reader.u8() as i8, reader.u8() as i8, 0];
+                    let [r, g, b, slot, gloss, glow] = palette[reader.u8() as usize * 6..][..6] else { unreachable!() };
+                    Vertex { pos: (low + at * size).to_array(), normal, color: [r, g, b, slot], look: [gloss, glow, 0, 0] }
+                });
+                let verts = verts.collect();
+                let indices = (0..indices).map(|_| reader.u16()).collect();
+                models.push((name, Model { mesh: meshes.add(MeshData { verts, indices }), low, high: low + size }));
+            }
+        }
+        Self(models)
+    }
+
+    pub fn get(&self, name: &str) -> Model {
+        self.0.iter().find(|m| m.0 == name).unwrap_or_else(|| panic!("no model called {name}")).1
+    }
+}
+
+#[cfg(test)]
+impl Library {
+    pub fn from_disk(meshes: &mut Meshes) -> Self {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/web/models");
+        let mut packs = Vec::new();
+        for file in std::fs::read_dir(folder).unwrap() {
+            packs.extend(std::fs::read(file.unwrap().path()).unwrap());
+        }
+        Self::read(&packs, meshes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packs_read_back_whole() {
+        let mut meshes = Meshes::default();
+        let library = Library::from_disk(&mut meshes);
+        assert!(!library.0.is_empty());
+        for (name, model) in &library.0 {
+            let mesh = &meshes.0[model.mesh.0 as usize];
+            assert!(!mesh.indices.is_empty(), "{name} is empty");
+            assert!(mesh.indices.iter().all(|&i| (i as usize) < mesh.verts.len()), "{name} points past its vertices");
+            assert_eq!(library.0.iter().filter(|m| m.0 == *name).count(), 1, "two models are called {name}");
+        }
+    }
+}

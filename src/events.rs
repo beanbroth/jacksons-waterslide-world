@@ -32,6 +32,16 @@ pub enum Event {
     Finish,
     // A character on the title or wardrobe stage was poked
     Poke,
+    // Enough stars for the wings
+    Wings,
+    // The wings are out and the player flies
+    Soar,
+    // Shot up off the edge of the slide. a: speed
+    Rim,
+    // Bonked on a rock down the hole. a: strength 0 to 1
+    Ouch,
+    // Hit the ground at the bottom of the hole. a: strength 0 to 1
+    Thud,
 }
 
 pub const EVENT_FLOATS: usize = 6;

@@ -34,7 +34,7 @@ pub const fn glowing(color: u32, glow: f32) -> Paint {
 }
 
 pub const DAY: Look = Look {
-    scene: Scene::Sunny,
+    scene: Scene::Coney,
     sand: matte(0xffe2a0),
     turf: matte(0x74d650),
     bush: matte(0x3fb54a),
@@ -50,7 +50,7 @@ pub const DAY: Look = Look {
 };
 
 pub const SNOW: Look = Look {
-    scene: Scene::Winter,
+    scene: Scene::Christmas,
     sand: matte(0xc4e6fb),
     turf: matte(0xfdfcff),
     bush: matte(0xe6f0ff),
@@ -66,7 +66,7 @@ pub const SNOW: Look = Look {
 };
 
 pub const NEON: Look = Look {
-    scene: Scene::Night,
+    scene: Scene::Broadway,
     sand: matte(0xf1dccb),
     turf: matte(0x48c79a),
     bush: matte(0x2fa88f),

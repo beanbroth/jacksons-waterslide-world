@@ -1,5 +1,5 @@
 use super::beach::flag_line;
-use super::kit::{Kit, ball, cloth, gores, rod, sheet, slab, spot, tube};
+use super::kit::{Kit, ball, cloth, gores, rod, slab, spot, tube};
 use super::look::{Look, glowing, shiny};
 use super::nature::{bead, present};
 use crate::render::Paint;
@@ -41,34 +41,6 @@ pub fn balloon(b: &mut Kit) {
     for i in 0..4 {
         let (z, x) = (i as f32 / 4.0 * TAU + 0.4).sin_cos();
         rod(b, at, [x * 0.68, -4.5, z * 0.68], [x * 0.72, -3.3, z * 0.72], (0.04, 0.04), 3);
-    }
-}
-
-pub fn bird_body(b: &mut Kit) {
-    let at = Affine3A::IDENTITY;
-    b.paint(Paint::A.gloss(0.2));
-    ball(b, at, [0.0; 3], [0.22, 0.2, 0.55], 6);
-    ball(b, at, [0.0, 0.14, 0.5], [0.17; 3], 5);
-    sheet(b, at, &[Vec3::new(-0.05, 0.03, -0.4), Vec3::new(0.05, 0.03, -0.4), Vec3::new(0.2, 0.06, -0.85), Vec3::new(-0.2, 0.06, -0.85)]);
-    b.paint(shiny(0xff9a1f));
-    rod(b, at, [0.0, 0.13, 0.62], [0.0, 0.08, 0.88], (0.07, 0.0), 4);
-    b.paint(shiny(0x2a2734));
-    bead(b, at, [0.13, 0.2, 0.58], 0.045);
-    bead(b, at, [-0.13, 0.2, 0.58], 0.045);
-}
-
-// The wing on +x. The other is this one turned half round, so it is the same front to back
-pub fn bird_wing(b: &mut Kit) {
-    let at = Affine3A::IDENTITY;
-    for (paint, inner, outer, wide, tip) in [(Paint::A, 0.1, 0.85, 0.3, 0.24), (Paint::B, 0.85, 1.35, 0.24, 0.02)] {
-        b.paint(paint.gloss(0.2));
-        let y = |x: f32| 0.05 + 0.16 * (x * 2.2).sin();
-        sheet(b, at, &[
-            Vec3::new(inner, y(inner), wide),
-            Vec3::new(outer, y(outer), tip),
-            Vec3::new(outer, y(outer), -tip),
-            Vec3::new(inner, y(inner), -wide),
-        ]);
     }
 }
 

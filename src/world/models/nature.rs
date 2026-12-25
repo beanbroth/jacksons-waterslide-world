@@ -8,7 +8,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 // A tree of the scene's own kind, about eight units tall
 pub fn tree(b: &mut Kit, at: Affine3A, look: &Look, seed: u32, fine: bool) {
-    if look.scene == Scene::Winter { pine(b, at, look, seed, fine) } else { palm(b, at, look, seed, fine) }
+    if look.scene == Scene::Christmas { pine(b, at, look, seed, fine) } else { palm(b, at, look, seed, fine) }
 }
 
 pub fn palm(b: &mut Kit, at: Affine3A, look: &Look, seed: u32, fine: bool) {
@@ -30,7 +30,7 @@ pub fn palm(b: &mut Kit, at: Affine3A, look: &Look, seed: u32, fine: bool) {
         let (long, lift, droop) = (rng.range(3.3, 4.2), rng.range(1.2, 3.2), rng.range(3.4, 4.8));
         let dir = Vec3::new(yaw.sin(), 0.0, yaw.cos());
         let side = dir.cross(Vec3::Y);
-        b.paint(if look.scene == Scene::Night { neon } else { look.leaves[i % 3] }.gloss(0.3));
+        b.paint(if look.scene == Scene::Broadway { neon } else { look.leaves[i % 3] }.gloss(0.3));
         cloth(b, top, 2, rows, |u, v| {
             let wide = 0.52 * ((v.max(0.0) * (1.0 - v).max(0.0) * 4.0).powf(0.5) + 0.2 * (1.0 - v));
             let across = (u - 0.5) * 2.0;

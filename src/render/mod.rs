@@ -1,6 +1,7 @@
 mod bake;
 mod cull;
 mod gl;
+mod library;
 pub mod mesh;
 mod picture;
 pub mod queue;
@@ -13,6 +14,7 @@ mod sprites;
 mod thin;
 mod toys;
 
+pub use library::{Library, Model};
 pub use mesh::{Builder, MeshData, Paint, Slot};
 pub use queue::{Instance, MeshId, Meshes, Queue, Sprite, SpriteShape};
 pub use renderer::Renderer;

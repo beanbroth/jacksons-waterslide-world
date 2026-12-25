@@ -1,20 +1,24 @@
 mod keepout;
 mod lagoon;
 mod models;
+mod piece;
+mod places;
 mod scenery;
 mod stage;
 mod theme;
 mod thing;
 
-pub use theme::{Scene, Theme};
+pub use theme::{Scene, Theme, WORLDS};
 
 use crate::character::Wardrobe;
 use crate::course::Course;
-use crate::render::{Meshes, Queue, View};
+use crate::render::{Library, Meshes, Queue, View};
 use glam::Vec3;
 use keepout::Keepout;
 use lagoon::Lagoon;
 use models::{Fan, Models};
+use piece::Piece;
+use places::Plot;
 use thing::Thing;
 
 // The scenery round the slide, the lagoon at its end and the little stage the title screen and wardrobe use
@@ -23,6 +27,7 @@ pub struct World {
     theme: Theme,
     clock: f32,
     things: Vec<Thing>,
+    pieces: Vec<Piece>,
     stage: Vec<Thing>,
     lagoon: Lagoon,
     fan: Fan,
@@ -38,19 +43,21 @@ impl World {
             theme: Theme::of(1),
             clock: 0.0,
             things: Vec::new(),
+            pieces: Vec::new(),
             stage: Vec::new(),
             lagoon: Lagoon::default(),
             fan: Fan::new(meshes),
         }
     }
 
-    pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe) {
+    pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe, library: &Library) {
         self.theme = *theme;
         stage::build(theme, &mut self.stage);
         self.things.clear();
+        self.pieces.clear();
         let keepout = Keepout::new(course);
         self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
-        scenery::scatter(course, theme, &keepout, &mut self.things);
+        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, things: &mut self.things, pieces: &mut self.pieces });
     }
 
     // `player` is where the player's body is
@@ -66,6 +73,7 @@ impl World {
             thing.draw(models, &self.theme, self.clock, view, queue);
         }
         if !staged {
+            self.pieces.iter().for_each(|p| p.draw(self.clock, view, queue));
             self.lagoon.draw(view, wardrobe, &self.fan, queue);
         }
     }

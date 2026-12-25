@@ -17,17 +17,19 @@ const DRY: f32 = 3.0;
 
 type Picks = &'static [(Kind, u32)];
 
-const NEAR: [Picks; 4] = [
-    &[(Kind::Cloud, 5), (Kind::Islet, 3), (Kind::BirdBody, 4), (Kind::Balloon, 3), (Kind::Bunting, 4)],
-    &[(Kind::Cloud, 4), (Kind::Islet, 4), (Kind::BirdBody, 1), (Kind::Parcel, 6), (Kind::Bunting, 3)],
-    &[(Kind::Cloud, 4), (Kind::Islet, 3), (Kind::BirdBody, 3), (Kind::Balloon, 3), (Kind::Bunting, 3), (Kind::Lantern, 3)],
+const NEAR: [Picks; 5] = [
+    &[(Kind::Cloud, 5), (Kind::Islet, 3), (Kind::Balloon, 3), (Kind::Bunting, 4)],
+    &[(Kind::Cloud, 4), (Kind::Islet, 4), (Kind::Parcel, 6), (Kind::Bunting, 3)],
+    &[(Kind::Cloud, 5), (Kind::Islet, 3), (Kind::Balloon, 3), (Kind::Bunting, 4)],
     &[(Kind::Cloud, 3), (Kind::Islet, 4), (Kind::Balloon, 2), (Kind::Bunting, 3), (Kind::Lantern, 7)],
+    &[(Kind::Cloud, 4), (Kind::Islet, 3), (Kind::Balloon, 3), (Kind::Bunting, 3), (Kind::Lantern, 3)],
 ];
-const MID: [Picks; 4] = [
+const MID: [Picks; 5] = [
     &[(Kind::Balloon, 5), (Kind::Cloud, 5), (Kind::Blimp, 2)],
     &[(Kind::Balloon, 3), (Kind::Cloud, 5), (Kind::Parcel, 3), (Kind::Blimp, 1)],
-    &[(Kind::Balloon, 6), (Kind::Cloud, 5), (Kind::Blimp, 2)],
+    &[(Kind::Balloon, 5), (Kind::Cloud, 5), (Kind::Blimp, 2)],
     &[(Kind::Balloon, 3), (Kind::Cloud, 4), (Kind::Lantern, 5), (Kind::Blimp, 1)],
+    &[(Kind::Balloon, 6), (Kind::Cloud, 5), (Kind::Blimp, 2)],
 ];
 const ISLES: Picks = &[(Kind::BeachIsle, 5), (Kind::HillIsle, 4), (Kind::BeaconIsle, 2), (Kind::SmallIsle, 3)];
 const CALM: Picks = &[(Kind::Boat, 2), (Kind::Rocks, 1)];
@@ -52,7 +54,6 @@ pub fn dress(kind: Kind, theme: &Theme, rng: &mut Rng) -> (Rgb, Rgb) {
     let (a, b) = (PARTY[first], PARTY[(first + 1 + rng.below(PARTY.len() - 1)) % PARTY.len()]);
     match kind {
         Kind::Cloud => (theme.cloud, theme.cloud),
-        Kind::BirdBody => (WHITE, Rgb::hex(if theme.scene == Scene::Sunset { 0xff9f7a } else { 0x5b6b8c })),
         Kind::Lantern => (Rgb::hex([0xff8a3c, 0xff6f91, 0xffb03c][first % 3]), WHITE),
         Kind::Tree | Kind::SmallIsle | Kind::BeachIsle | Kind::HillIsle | Kind::BeaconIsle | Kind::Rocks | Kind::Crescent => (a, theme.shallows),
         Kind::Duck => (PARTY[[0, 0, 5, 1][first % 4]], b),
@@ -174,7 +175,7 @@ pub fn scatter(course: &Course, theme: &Theme, keepout: &Keepout, things: &mut V
             }
         }
     }
-    if theme.scene == Scene::Winter {
+    if theme.scene == Scene::Christmas {
         if let Some((_, f)) = road.get(road.len() / 6) {
             let ahead = f.pos + f.tangent * 150.0;
             s.things.push(Thing::new(Kind::Sleigh, ahead.with_y(f.pos.y + 34.0), 0.0, 1.7));

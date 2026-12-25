@@ -18,7 +18,7 @@ it; `bridge.js` copies `Hud` out and passes the events on.
 | `src/character/` | `rig.rs` the six-part body, `puppet.rs` how it moves, `wardrobe/` what it wears |
 | `src/props/` | Stars and smash stacks |
 | `src/fx/` | Particles, screen shake, hit stops |
-| `src/world/` | Themes, scenery, the lagoon, the title stage |
+| `src/world/` | Themes, one file a world in `places/`, the lagoon, the title stage. A `Thing` is built and moved in code, a `Piece` is a model from a pack |
 | `src/render/` | WebGL2: `mesh.rs` builds models, `queue.rs` is what to draw, `shaders/` |
 | `web/js/` | One file a screen or service, `events.js` to listen to the game |
 
@@ -29,7 +29,8 @@ it; `bridge.js` copies `Hud` out and passes the events on.
   `Course::advance` carries a spot over joins and forks. Course distance (`Course::distance`) is comparable between
   branches; `s` is not.
 - A character faces +z in its own space, so its right hand is at -x. Part models are in studs, centred on the part.
-- Every model is built once at startup with `Builder` and drawn by pushing instances. An instance has two tints; a
+- Models come from the packs in `web/models` through `Library::get` (see `models.md`) or are built once at startup with
+  `Builder`. Both are drawn by pushing instances. An instance has two tints; a
   vertex says which one it takes, or neither.
 - Colours are sRGB bytes. The shaders square them to light in linear space and take the root at the end.
 - `Fx` is passed to every system: particles, shake, hit stops, `say(Event)`.

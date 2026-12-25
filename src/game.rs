@@ -5,7 +5,7 @@ use crate::events::Event;
 use crate::fx::Fx;
 use crate::hud::Hud;
 use crate::props::{Smash, Stars};
-use crate::render::{Meshes, Queue, SlideChunk, View, Wake};
+use crate::render::{Library, Meshes, Queue, SlideChunk, View, Wake};
 use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World};
 use glam::{Affine3A, Vec3};
@@ -22,6 +22,7 @@ pub enum Screen {
     Title,
     Wardrobe,
     Race,
+    Intro,
 }
 
 // Mirrored by PHASE in web/js/bridge.js
@@ -54,6 +55,7 @@ pub struct Game {
     furniture: Furniture,
     smash: Smash,
     world: World,
+    library: Library,
     camera: Camera,
     bodies: Vec<(Vec3, Vec3)>,
     turning: Spring,
@@ -66,7 +68,7 @@ pub struct Game {
 }
 
 impl Game {
-    pub fn new(meshes: &mut Meshes) -> Self {
+    pub fn new(meshes: &mut Meshes, library: Library) -> Self {
         let course = generate::generate(1);
         let player = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
         let mut game = Self {
@@ -89,6 +91,7 @@ impl Game {
             furniture: Furniture::new(meshes),
             smash: Smash::new(meshes),
             world: World::new(meshes),
+            library,
             camera: Camera::default(),
             bodies: Vec::new(),
             turning: Spring::default(),
@@ -114,7 +117,7 @@ impl Game {
         self.stars.reset(&self.course);
         self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
-        self.world.build(&self.course, &self.theme, &self.wardrobe);
+        self.world.build(&self.course, &self.theme, &self.wardrobe, &self.library);
         self.fx.reset();
         self.camera.cut(&self.player);
         let drive = self.drive();
@@ -127,6 +130,9 @@ impl Game {
         self.steering = Input::default();
         mesh::build(&self.course)
     }
+
+    // The wings button was pressed
+    pub fn soar(&mut self) {}
 
     // Plays an act on the title or wardrobe stage, then goes back to idling
     pub fn act(&mut self, act: Act, seconds: f32) {
@@ -248,6 +254,9 @@ impl Game {
         h.airborne = (self.player.mode == Mode::Fly) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
+        h.wings = 0.0;
+        h.soar = self.player.soar;
+        h.wet = self.player.wet;
     }
 
     pub fn draw(&self, view: &View, queue: &mut Queue) {

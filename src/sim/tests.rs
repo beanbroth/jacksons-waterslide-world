@@ -53,10 +53,11 @@ fn forked() -> Course {
         (last, vec![], 440.0, true),
     ]
     .into_iter()
-    .map(|(frames, exits, start, jump)| Lane { frames, exits, flavor: Flavor::Trunk, start, scale: 1.0, jump })
+    .map(|(frames, exits, start, jump)| Lane { stream: vec![crate::course::Stream::default(); frames.len()], frames, exits, flavor: Flavor::Trunk, start, scale: 1.0, jump })
     .collect();
     let boosts = vec![Spot { lane: 1, s: 40.0, x: 0.0 }];
-    Course { level: 0, lanes, length: 600.0, pool: Vec3::new(foot.x, 0.0, foot.z - 30.0), stars: vec![], props: vec![], boosts }
+    let pool = Vec3::new(foot.x, 0.0, foot.z - 30.0);
+    Course { level: 0, lanes, length: 600.0, pool, ending: crate::course::Ending::Pool, wings: None, stars: vec![], props: vec![], boosts }
 }
 
 #[derive(Clone, Copy, Debug)]
