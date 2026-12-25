@@ -12,6 +12,9 @@ const PROP_WIDTH: f32 = 1.6;
 const BESIDE: f32 = 3.5;
 const STAR_LOOK: f32 = 0.9;
 const FORK_LOOK: f32 = 55.0;
+// Seconds ahead it looks for the stream, and what a dry line costs
+const STREAM_LOOK: f32 = 0.35;
+const PARCHED: f32 = 1.6;
 const TURN: f32 = 0.3;
 const LEAD: f32 = 0.04;
 
@@ -25,7 +28,7 @@ pub struct Near {
 // A hand on the steering: wanders down the slide, dodges what is coming and picks a path at random at each fork
 pub struct Pilot {
     rng: Rng,
-    // Metres it wanders either side of `home`, a share of the lane from its centre
+    // Metres it wanders either side of `home`, a share of the way from the stream's middle to its edge
     pub sway: f32,
     pub home: f32,
     pub stars: bool,
@@ -67,17 +70,19 @@ impl Pilot {
         let spot = rider.spot;
         let lane = &course.lanes[spot.lane];
         let edge = lane.frame(spot.s).half_width() * ROOM;
+        let ahead = spot.s + rider.speed * STREAM_LOOK;
+        let stream = lane.stream(ahead);
         let fork = lane.exits.len() > 1 && lane.len() - spot.s < FORK_LOOK;
         let (want, care) = if fork {
             let pick = ((self.path * lane.exits.len() as f32) as usize).min(lane.exits.len() - 1);
             (lane.exits[pick].offset, 3.0)
         } else {
-            (self.home * edge + self.sway * wave(self.clock * 0.13), 0.5)
+            (stream.x + self.home * stream.half + self.sway * wave(self.clock * 0.13), 0.5)
         };
         let mut best = (f32::MAX, spot.x);
         for i in 0..CHOICES {
             let x = (i as f32 / (CHOICES - 1) as f32 * 2.0 - 1.0) * edge;
-            let mut cost = (x - want).abs() * care + (x - spot.x).abs() * 0.15;
+            let mut cost = (x - want).abs() * care + (x - spot.x).abs() * 0.15 + (1.0 - lane.wet(ahead, x)) * PARCHED;
             let mut avoid = |at: Spot, speed: f32, width: f32| {
                 if at.lane == spot.lane && (at.s - spot.s).abs() < BESIDE && at != spot {
                     cost += (1.0 - (x - at.x).abs() / width).max(0.0) * 6.0;
