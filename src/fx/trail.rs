@@ -60,7 +60,7 @@ impl Fx {
         self.spray.step(course, dt);
         match (before, rider.mode) {
             (Mode::Slide, Mode::Fly) => {
-                self.launch(rider.ground, rider.up, rider.vel, rider.wet);
+                self.launch(rider.ground, rider.up, rider.vel, self.trail.soaked);
                 if rider.vel.y > BIG_JUMP {
                     self.slow(SLOW_MOTION);
                 }

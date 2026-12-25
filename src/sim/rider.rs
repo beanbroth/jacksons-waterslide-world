@@ -381,6 +381,7 @@ impl Rider {
         self.drift = self.vel.dot(seat.across) * 0.5;
         (self.lift, self.rise) = (0.0, (fall * BOUNCE).clamp(0.0, BOUNCE_MOST));
         self.spot = spot;
+        self.wet = course.lanes[spot.lane].wet(spot.s, spot.x);
         self.mode = Mode::Slide;
         self.flight = None;
         self.seam = SpringVec3 { value: self.pos - (seat.ground + seat.up * BALL), speed: Vec3::ZERO };
