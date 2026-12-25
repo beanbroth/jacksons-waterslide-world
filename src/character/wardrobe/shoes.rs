@@ -67,6 +67,7 @@ pub const SHOES: &[Shoe] = &[
     boot(item("ROLLERSKATES", 200, &[0xffffff, 0xff4fa0]), skates, Calf),
     boot(item("MOON BOOTS", 300, &[0xe4e9f2, 0x7a5cff]), moon, Calf),
     boot(item("ROCKET BOOTS", 800, &[0xe8263b, 0xffd22e]), rocket, Calf),
+    boot(item("LACE-UP BOOTS", 0, &[0x2a2a32, 0x55555f]), laced, Calf),
 ];
 
 // What the riders behind see all the way down the slide
@@ -145,6 +146,26 @@ fn socks(b: &mut Builder) {
     wrap(b, &limb_ring(), -0.9, &[(MAIN, 0.03, -0.66), (TRIM, 0.03, -0.54), (MAIN, 0.03, -0.42), (TRIM, 0.03, -0.3), (MAIN, 0.115, Calf.top())]);
     b.paint(TRIM);
     sole().fan(b, &round(0.0, 0.3, (0.32, 0.2), 12));
+    mouth(b, Calf);
+}
+
+fn laced(b: &mut Builder) {
+    let leather = MAIN.gloss(0.55);
+    slab(b, 1.08, 1.32, &[
+        (TRIM, &[(-0.05, FLOOR), (0.0, FLOOR + 0.03), (0.0, -0.88)]),
+        (leather, &[(-0.02, -0.88), (-0.02, -0.76), (-0.08, -0.64), (-0.26, -0.56)]),
+    ]);
+    wrap(b, &limb_ring(), -0.86, &[(leather, 0.055, -0.3), (MAIN.shade(FOLD), 0.115, Calf.top())]);
+    b.paint(MAIN.shade(SHADOW));
+    chip(b.move_to(0.0, -0.44, 0.545), Vec3::new(0.34, 0.3, 0.05), 0.02);
+    b.paint(TRIM.shade(Rgb::hex(0xffffff)));
+    for (y, z) in [(-0.35, 0.575), (-0.45, 0.58), (-0.55, 0.6)] {
+        chip(b.move_to(0.0, y, z), Vec3::new(0.44, 0.045, 0.05), 0.02);
+    }
+    b.at(Affine3A::IDENTITY).paint(MAIN);
+    for y in [-0.4, -0.2, 0.0, 0.36, 0.56] {
+        sole().boxy(b, 0.0, -y, 0.72, 0.1);
+    }
     mouth(b, Calf);
 }
 

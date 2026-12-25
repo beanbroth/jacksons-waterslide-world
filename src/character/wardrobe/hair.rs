@@ -1,14 +1,15 @@
 use super::catalog::{Item, item};
 use super::kit::{CLIMB, HEAD, bend, head_ring, hug, loft, scalp, sculpt, sides, tube, turned};
+use super::tresses::{SHOULDER, STRAIGHT, Tress, WAVY, shaggy, straight, wavy};
 use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-const STRANDS: Paint = Paint::A.gloss(0.45);
+pub const STRANDS: Paint = Paint::A.gloss(0.45);
 const TIE: Paint = Paint::B.gloss(0.4);
 // Under a hat, thin enough to stay inside every hat's shell
-const FLAT: f32 = 0.035;
+pub const FLAT: f32 = 0.035;
 
 // What is left of a hairdo under a hat. Every short one shares a mesh
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -18,7 +19,26 @@ pub enum Tuck {
     Pony,
     Bunches,
     Braids,
+    Shoulder,
+    Straight,
+    Wavy,
     COUNT,
+}
+
+impl Tuck {
+    pub const ALL: [Self; Self::COUNT as usize] = [
+        Self::Short, Self::Long, Self::Pony, Self::Bunches, Self::Braids, Self::Shoulder, Self::Straight, Self::Wavy,
+    ];
+
+    // What hangs off the head, with a hat or without
+    pub fn tress(self) -> Option<&'static Tress> {
+        match self {
+            Self::Shoulder => Some(&SHOULDER),
+            Self::Straight => Some(&STRAIGHT),
+            Self::Wavy => Some(&WAVY),
+            _ => None,
+        }
+    }
 }
 
 pub const TUCKS: [fn(&mut Builder); Tuck::COUNT as usize] = [
@@ -36,6 +56,9 @@ pub const TUCKS: [fn(&mut Builder); Tuck::COUNT as usize] = [
         short(b, &|_, _| FLAT);
         braids(b);
     },
+    |b| shaggy(b, true),
+    |b| straight(b, true),
+    |b| wavy(b, true),
 ];
 
 pub type Hair = (Item, fn(&mut Builder), Tuck);
@@ -63,21 +86,25 @@ pub const HAIR: &[Hair] = &[
     (item("MOHAWK", 250, &[0x37e07a, 0x2a2430]), mohawk, Tuck::Short),
     (item("DIP DYE", 350, &[0x6d4be0, 0xff6fd8]), dip, Tuck::Long),
     (item("FLAMES", 900, &[0xff5a1f, 0xffd22e]), flames, Tuck::Short),
+    (item("SURFER MOP", 0, &[0x7b4a2a]), |b| shaggy(b, false), Tuck::Shoulder),
+    (item("LONG STRAIGHT", 0, &[0x6a4028]), |b| straight(b, false), Tuck::Straight),
+    (item("LONG WAVES", 0, &[0x2a1c18]), |b| wavy(b, false), Tuck::Wavy),
+    (item("LITTLE CURLS", 0, &[0x2a1a15]), little_curls, Tuck::Short),
 ];
 
 // How far round a turn is from straight ahead, 0 to pi
-fn away(turn: f32) -> f32 {
+pub fn away(turn: f32) -> f32 {
     ((turn + PI).rem_euclid(TAU) - PI).abs()
 }
 
 // A hairline off the forehead, down past the ears and across the neck
-fn hairline(turn: f32, front: f32, side: f32, back: f32) -> f32 {
+pub fn hairline(turn: f32, front: f32, side: f32, back: f32) -> f32 {
     let a = away(turn);
     mix(mix(front, side, ramp(0.8, 1.25, a)), back, ramp(1.6, 2.2, a))
 }
 
 // Hair stands higher towards the crown, or it looks like a box
-fn dome(v: f32) -> f32 {
+pub fn dome(v: f32) -> f32 {
     0.1 * ramp(0.5, 1.0, v)
 }
 
@@ -86,7 +113,7 @@ fn short(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
     hug(b, 20, &[0.0, 0.45, 0.57, 0.69, 0.8, 1.0], &|turn| hairline(turn, 0.36, 0.02, -0.26), puff);
 }
 
-fn lock(b: &mut Builder, a: Vec3, via: Vec3, z: Vec3, radius: f32) {
+pub fn lock(b: &mut Builder, a: Vec3, via: Vec3, z: Vec3, radius: f32) {
     let mut path = bend(a, via, z, (radius, radius * 0.45), 3);
     path[3].1 = 0.0;
     path[0].1 = 0.0;
@@ -147,7 +174,27 @@ fn curls(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
 }
 
-fn parting(turn: f32, v: f32) -> f32 {
+// Rings of hair packed over the scalp, each lying flat on it
+fn little_curls(b: &mut Builder) {
+    short(b, &|_, v| 0.05 + 0.04 * v);
+    let edge = |turn: f32| hairline(turn, 0.36, 0.06, -0.22);
+    let rows: [(f32, usize, f32); 5] = [(0.1, 13, 0.125), (0.42, 12, 0.135), (0.64, 10, 0.135), (0.84, 7, 0.14), (1.0, 1, 0.14)];
+    for (row, (v, count, size)) in rows.into_iter().enumerate() {
+        for i in 0..count {
+            let turn = (i as f32 + row as f32 * 0.5) / count as f32 * TAU;
+            let wobble = ((i * 5 + row * 3) % 7) as f32 / 7.0 - 0.5;
+            let (at, over) = (scalp(turn, edge(turn), v, 0.09 + 0.03 * wobble + dome(v) * 0.6), scalp(turn, edge(turn), v, 0.6));
+            let out = (over - at).normalize();
+            let tilt = Quat::from_rotation_arc(Vec3::Y, out) * Quat::from_rotation_z(0.35 * wobble);
+            let size = size * (1.0 + 0.2 * wobble);
+            b.paint(if (i + row) % 2 == 0 { STRANDS } else { STRANDS.shade(Rgb::hex(0xd0d0d8)) });
+            b.at(turned(at.x, at.y, at.z, tilt)).torus(size * 0.62, size * 0.52, 7, 4);
+        }
+    }
+    b.at(Affine3A::IDENTITY);
+}
+
+pub fn parting(turn: f32, v: f32) -> f32 {
     let groove = 1.0 - ramp(0.0, 0.16, turn.sin().abs() * (1.0 - v * 0.6)) * ramp(0.55, 0.62, v).max(0.4);
     -0.035 * groove * ramp(-0.4, 0.2, turn.cos())
 }
