@@ -1,10 +1,8 @@
 use super::{Flight, Input, Swivel};
-use crate::core::color::WHITE;
-use crate::core::{Rgb, Spring, SpringVec3, Tune, mix, ramp, wave};
+use crate::core::{Spring, SpringVec3, Tune, mix, ramp, wave};
 use crate::course::{Course, Frame, Spot, Step};
 use crate::events::Event;
-use crate::fx::{Burst, Fx};
-use crate::render::SpriteShape;
+use crate::fx::Fx;
 use glam::{Affine3A, Mat3, Quat, Vec3};
 
 pub const BALL: f32 = 0.45;
@@ -55,7 +53,6 @@ const BOB: Tune = Tune::new(0.65, 0.22);
 const WADE: f32 = 1.3;
 const POOL_ROOM: f32 = 9.0;
 
-const WATER: Rgb = Rgb::hex(0xc9f4ff);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
@@ -128,13 +125,6 @@ fn walls(f: &Frame, x: f32) -> (f32, f32) {
     let half = f.lane_width() * 0.5 - BALL * ramp(DIVIDER, 0.7, f.ridge);
     let middle = f.lane_center(lane);
     ((middle - half).max(-edge), (middle + half).min(edge))
-}
-
-pub fn spray(fx: &mut Fx, at: Vec3, push: Vec3, count: usize, speed: f32) {
-    let drops = Burst { shape: SpriteShape::Drop, color: WATER, count, speed, push, size: 0.22, life: 0.7, gravity: 14.0, stretch: 0.03 };
-    fx.particles.burst(at, drops, &mut fx.rng);
-    let foam = Burst { shape: SpriteShape::Foam, color: WHITE, count: count / 4, speed: speed * 0.7, size: 0.35, life: 0.4, gravity: 6.0, stretch: 0.0, push };
-    fx.particles.burst(at, foam, &mut fx.rng);
 }
 
 impl Rider {
@@ -255,7 +245,7 @@ impl Rider {
             self.lift = (self.lift + self.rise * dt).min(HOP_MOST);
             if self.lift <= 0.0 {
                 if self.rise < -4.0 {
-                    spray(fx, self.ground, self.vel * 0.4 + self.up * 2.0, 8, 2.5);
+                    fx.spray(self.ground, self.vel * 0.7 + self.up * 2.0, 0.3);
                 }
                 (self.lift, self.rise) = (0.0, 0.0);
             }
@@ -282,7 +272,7 @@ impl Rider {
                 if self.player {
                     fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
                 } else {
-                    spray(fx, self.ground, self.vel * 0.3 + Vec3::Y * 4.0, 16, 4.0);
+                    fx.spray(self.ground, self.vel * 0.7 + Vec3::Y * 3.0, 0.7);
                 }
             }
         }
@@ -380,7 +370,7 @@ impl Rider {
             fx.say(Event::Land, self.pos, self.impact, 0.0, 0.0);
             fx.shake.add(0.2 + 0.4 * self.impact);
         } else {
-            spray(fx, self.ground, self.vel * 0.35 + seat.up * 3.0, (30.0 * self.impact) as usize, 6.0);
+            fx.spray(self.ground, self.vel * 0.7 + seat.up * 4.0, 1.0);
         }
     }
 
@@ -392,7 +382,7 @@ impl Rider {
         if self.player {
             fx.say(Event::Splash, self.pos, self.impact, 0.0, 0.0);
         } else {
-            spray(fx, self.ground, Vec3::Y * 7.0 + self.vel * 0.15, 30, 5.0);
+            fx.splash(self.ground.with_y(0.0), Vec3::Y, 1.0);
         }
     }
 

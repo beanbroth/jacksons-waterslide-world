@@ -1,5 +1,5 @@
 use super::pilot::Near;
-use super::rider::{CRUISE, spray};
+use super::rider::CRUISE;
 use super::{Input, Mode, Pilot, Rider};
 use crate::character::{Act, Drive, Outfit, Puppet, Wardrobe};
 use crate::core::{Rgb, Rng, SpringVec3, Tune, mix, wave};
@@ -313,7 +313,8 @@ impl Crowd {
                 fx.say(Event::Bump, at, strength, 0.0, 0.0);
                 fx.shake.add(0.25 + 0.25 * strength);
                 fx.stop(0.05);
-                spray(fx, at, player.vel * 0.5 + player.up * 4.0, 18, 6.0);
+                fx.wallop(at, player.vel, strength);
+                fx.spray(at, player.vel * 0.8 + player.up * 5.0, strength);
             } else if gap < 1.0 && o.rest < REST - 0.4 {
                 let push = player.across * right * 30.0 * (1.0 - gap) * dt;
                 r.shove(push);
