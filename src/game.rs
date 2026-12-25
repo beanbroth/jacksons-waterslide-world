@@ -1,11 +1,11 @@
 use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe, wardrobe::Wear};
 use crate::core::{Spring, Tune, wave};
-use crate::course::{Course, Furniture, Spot, generate, mesh};
+use crate::course::{Course, Furniture, Spot, generate, mesh::{self, Skins}};
 use crate::events::Event;
 use crate::fx::Fx;
 use crate::hud::Hud;
 use crate::props::{Smash, Stars};
-use crate::render::{Library, Meshes, Queue, SlideChunk, View, Wake};
+use crate::render::{Library, Meshes, Queue, View, Wake};
 use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World};
 use glam::{Affine3A, Vec3};
@@ -108,7 +108,7 @@ impl Game {
     }
 
     // Builds the level's slide and puts everyone at the top. The caller hands the slide to the renderer
-    pub fn start(&mut self, level: u32) -> Vec<SlideChunk> {
+    pub fn start(&mut self, level: u32) -> Skins {
         self.course = generate::generate(level);
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });

@@ -1,5 +1,6 @@
 use super::flight::{Flight, GRAVITY, SPEED};
 use super::generate::generate;
+use super::stream::edges;
 use super::{Course, Flavor, Lane, PropKind, STEP};
 use glam::Vec3;
 
@@ -115,7 +116,7 @@ fn water_runs_on_through_joins_and_stays_in() {
                 let what = format!("level {level} lane {n} at {i}: {water:?} of {}", f.half_width());
                 assert!(water.x.abs() + water.half < f.half_width() - 0.2, "over the rim, {what}");
                 assert!((0.5..0.9).contains(&(water.half / f.half_width())), "too thin or wide, {what}");
-                let edges: Vec<[f32; 2]> = lane.waters(i as f32).collect();
+                let edges: Vec<[f32; 2]> = edges(f, *water).collect();
                 assert!(edges.iter().all(|e| e[0] < e[1]) && edges.windows(2).all(|p| p[0][1] <= p[1][0] + 0.001), "tangled, {what}");
             }
             for (i, p) in lane.stream.windows(2).enumerate() {
@@ -127,7 +128,7 @@ fn water_runs_on_through_joins_and_stays_in() {
         for (from, to, offset) in joins(&course) {
             let (a, b) = (&course.lanes[from], &course.lanes[to]);
             let near = |lane: &Lane, s: f32, x: f32, by: f32| {
-                let edges = lane.waters(s).map(|e| e.map(|e| e + by));
+                let edges = edges(&lane.frame(s), lane.stream(s)).map(|e| e.map(|e| e + by));
                 edges.min_by(|p, q| (p[0] + p[1] - 2.0 * x).abs().total_cmp(&(q[0] + q[1] - 2.0 * x).abs())).unwrap()
             };
             let (before, after) = if a.exits.len() > 1 {
