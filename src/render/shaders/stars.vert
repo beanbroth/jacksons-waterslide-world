@@ -13,7 +13,7 @@ void main() {
     float big = pow(hash(i + 0.25), 4.0);
     float twinkle = 0.75 + 0.25 * sin(uEye.w * floor(8.0 + 16.0 * hash(i + 0.75)) + i);
     vColor = vec4(mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.92, 0.75), hash(i + 0.6)), 0.0)
-        * (uSunColor.w * twinkle * (0.6 + 0.4 * big) * smoothstep(0.02, 0.25, lift));
+        * (uSunColor.w * twinkle * (0.6 + 0.4 * big) * smoothstep(0.02, 0.25, lift) * step(dot(dir, uSun.xyz), 0.997));
     float size = mix(0.004, 0.011, big);
     vec3 off = normalize(uRight.xyz) * vUv.x + normalize(uUp.xyz) * vUv.y;
     gl_Position = (uView * vec4(dir + off * size, 0.0)).xyww;
