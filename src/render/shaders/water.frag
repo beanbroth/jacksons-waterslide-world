@@ -47,25 +47,29 @@ void main() {
 
     vec2 slope = (hills.yz - 0.5) * vec2(0.5, 0.35) + (net.yz - 0.5) * vec2(0.6, 0.3) + (fast.yz - 0.5) * vec2(0.45, 0.12);
     n = normalize(n - across * slope.x - along * slope.y);
-    float shadow = shaded(vMap);
+    float shadow = shaded(vMap) * smoothstep(0.0, 0.25, dot(normalize(vNormal), uSun.xyz));
     c = lit(c, n, shadow) + c * 0.22;
 
     // Foam: a solid line at the bank that breaks up into bubbles further in, most where a bend throws the water, and
     // white streaks
-    float reach = 0.5 + crest * 0.9 + froth * 1.5;
+    float reach = 0.5 + crest * 0.9;
     float bank = cut(0.5, 1.1 - shore / reach + (bubbles.a - 0.6) * 0.7 * smoothstep(0.05, 0.3, shore), 0.03);
-    float run = fast.x * 0.62 + net.a * 0.3 + crest * 0.1 + froth * 0.25 + fall * 0.35;
+    float run = fast.x * 0.62 + net.a * 0.3 + crest * 0.1 + fall * 0.35;
     float streak = cut(0.75, run, 0.025) * (0.45 + 0.55 * calm);
-    float foam = max(bank, streak);
+    float splash = cut(0.72, froth * 1.3 + (bubbles.a - 0.4) * 0.75, 0.03);
+    float foam = max(max(bank, streak), splash);
     vec3 white = uAmbientUp.rgb * 0.95 + uSunColor.rgb * (0.25 + 0.4 * shadow);
     white = mix(vec3(dot(white, vec3(0.2, 0.6, 0.2))), white, 0.4) * mix(vec3(0.62, 0.86, 1.1), vec3(1.0), shadow);
+    // Two flat tones, as a cartoon paints it
+    white *= mix(vec3(0.6, 0.82, 0.97), vec3(1.0), cut(0.47, bubbles.x + shore * 0.05, 0.03));
     c = mix(c, white, foam * 0.95);
 
     // Sky on it at a glance, and the sun in hard little sparks
     float edge = 1.0 - max(dot(n, toEye), 0.0);
     edge *= edge;
     vec3 bounce = reflect(-toEye, n);
-    c += sky(vec3(bounce.x, abs(bounce.y), bounce.z)) * (edge * edge * 0.35 * (1.0 - foam));
+    // Half of it stays blue, or a pink evening turns the water purple
+    c += mix(sky(vec3(bounce.x, abs(bounce.y), bounce.z)), PALE, 0.6) * (edge * edge * 0.35 * (1.0 - foam));
     float glint = max(dot(bounce, uSun.xyz), 0.0);
     glint *= glint;
     glint *= glint;

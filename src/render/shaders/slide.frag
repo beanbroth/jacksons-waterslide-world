@@ -7,7 +7,8 @@ out vec4 color;
 
 void main() {
     vec3 n = normalize(vNormal), toEye = normalize(vToEye);
-    float shadow = shaded(vMap);
+    // The map is ragged where the sun only grazes the walls
+    float shadow = shaded(vMap) * smoothstep(0.0, 0.25, dot(n, uSun.xyz));
     vec3 c = lit(vColor, n, shadow);
 
     // Polished plastic: pale sky at a glance, whitened so that it never turns the red purple, and a broad sheen
