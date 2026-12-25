@@ -170,6 +170,13 @@ impl App {
         self.renderer.thumbnail(&view, &crate::world::Theme::of(1), &self.queue, size)
     }
 
+    // As `thumbnail`, of Dash. Only for tools/still.mjs
+    pub fn still(&mut self, arm: bool, size: u32) -> Vec<u8> {
+        self.queue.clear();
+        let view = self.game.still(arm, &mut self.queue);
+        self.renderer.thumbnail(&view, &crate::world::home(), &self.queue, size)
+    }
+
     pub fn theme(&self) -> String {
         self.game.theme.name.into()
     }
