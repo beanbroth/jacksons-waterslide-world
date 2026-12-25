@@ -1,13 +1,29 @@
+mod effects;
+mod finale;
 mod particles;
+mod rush;
 mod shake;
+mod styles;
+mod trail;
+mod wake;
 
-pub use particles::{Burst, Particles};
+pub use particles::{Burst, Look, Particles};
 pub use shake::Shake;
 
-use crate::core::Rng;
+use crate::core::{Rng, Spring, Tune};
 use crate::events::{Event, Events};
-use crate::render::Queue;
+use crate::render::{Queue, View};
+use finale::Finale;
 use glam::Vec3;
+use rush::Rush;
+use trail::Trail;
+use wake::Wake;
+
+const STOP_PACE: f32 = 0.08;
+// Between hit stops, or a long row of things to smash would crawl
+const STOP_REST: f32 = 0.3;
+const SLOW_PACE: f32 = 0.55;
+const PACE: Tune = Tune::new(3.0, 1.0);
 
 // Everything that makes a moment land. Every system gets this and calls it as things happen
 pub struct Fx {
@@ -17,35 +33,123 @@ pub struct Fx {
     pub rng: Rng,
     // Seconds of near-frozen time left, after a big hit
     stop: f32,
+    stop_rest: f32,
+    slow: f32,
+    pace: Spring,
+    trail: Trail,
+    wake: Wake,
+    rush: Rush,
+    finale: Finale,
 }
 
 impl Default for Fx {
     fn default() -> Self {
-        Self { particles: Particles::default(), shake: Shake::default(), events: Events::default(), rng: Rng::new(7), stop: 0.0 }
+        let mut rng = Rng::new(7);
+        Self {
+            particles: Particles::default(),
+            shake: Shake::default(),
+            events: Events::default(),
+            rush: Rush::new(&mut rng),
+            rng,
+            stop: 0.0,
+            stop_rest: 0.0,
+            slow: 0.0,
+            pace: Spring::at(1.0),
+            trail: Trail::default(),
+            wake: Wake::default(),
+            finale: Finale::default(),
+        }
     }
 }
 
-const STOP_PACE: f32 = 0.08;
-
 impl Fx {
+    // Before a race, so nothing carries over from the last
+    pub fn reset(&mut self) {
+        self.particles.clear();
+        self.wake.clear();
+        self.stop = 0.0;
+        self.slow = 0.0;
+        self.pace = Spring::at(1.0);
+        self.trail = Trail::default();
+        self.finale = Finale::default();
+    }
+
     pub fn say(&mut self, event: Event, at: Vec3, a: f32, b: f32, c: f32) {
         self.events.say(event, at, a, b, c);
     }
 
     pub fn stop(&mut self, seconds: f32) {
-        self.stop = self.stop.max(seconds);
+        if self.stop_rest <= 0.0 {
+            self.stop = seconds;
+            self.stop_rest = seconds + STOP_REST;
+        }
+    }
+
+    // Dips into slow motion for this long, then eases back
+    pub fn slow(&mut self, seconds: f32) {
+        self.slow = self.slow.max(seconds);
     }
 
     // Takes real time, returns game time
     pub fn step(&mut self, dt: f32) -> f32 {
         self.shake.step(dt);
-        let pace = if self.stop > 0.0 { STOP_PACE } else { 1.0 };
-        self.stop -= dt;
-        self.particles.step(dt * pace);
-        dt * pace
+        let pace = self.pace.step(if self.slow > 0.0 { SLOW_PACE } else { 1.0 }, PACE, dt);
+        let frozen = self.stop.clamp(0.0, dt);
+        self.stop -= frozen;
+        self.stop_rest -= dt;
+        self.slow -= dt;
+        let dt = ((dt - frozen) + frozen * STOP_PACE) * pace;
+        self.particles.drift = Vec3::ZERO;
+        self.particles.step(dt);
+        self.finale(dt);
+        self.rush.step(dt);
+        dt
     }
 
-    pub fn draw(&self, queue: &mut Queue) {
-        self.particles.draw(queue);
+    pub fn draw(&self, view: &View, queue: &mut Queue) {
+        self.wake.draw(view, queue);
+        self.particles.draw(view, queue);
+        self.rush.draw(view, queue);
+    }
+}
+
+// How many to make this frame at `rate` a second, carrying the part of one left over
+fn due(carry: &mut f32, rate: f32, dt: f32) -> usize {
+    *carry += rate * dt;
+    let count = carry.max(0.0) as usize;
+    *carry -= count as f32;
+    count
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn time_dips_and_always_comes_back() {
+        for dt in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 20.0] {
+            let mut fx = Fx::default();
+            fx.slow(0.25);
+            fx.stop(0.06);
+            let (mut slowest, mut last) = (1.0f32, 0.0);
+            for _ in 0..(2.0 / dt) as usize {
+                last = fx.step(dt) / dt;
+                assert!(last > 0.0 && last <= 1.001);
+                slowest = slowest.min(last);
+            }
+            assert!(slowest < 0.7, "{slowest}");
+            assert!((last - 1.0).abs() < 0.01, "{last}");
+        }
+    }
+
+    #[test]
+    fn stops_do_not_pile_up() {
+        let mut fx = Fx::default();
+        let mut game = 0.0;
+        for _ in 0..120 {
+            fx.stop(0.05);
+            game += fx.step(1.0 / 60.0);
+        }
+        assert!(game > 1.6, "{game}");
     }
 }
