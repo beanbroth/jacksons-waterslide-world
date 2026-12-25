@@ -23,14 +23,6 @@ pub struct Lagoon {
     pub radius: f32,
 }
 
-// The rider cutting through the water
-#[derive(Clone, Copy, Default)]
-pub struct Wake {
-    pub at: Vec3,
-    pub up: Vec3,
-    pub velocity: Vec3,
-}
-
 // Mirrored by the Scene block in shaders/scene.glsl
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -53,9 +45,6 @@ pub struct Scene {
     lagoon: [f32; 4],
     rush: [f32; 4],
     swell: [f32; 4],
-    wake: [f32; 4],
-    wake_ahead: [f32; 4],
-    wake_side: [f32; 4],
     map: [f32; 4],
 }
 
@@ -88,9 +77,6 @@ impl Scene {
             lagoon: [0.0; 4],
             rush: scroll(RUSH),
             swell: scroll(SWELL),
-            wake: [0.0; 4],
-            wake_ahead: [0.0; 4],
-            wake_side: [0.0; 4],
             map: shadow.map_or([0.0; 4], |(map, _)| [map.texel(), map.soft() as u32 as f32, 0.0, 0.0]),
         }
     }
@@ -103,15 +89,6 @@ impl Scene {
 
     pub fn lagoon(mut self, lagoon: Lagoon) -> Self {
         self.lagoon = lagoon.center.extend(lagoon.radius).to_array();
-        self
-    }
-
-    pub fn wake(mut self, wake: Wake) -> Self {
-        let speed = wake.velocity.length();
-        let ahead = wake.velocity.normalize_or_zero();
-        self.wake = wake.at.extend((speed / 12.0).min(1.0)).to_array();
-        self.wake_ahead = ahead.extend(0.0).to_array();
-        self.wake_side = ahead.cross(wake.up).normalize_or_zero().extend(0.0).to_array();
         self
     }
 }
