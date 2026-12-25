@@ -105,7 +105,7 @@ impl Scatter<'_> {
         let level_speed = lip.tangent.with_y(0.0).length() * SPEED;
         let gap = next.map_or(48.0, |n| (self.lanes[n].frames[0].pos - lip.pos).with_y(0.0).length());
         let place = |far: f32| next.map_or(Spot { lane, s: l.len(), x: 0.0 }, |lane| Spot { lane, s: far - gap, x: 0.0 });
-        const COUNT: usize = 8;
+        const COUNT: usize = 7;
         for i in 0..COUNT {
             let far = mix(4.0, gap + 2.0, i as f32 / (COUNT - 1) as f32);
             self.stars.push(StarSpot { pos: flight.at(far / level_speed), up: Vec3::Y, spot: place(far) });
@@ -133,7 +133,7 @@ impl Scatter<'_> {
             Flavor::Trunk => {}
             Flavor::Stars => {
                 for i in 0..3 {
-                    self.treat(lane, spread(i, 3), 9);
+                    self.treat(lane, spread(i, 3), LINE);
                 }
             }
             Flavor::Boosts => {
@@ -177,9 +177,11 @@ impl Scatter<'_> {
             let left = (beats.len() - i) as f32;
             let odds = |want: usize, have: usize, each: f32| want.saturating_sub(have) as f32 / (each * left);
             let (star, smash) = (odds(stars, self.stars.len(), LINE as f32), odds(props, self.props.len(), STACK));
-            let (mut treat, mut crash) = (self.rng.chance(star), self.rng.chance(smash));
+            let room = self.stars.len() + LINE <= MOST_STARS;
+            let (mut treat, mut crash) = (self.rng.chance(star) && room, self.rng.chance(smash));
             if !treat && !crash && idle {
-                (treat, crash) = (star >= smash, star < smash);
+                treat = room && star >= smash;
+                crash = !treat;
             }
             idle = !treat && !crash;
             let side = self.side();

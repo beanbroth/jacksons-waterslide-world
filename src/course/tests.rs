@@ -194,3 +194,25 @@ fn props_keep_out_of_the_way() {
         }
     }
 }
+
+// Five seconds at racing speed is the longest wait
+#[test]
+fn something_is_always_coming() {
+    for level in LEVELS {
+        let course = generate(level);
+        for choice in 0..3 {
+            let mut seen = vec![0.0];
+            let mut at = Some(0);
+            while let Some(n) = at {
+                let lane = &course.lanes[n];
+                let spots = course.stars.iter().map(|s| s.spot).chain(course.props.iter().map(|p| p.spot)).chain(course.boosts.iter().copied());
+                seen.extend(spots.filter(|s| s.lane == n).map(|s| course.distance(s)));
+                seen.push(lane.start + lane.len() * lane.scale);
+                at = lane.exits.get(choice.min(lane.exits.len().max(1) - 1)).map(|e| e.lane);
+            }
+            seen.sort_by(f32::total_cmp);
+            let wait = seen.windows(2).map(|p| p[1] - p[0]).fold(0.0, f32::max);
+            assert!(wait < 5.0 * SPEED, "level {level} has nothing for {wait} m");
+        }
+    }
+}

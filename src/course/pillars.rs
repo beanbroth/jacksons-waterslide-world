@@ -8,6 +8,7 @@ use crate::core::Rgb;
 use crate::core::color::STEEL;
 use crate::render::{MeshId, Queue};
 use glam::{Affine3A, Mat3, Quat, Vec3};
+use std::f32::consts::PI;
 
 const APART: f32 = 23.0;
 const FOOT: f32 = -4.0;
@@ -79,22 +80,23 @@ impl Pillars {
                     })
                 });
                 if let Some((f, legs)) = found {
-                    self.raise(&f, legs, models);
+                    self.raise(&f, legs, true, models);
                 }
             }
         }
-        let deck = Frame { pos: course.lanes[0].frames[0].pos - course.lanes[0].frames[0].tangent * 4.5, ..course.lanes[0].frames[0] };
-        self.raise(&deck, pair(&deck), models);
+        let start = course.lanes[0].frames[0];
+        let deck = Frame { pos: start.pos - start.tangent * 4.0 - start.up * 0.7, ..start };
+        self.raise(&deck, pair(&deck), false, models);
     }
 
-    fn raise(&mut self, f: &Frame, legs: [Option<Leg>; 2], models: &Models) {
+    fn raise(&mut self, f: &Frame, legs: [Option<Leg>; 2], cradled: bool, models: &Models) {
         let from = self.parts.len();
         let turned = Mat3::from_cols(f.right, f.up, -f.tangent);
         let under = f.pos - f.up * (THICK + BEAM * 0.5);
         let wide = 2.0 * (f.flat + 0.5);
         let deep = legs.iter().flatten().map(|leg| leg.radius * 2.5).fold(0.0, f32::max);
         self.add(models.beam, Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, deep)), under), JOINT_STEEL, FAR);
-        for (side, half_turn) in [(1.0, 0.0), (-1.0, std::f32::consts::PI)] {
+        for (side, half_turn) in [(1.0, 0.0), (-1.0, PI)].into_iter().filter(|_| cradled) {
             let at = Affine3A::from_mat3_translation(turned * Mat3::from_rotation_y(half_turn), f.pos + f.right * f.flat * side);
             self.add(models.rib, at, JOINT_STEEL, CRADLE_FAR);
         }
