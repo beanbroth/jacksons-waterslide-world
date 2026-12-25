@@ -83,7 +83,7 @@ impl Limb {
     }
 
     fn limit(&mut self, part: usize, spin: &mut Vec3) {
-        for _ in 0..3 {
+        for _ in 0..6 {
             let mut held = true;
             for &(own, to, least) in LIMITS[part] {
                 let points = self.turn * own;
@@ -105,24 +105,34 @@ impl Limb {
         }
     }
 
-    // Swings up off a floor `height` studs below the torso's middle. `up` is in the torso's space
+    // Swings up off a floor `height` studs below the torso's middle, as far as its joint lets it. `up` is in the
+    // torso's space
     pub fn rest(&mut self, part: usize, height: f32, up: Vec3, trunk: Trunk) {
         let along = HINGE[part].1.normalize_or_zero();
+        let mut spin = trunk.turn.conjugate() * (self.spin - trunk.spin);
+        let mut touched = false;
         for _ in 0..4 {
             let deep = reach(part, self.turn, up) - height;
-            if deep <= 0.0 {
+            let points = self.turn * along;
+            let slope = -points.dot(up);
+            // Past level it is the end behind the joint that digs in, and lifting only makes that worse
+            if deep <= 0.0 || slope <= 0.0 {
                 break;
             }
-            let lever = (self.turn * along).cross(up);
+            let lever = points.cross(up);
             let Some(axis) = lever.try_normalize() else { break };
-            let by = deep / (lever.length() * 1.5).max(0.4);
-            self.turn = (Quat::from_axis_angle(axis, by.min(0.5)) * self.turn).normalize();
-            let axis = trunk.turn * axis;
-            let into = (self.spin - trunk.spin).dot(axis);
+            let by = (deep / (lever.length() * 1.5).max(0.4)).min(slope.min(1.0).asin()).min(0.5);
+            self.turn = (Quat::from_axis_angle(axis, by) * self.turn).normalize();
+            let into = spin.dot(axis);
             if into < 0.0 {
                 let bounce = if into < -BOUNCE_FROM { BOUNCE } else { 0.0 };
-                self.spin -= axis * into * (1.0 + bounce);
+                spin -= axis * into * (1.0 + bounce);
             }
+            touched = true;
+        }
+        if touched {
+            self.limit(part, &mut spin);
+            self.spin = trunk.spin + trunk.turn * spin;
         }
     }
 }

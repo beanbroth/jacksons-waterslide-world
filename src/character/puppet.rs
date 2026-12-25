@@ -1,6 +1,6 @@
 use super::limb::{Limb, Trunk, chase, reach};
 use super::rig::{HINGE, PARTS, Part, Parts, Pose, STAND, STUD};
-use super::stance::{Cue, Floor, Stance, other, variety};
+use super::stance::{Cue, Floor, Stance, variety};
 use super::{dances, emotes, moves};
 use crate::core::{Rng, Spring, SpringVec3, Tune};
 use glam::{Affine3A, Mat3, Quat, Vec3};
@@ -50,7 +50,9 @@ const LAG: f32 = 0.12;
 const JOLT: f32 = 8.0;
 const HIT_SPIN: f32 = 1.3;
 const HIT_FLING: f32 = 1.6;
-const HIT_LIFT: f32 = 6.0;
+const HIT_LIFT: f32 = 14.0;
+// A second knock this far into a tumble starts it over
+const HIT_AGAIN: f32 = 0.4;
 const LAUNCH_FLING: f32 = 7.0;
 
 pub struct Puppet {
@@ -89,7 +91,7 @@ impl Puppet {
         Self {
             pace: rng.range(0.92, 1.1),
             late: (seed % 8) as f32 * 0.06,
-            clock: seed as f32 * 0.37 + rng.range(0.0, 5.0),
+            clock: rng.range(0.0, 100.0),
             rng,
             act: Act::Idle,
             pick: 0,
@@ -112,8 +114,7 @@ impl Puppet {
 
     // Jump to a pose with no motion carried over, after a teleport
     pub fn place(&mut self, drive: &Drive) {
-        self.act = drive.act;
-        self.choose();
+        self.begin(drive.act);
         self.splat = 0.0;
         let stance = self.stance(drive);
         self.root = drive.root.translation.into();
@@ -121,7 +122,7 @@ impl Puppet {
         self.trunk = Trunk { turn: facing(drive) * stance.torso(), spin: Vec3::ZERO };
         self.shift = SpringVec3::at(stance.shift);
         self.floor = stance.feel.floor;
-        self.grip = Spring::at(if self.floor == Floor::Air { 0.0 } else { 1.0 });
+        self.grip = Spring::at(self.floor.grip());
         self.squash = Spring::at(stance.squash);
         self.limbs = stance.joints().map(|turn| Limb::at(turn, drive.velocity));
         self.step(drive, 0.0);
@@ -134,6 +135,9 @@ impl Puppet {
         self.side = if push.dot(right) < 0.0 { 1.0 } else { -1.0 };
         self.trunk.spin += Vec3::Y.cross(push) * HIT_SPIN;
         self.shift.speed.y += HIT_LIFT;
+        if self.act == Act::Tumble && self.t > HIT_AGAIN {
+            self.choose();
+        }
         for (part, limb) in self.limbs.iter_mut().enumerate().skip(1) {
             let along = self.trunk.turn * (limb.turn * HINGE[part].1);
             limb.spin += (along.cross(push) + self.rng.ball() * push.length()) * HIT_FLING;
@@ -143,7 +147,7 @@ impl Puppet {
 
     fn choose(&mut self) {
         let (count, short, long) = variety(self.act);
-        self.pick = other(&mut self.rng, self.pick % count, count);
+        self.pick = (self.pick + 1 + self.rng.below(count - 1)) % count;
         self.length = self.rng.range(short, long);
         self.t = 0.0;
         if self.act != Act::Tumble {
@@ -151,21 +155,25 @@ impl Puppet {
         }
     }
 
+    fn begin(&mut self, act: Act) {
+        self.act = act;
+        self.pick = self.rng.below(variety(act).0);
+        self.choose();
+    }
+
     fn change(&mut self, act: Act) {
         if self.act == Act::Fly && act == Act::Belly {
             self.splat = SPLAT_SECONDS;
             self.squash.kick(SQUASH_KICK, SQUASH);
         }
-        self.act = act;
-        self.choose();
-        self.t = -self.late;
+        self.begin(act);
         if act == Act::Fly {
             for limb in &mut self.limbs[1..] {
                 limb.spin += self.rng.ball() * LAUNCH_FLING;
             }
         }
-        if matches!(act, Act::Belly | Act::Fly | Act::Tumble) {
-            self.t = 0.0;
+        if matches!(act, Act::Wave | Act::Cheer | Act::Dance) {
+            self.t = -self.late;
         }
     }
 
@@ -218,7 +226,7 @@ impl Puppet {
             self.shift.value.y = self.rise;
             self.grip = Spring::default();
         }
-        let grip = self.grip.step(if self.floor == Floor::Air { 0.0 } else { 1.0 }, GRIP, dt);
+        let grip = self.grip.step(self.floor.grip(), GRIP, dt);
 
         chase(&mut self.trunk.turn, &mut self.trunk.spin, frame * stance.torso(), feel.body, dt);
         let jolt = (drive.velocity - self.velocity).clamp_length_max(JOLT);
@@ -252,17 +260,21 @@ impl Puppet {
     fn settle(&mut self, drive: &Drive, frame: Quat, grip: f32) {
         let trunk = self.trunk;
         let shift = self.shift.value;
-        let up = if self.floor == Floor::Slide { drive.up } else { frame * Vec3::Y };
+        let up = if matches!(self.floor, Floor::Slide | Floor::Ring) { drive.up } else { frame * Vec3::Y };
         let inner = trunk.turn.conjugate() * up;
         let below = |part: usize, limbs: &[Limb; PARTS]| reach(part, limbs[part].turn, inner);
         // Studs from the floor to the root
-        let mut over = STAND / STUD;
+        let over = if self.floor == Floor::Feet { STAND / STUD } else { (self.root - drive.ground).dot(up) / STUD };
         let mut aside = Vec3::new(shift.x, 0.0, shift.z);
         let mut rise = shift.y;
         match self.floor {
             Floor::Air => {}
+            Floor::Ring => {
+                for part in 1..PARTS {
+                    self.limbs[part].rest(part, over + rise, inner, trunk);
+                }
+            }
             Floor::Slide => {
-                over = (self.root - drive.ground).dot(up) / STUD;
                 let bed = below(0, &self.limbs);
                 rise += (bed + shift.y.max(0.0) - over - shift.y) * grip;
                 for part in 1..PARTS {
@@ -288,7 +300,7 @@ impl Puppet {
         // The whole body squashes along `up`, from the floor if it has one
         let tall = self.squash.value.clamp(0.8, 1.15);
         let wide = tall.sqrt().recip();
-        let pivot = if self.floor == Floor::Air { middle } else { middle - up * (over + rise) * STUD };
+        let pivot = if self.floor.grip() == 0.0 { middle } else { middle - up * (over + rise) * STUD };
         let press = Mat3::from_diagonal(Vec3::splat(wide)) + Mat3::from_cols(up * up.x, up * up.y, up * up.z) * (tall - wide);
         let press = Affine3A::from_mat3_translation(press, pivot - press * pivot);
         self.parts = self.parts.map(|part| press * part);
@@ -303,4 +315,122 @@ impl Puppet {
 fn facing(drive: &Drive) -> Quat {
     let turn = Quat::from_mat3a(&drive.root.matrix3).normalize();
     if drive.act == Act::Float { Quat::from_rotation_arc(turn * Vec3::Y, Vec3::Y) * turn } else { turn }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::limb::LIMITS;
+    use super::super::rig::SIZE;
+    use super::*;
+
+    const ACTS: [Act; 10] =
+        [Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire];
+
+    // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step
+    fn thrash(seed: u32, seconds: f32, check: impl Fn(&Puppet, &Drive)) {
+        let mut rng = Rng::new(seed as u64 + 100);
+        let mut puppet = Puppet::new(seed);
+        let (mut turn, mut spin, mut pos) = (Quat::IDENTITY, Vec3::ZERO, Vec3::new(40.0, 120.0, -300.0));
+        let (mut act, mut left, mut velocity, mut t) = (Act::Idle, 0.0, Vec3::ZERO, 0.0);
+        while t < seconds {
+            let dt = rng.range(1.0 / 144.0, 1.0 / 20.0);
+            t += dt;
+            left -= dt;
+            if left < 0.0 {
+                left = rng.range(0.05, 1.5);
+                act = ACTS[rng.below(ACTS.len())];
+                velocity = rng.ball() * 40.0;
+                spin = rng.ball() * 6.0;
+            }
+            if rng.chance(0.02) {
+                puppet.hit(rng.ball() * 12.0);
+            }
+            turn = (Quat::from_scaled_axis(spin * dt) * turn).normalize();
+            pos += velocity * dt;
+            let up = turn * Vec3::Y;
+            let drive = Drive {
+                act,
+                root: Affine3A::from_rotation_translation(turn, pos),
+                velocity,
+                steer: rng.signed(),
+                ground: pos - up * 0.45,
+                up,
+            };
+            puppet.step(&drive, dt);
+            check(&puppet, &drive);
+        }
+    }
+
+    #[test]
+    fn joints_hold_and_nothing_stretches() {
+        for seed in 0..12 {
+            thrash(seed, 60.0, |puppet, drive| {
+                let parts = puppet.parts();
+                for i in 0..PARTS {
+                    assert!(parts[i].is_finite(), "{:?} part {i}", drive.act);
+                    let gap = parts[0].transform_point3(HINGE[i].0).distance(parts[i].transform_point3(-HINGE[i].1));
+                    assert!(gap < 0.002, "{:?} part {i} came {gap} m off its joint", drive.act);
+                    for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+                        let long = parts[i].transform_vector3(axis).length() / STUD;
+                        assert!((0.78..1.17).contains(&long), "{:?} part {i} is {long} long", drive.act);
+                    }
+                }
+                let reach = Vec3::from(parts[0].translation).distance(drive.root.translation.into());
+                assert!(reach < 2.0, "{:?} is {reach} m off its root", drive.act);
+            });
+        }
+    }
+
+    #[test]
+    fn limbs_stay_inside_their_limits() {
+        for seed in 0..12 {
+            thrash(seed, 60.0, |puppet, drive| {
+                for (part, limb) in puppet.limbs.iter().enumerate() {
+                    for &(own, to, least) in LIMITS[part] {
+                        let angle = (limb.turn * own).dot(to).clamp(-1.0, 1.0).acos() - least.acos();
+                        assert!(angle < 0.05, "{:?} part {part} is {angle} past its limit", drive.act);
+                    }
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn nothing_sinks_into_the_slide() {
+        for seed in 0..12 {
+            thrash(seed, 60.0, |puppet, drive| {
+                if !matches!(drive.act, Act::Belly | Act::Tumble) {
+                    return;
+                }
+                for (i, part) in puppet.parts().iter().enumerate() {
+                    for corner in 0..8 {
+                        let side = Vec3::from_array([0, 1, 2].map(|k| if corner >> k & 1 == 0 { -0.5 } else { 0.5 }));
+                        let height = (part.transform_point3(side * SIZE[i]) - drive.ground).dot(drive.up);
+                        assert!(height > -0.01, "{:?} part {i} is {height} m deep", drive.act);
+                    }
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn a_placed_puppet_is_still() {
+        for act in ACTS {
+            let drive = Drive {
+                act,
+                root: Affine3A::from_translation(Vec3::Y * STAND),
+                velocity: Vec3::NEG_Z * 20.0,
+                steer: 0.0,
+                ground: Vec3::ZERO,
+                up: Vec3::Y,
+            };
+            let mut puppet = Puppet::new(5);
+            puppet.place(&drive);
+            let before = *puppet.parts();
+            puppet.step(&drive, 0.0);
+            for (a, b) in before.iter().zip(puppet.parts()) {
+                assert!(a.abs_diff_eq(*b, 1e-3), "{act:?} moved with no time passing");
+            }
+        }
+    }
 }

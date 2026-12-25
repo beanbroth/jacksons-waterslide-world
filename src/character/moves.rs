@@ -16,7 +16,7 @@ const LYING: Feel = Feel {
 };
 const SPLAT: Feel = Feel { limbs: Tune::new(4.0, 0.5), ..LYING };
 const SITTING: Feel = Feel {
-    floor: Floor::Air,
+    floor: Floor::Ring,
     body: Tune::new(1.8, 0.4),
     head: Tune::new(1.6, 0.5),
     limbs: Tune::new(1.7, 0.32),
@@ -39,19 +39,19 @@ const TUMBLING: Feel = Feel {
     shift: Tune::new(2.2, 0.4),
     wind: 0.0,
 };
-const FLOATING: Feel = Feel { body: Tune::new(1.2, 0.4), limbs: Tune::new(2.0, 0.35), ..SITTING };
+const FLOATING: Feel = Feel { floor: Floor::Air, body: Tune::new(1.2, 0.4), limbs: Tune::new(2.0, 0.35), ..SITTING };
 
 // Head first on the stomach like a toy superhero
 pub fn belly(cue: &Cue) -> Stance {
     let mut s = Stance::new(LYING);
     let c = cue.clock;
     let fast = (cue.speed / FULL_SPEED).min(1.0);
-    let kick = wave(c * (1.5 + 1.3 * fast));
+    let kick = wave(c * 2.4);
     let steer = cue.steer;
 
     s.body = Vec3::new(FRAC_PI_2 - 0.06 * fast, -0.3 * steer, 0.24 * steer + 0.05 * wave(c * 0.8));
     s.shift.y = fast * 0.5 * (wave(c * 1.7) * wave(c * 2.9 + 0.3) - 0.3).max(0.0);
-    s.head = Vec3::new(-0.8 + 0.06 * wave(c * 1.3), -0.5 * steer + 0.14 * wave(c * 0.31), 0.0);
+    s.head = Vec3::new(-0.8 + 0.06 * wave(c * 1.3), -0.5 * steer + (0.5 - 0.36 * fast) * wave(c * 0.31), 0.0);
     s.arms = [1.0, -1.0].map(|side| Vec3::new(0.1 + 0.07 * side * wave(c * 1.9), 2.88 + 0.08 * wave(c * 0.9 + side * 0.2), 0.0));
     s.legs = [1.0, -1.0].map(|side| Vec3::new(-0.2 - 0.05 * fast + (0.16 + 0.1 * fast) * side * kick, 0.14 + 0.08 * fast, 0.0));
 
@@ -93,10 +93,10 @@ pub fn ring(cue: &Cue) -> Stance {
     let mut s = Stance::new(SITTING);
     let c = cue.clock;
     s.shift.y = 0.14 * wave(c * 0.45);
-    s.body = Vec3::new(-0.7 + 0.05 * wave(c * 0.45 + 0.2), 0.1 * wave(c * 0.13), 0.08 * wave(c * 0.31));
+    s.body = Vec3::new(-0.8 + 0.05 * wave(c * 0.45 + 0.2), 0.1 * wave(c * 0.13), 0.08 * wave(c * 0.31));
     s.head = Vec3::new(0.3, 0.25 * wave(c * 0.11), 0.05 * wave(c * 0.2));
     s.arms = [0.0, 0.3].map(|phase| Vec3::new(-0.3 + 0.08 * wave(c * 0.4 + phase), 1.3 + 0.08 * wave(c * 0.5 + phase), 0.0));
-    s.legs = [0.0, 0.4].map(|phase| Vec3::new(1.15 + 0.1 * wave(c * 0.5 + phase), 0.32, 0.0));
+    s.legs = [0.0, 0.4].map(|phase| Vec3::new(1.2 + 0.1 * wave(c * 0.5 + phase), 0.32, 0.0));
 
     let (hand, _) = cue.hands();
     match cue.pick {

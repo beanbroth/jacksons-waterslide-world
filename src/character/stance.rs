@@ -1,6 +1,6 @@
 use super::puppet::Act;
 use super::rig::PARTS;
-use crate::core::{Rng, Tune};
+use crate::core::Tune;
 use glam::{Quat, Vec3};
 
 pub const RIGHT: usize = 0;
@@ -15,6 +15,15 @@ pub enum Floor {
     Slide,
     // Its soles
     Feet,
+    // A rubber ring: it stays on the root and only its limbs mind the slide
+    Ring,
+}
+
+impl Floor {
+    // How firmly it holds the body, 0 to 1
+    pub fn grip(self) -> f32 {
+        matches!(self, Self::Slide | Self::Feet) as u32 as f32
+    }
 }
 
 // How springy the body and limbs are
@@ -112,7 +121,7 @@ impl Cue {
 pub fn variety(act: Act) -> (usize, f32, f32) {
     match act {
         Act::Idle => (super::emotes::FIDGETS.len(), 4.0, 8.0),
-        Act::Belly => (4, 1.6, 3.6),
+        Act::Belly => (5, 1.6, 3.6),
         Act::Ring => (4, 2.4, 5.0),
         Act::Fly => (4, 0.7, 1.3),
         Act::Tumble => (3, 9.0, 9.0),
@@ -122,10 +131,6 @@ pub fn variety(act: Act) -> (usize, f32, f32) {
         Act::Dance => (super::dances::DANCES, 4.0, 4.0),
         Act::Admire => (3, 2.8, 2.8),
     }
-}
-
-pub fn other(rng: &mut Rng, last: usize, count: usize) -> usize {
-    (last + 1 + rng.below(count - 1)) % count
 }
 
 pub fn hop(t: f32, start: f32, length: f32, height: f32) -> f32 {
