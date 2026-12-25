@@ -31,6 +31,11 @@ impl Tune {
         ]
     }
 
+    // How hard it pulls back for each unit it is off, so a steady push shifts it by the push over this
+    pub fn stiffness(self) -> f32 {
+        (TAU * self.hz).powi(2)
+    }
+
     // The speed that makes a kick's first swing peak at `peak`
     pub fn kick(self, peak: f32) -> f32 {
         let omega = TAU * self.hz;

@@ -17,6 +17,8 @@ mod stream;
 pub use frame::Frame;
 pub use furniture::Furniture;
 pub use rim::Leap;
+#[cfg(test)]
+pub use stream::pour;
 use glam::Vec3;
 
 // Metres between frames

@@ -32,6 +32,13 @@ pub struct Arc {
     pub inward: f32,
 }
 
+impl Leap {
+    // Whether its riders go over the rim here
+    pub fn over(&self, s: f32) -> bool {
+        s > self.spot.s - 6.0 && s < self.spot.s + self.arc.reach + 2.0
+    }
+}
+
 // As far out as a rider's middle goes on the wall
 pub fn edge(f: &Frame) -> f32 {
     (f.half_width() - RIDE).max(0.1)

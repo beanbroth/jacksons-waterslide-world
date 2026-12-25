@@ -97,6 +97,7 @@ impl Rider {
         let lane = &course.lanes[self.spot.lane];
         // The outside of a bend is the longer way round
         let s = self.spot.s + self.speed * dt / (1.0 - self.bend * self.spot.x).max(0.5);
+        self.wet = 0.0;
         rim.share = ((s - rim.from) / rim.arc.reach).min(1.0);
         rim.arc.inward = INWARD - STEER * self.steer * rim.arc.side;
         self.rim = Some(rim);

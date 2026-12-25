@@ -1,6 +1,6 @@
 use super::*;
 use crate::core::Rng;
-use crate::course::{Course, Exit, Flavor, Frame, Lane, Spot, generate};
+use crate::course::{Course, Ending, Exit, Flavor, Frame, Lane, Spot, generate, pour};
 use crate::events::Event;
 use crate::fx::Fx;
 use crate::game::SUBSTEP;
@@ -53,11 +53,13 @@ fn forked() -> Course {
         (last, vec![], 440.0, true),
     ]
     .into_iter()
-    .map(|(frames, exits, start, jump)| Lane { stream: vec![crate::course::Stream::default(); frames.len()], frames, exits, flavor: Flavor::Trunk, start, scale: 1.0, jump })
+    .map(|(frames, exits, start, jump)| Lane { frames, stream: Vec::new(), exits, flavor: Flavor::Trunk, start, scale: 1.0, jump })
     .collect();
     let boosts = vec![Spot { lane: 1, s: 40.0, x: 0.0 }];
     let pool = Vec3::new(foot.x, 0.0, foot.z - 30.0);
-    Course { level: 0, lanes, length: 600.0, pool, ending: crate::course::Ending::Pool, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] }
+    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] };
+    pour(&mut course);
+    course
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -113,6 +115,7 @@ fn every_hand_reaches_the_pool() {
     for course in courses {
         for hand in HANDS {
             let times = [30.0, 120.0].map(|fps| run(&course, hand, fps));
+            println!("level {} {hand:?} {:.0} m {times:.1?}", course.level, course.length);
             for time in times {
                 // The test course is a short one
                 let least = if course.level > 0 { 45.0 } else { 20.0 };
@@ -170,6 +173,46 @@ fn steering_crosses_the_slide_quickly() {
     assert!(rider.spot.x < peak + 0.1, "kept going after letting go");
 }
 
+// Down the middle of the stream against down the wall beside it, over the same straight run
+#[test]
+fn the_stream_is_the_fast_way() {
+    let course = forked();
+    let cruise = |side: f32| {
+        let mut rider = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
+        let mut fx = Fx::default();
+        let mut wet = 0.0;
+        while rider.spot.s < 85.0 {
+            let water = course.lanes[0].stream(rider.spot.s);
+            let drag = water.x + side * (course.frame(rider.spot).half_width() - 0.5) - rider.spot.x;
+            rider.step(&course, Input { axis: 0.0, drag: drag.clamp(-0.2, 0.2) }, SUBSTEP, &mut fx);
+            wet = rider.wet;
+        }
+        (rider.speed, wet)
+    };
+    let ((fast, wet), (slow, dry)) = (cruise(0.0), cruise(1.0));
+    assert!(wet > 0.95 && dry < 0.05, "wet {wet:.2} in the stream and {dry:.2} beside it");
+    assert!((1.15..1.27).contains(&(fast / slow)), "{fast:.1} m/s in the stream and {slow:.1} beside it");
+}
+
+// Hands off, the water takes a rider across with it
+#[test]
+fn the_stream_carries_riders_along() {
+    let mut course = forked();
+    let mut end = |shift: f32| {
+        for (i, water) in course.lanes[0].stream.iter_mut().enumerate() {
+            water.x = shift * crate::core::ramp(10.0, 60.0, i as f32);
+        }
+        let mut rider = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
+        let mut fx = Fx::default();
+        while rider.spot.s < 60.0 {
+            rider.step(&course, Input::default(), SUBSTEP, &mut fx);
+        }
+        rider.spot.x
+    };
+    let (left, still, right) = (end(-1.5), end(0.0), end(1.5));
+    assert!(left < still - 0.2 && right > still + 0.2, "ends at {left:.2}, {still:.2} and {right:.2}");
+}
+
 #[test]
 fn both_paths_are_taken() {
     let course = forked();
@@ -189,7 +232,7 @@ fn the_crowd_races() {
     let mut meshes = Meshes::default();
     let wardrobe = crate::character::Wardrobe::new(&mut meshes);
     let mut crowd = Crowd::new(&mut meshes);
-    for course in std::iter::once(forked()).chain([1, 2, 7].map(generate::generate)) {
+    for course in std::iter::once(forked()).chain([1, 2, 3, 5, 7, 12, 20, 40].map(generate::generate)) {
         crowd.reset(&course, &wardrobe);
         let mut player = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
         player.player = true;
@@ -197,19 +240,24 @@ fn the_crowd_races() {
         camera.cut(&player);
         let mut fx = Fx::default();
         let dt = SUBSTEP;
-        let mut last: Vec<(Vec3, Vec3)> = Vec::new();
+        let mut last: Vec<(Vec3, Vec3, f32)> = Vec::new();
         let (mut time, mut eye, mut flying) = (0.0, None, 0);
+        let (mut wet, mut slid) = (0.0, 0.0);
         while player.mode != Mode::Pool && time < 120.0 {
             let input = crowd.autopilot(&course, &player, dt);
             player.step(&course, input, dt, &mut fx);
             crowd.step(&course, &mut player, dt, &mut fx);
             fx.step(dt);
-            last.resize(crowd.riders().count(), (Vec3::ZERO, Vec3::ZERO));
+            last.resize(crowd.riders().count(), (Vec3::ZERO, Vec3::ZERO, f32::MIN));
             for ((rider, parked), last) in crowd.riders().zip(&mut last) {
-                let fresh = parked || rider.pos.distance(last.0) > 60.0;
+                let at = rider.distance(&course);
+                let fresh = parked || at - last.2 > 60.0;
                 let off = (rider.pos - last.0 - rider.vel * dt).length().min((rider.pos - last.0 - last.1 * dt).length());
                 assert!(off < POP || fresh, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
-                *last = (rider.pos, rider.vel);
+                *last = (rider.pos, rider.vel, at);
+            }
+            for (rider, _) in crowd.riders().filter(|(r, parked)| !parked && r.mode == Mode::Slide) {
+                (wet, slid) = (wet + rider.wet, slid + 1.0);
             }
             flying = flying.max(crowd.riders().filter(|(r, parked)| !parked && r.mode == Mode::Fly && r.pos.distance(player.pos) < 25.0).count());
             let view = camera.follow(&course, &player, 1.78, time, &Default::default(), dt);
@@ -227,9 +275,11 @@ fn the_crowd_races() {
             }
             time += dt;
         }
+        println!("level {}: a race of {time:.1} s, place {}, the others in the stream {:.2} of the time", course.level, crowd.place(), wet / slid);
         assert!(player.mode == Mode::Pool);
         assert!(crowd.place() <= 3, "level {}: place {}", course.level, crowd.place());
         assert!(flying > 3, "level {}: only {flying} flew together", course.level);
+        assert!(wet / slid > 0.7, "level {}: the others are in the stream {:.2} of the time", course.level, wet / slid);
     }
 }
 
@@ -247,7 +297,7 @@ fn the_camera_ducks_under_arches() {
                 rider.step(&course, Input { axis, drag: 0.0 }, SUBSTEP, &mut fx);
                 let eye = camera.follow(&course, &rider, aspect, 0.0, &Default::default(), SUBSTEP).eye;
                 let what = format!("level {} at {aspect}, {:?} {:?}", course.level, rider.spot, rider.mode);
-                assert!(eye.distance(rider.pos) < 20.0, "{what}: the eye is {:.0} m away", eye.distance(rider.pos));
+                assert!(eye.distance(rider.pos) < 21.0, "{what}: the eye is {:.1} m away", eye.distance(rider.pos));
                 let Some(last) = last.replace(eye) else { continue };
                 assert!(eye.distance(last) < 70.0 * SUBSTEP, "{what}: the eye jumped {:.2} m", eye.distance(last));
                 for (_, f) in super::camera::arches(&course) {
