@@ -29,7 +29,7 @@ void main() {
         float lumps = texture(uNoise, vec2(vUv.x * 0.5 - uRush.z * 2.0, vUv.y * 0.12 + seed)).x;
         float streak = texture(uNoise, vec2(vUv.x * 0.8 - uRush.z * 2.0, vUv.y * 0.1 + seed)).a;
         float top = (0.7 + (lumps - 0.5) * 1.5) * strength;
-        body = cut(top - vUv.y);
+        body = cut(top - vUv.y) * smoothstep(0.02, 0.1, strength);
         crest = body * max(max(cut(vUv.y - top + 0.24), cut(0.1 - vUv.y)), cut(streak - 0.8));
         body *= 0.9;
     }
