@@ -30,14 +30,17 @@ The towers in `art/models/city/towers.py` are our own.
 
 ## Sounds and music
 
-Every one is CC0 1.0 (public domain): no credit is asked for, and all of it is deserved. The files are in `web/audio/`,
+The menu's music is "Deck the Halls B" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution
+4.0 (https://creativecommons.org/licenses/by/4.0/), cut to a loop and turned down. The game's settings credit it too.
+
+Every other one is CC0 1.0 (public domain): no credit is asked for, and all of it is deserved. The files are in `web/audio/`,
 cut, layered, pitched and levelled from these. The Freesound recordings came through the FSD50K dataset (Fonseca et al.,
 https://zenodo.org/records/4060432).
 
 | Source | In | Page |
 |---|---|---|
 | Country Circuit, from Incredible Kart Game by Komiku | `race` | https://loyaltyfreakmusic.com/music/incredible-kart-game/ |
-| The Weekly Fair, from Poupi's incredible adventures by Komiku | `menu` | https://loyaltyfreakmusic.com/music/poupis-incredible-adventures/ |
+| Deck the Halls B by Kevin MacLeod, CC BY 4.0 | `menu` | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100368 |
 | Interface Sounds by Kenney (www.kenney.nl) | `click` `pop1` `pop2` `pop3` `tick` `buy` `refused` `ahead` `behind` | https://github.com/Calinou/kenney-interface-sounds |
 | UI Audio by Kenney (www.kenney.nl) | `hover` `click` | https://github.com/Calinou/kenney-ui-audio |
 | Digital Audio by Kenney (www.kenney.nl) | `boost` | https://github.com/Boyquotes/kenney-digital-audio-for-godot |

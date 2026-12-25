@@ -1,0 +1,19 @@
+/* The menus are always Christmas. The race's HUD keeps the ink of theme.css */
+#title, #wardrobe, #settings, #levels, #pause, #results { --dark: #173a2d; --well: #0e261d; --raise: #2d5f4b; --soft: #c5d8cd; --off: #84a396; }
+
+/* Snow lies along the top of a thing: two round ends and a middle that repeats */
+.snowy::before { content: ''; position: absolute; left: -0.7rem; right: -0.7rem; top: calc(-1.1rem * var(--deep, 1)); height: 0; border: solid transparent; border-width: calc(3rem * var(--deep, 1)) calc(4rem * var(--deep, 1)) 0; border-image: url('../art/snow.svg') 30 40 0 / calc(3rem * var(--deep, 1)) calc(4rem * var(--deep, 1)) 0 round; pointer-events: none; }
+.btn.primary.snowy { padding-top: 0.7rem; }
+.panel.snowy { --deep: 1.2; }
+.closet.snowy { --deep: 0.8; }
+.closet.snowy::before { top: -1.6rem; }
+.panel { position: relative; }
+
+/* One picture holds the wire with its bulbs, then the glow of every other bulb, then of the rest */
+.lights { position: absolute; left: 0; right: 0; top: 0; height: 6rem; }
+.screen > .lights { pointer-events: none; }
+.lights, .lights::before, .lights::after { background: url('../art/lights.svg') 50% 0 / 24rem 18rem repeat-x; }
+.lights::before, .lights::after { content: ''; position: absolute; inset: 0; background-position-y: -6rem; animation: twinkle 2.4s ease-in-out infinite alternate; }
+.lights::after { background-position-y: -12rem; animation-delay: -2.4s; }
+@keyframes twinkle { from { opacity: 0.1; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lights::before, .lights::after { animation: none; } }

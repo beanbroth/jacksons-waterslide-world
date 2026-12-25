@@ -118,12 +118,13 @@ export function settings(onForget) {
     app.shake(on);
   }));
   const root = el('section', 'screen wash middle',
-    el('div', 'panel sheet in-bottom',
+    el('div', 'panel sheet snowy in-bottom',
       el('h2', 'title', 'SETTINGS'),
       row('music', 'MUSIC', slider('Music', save.music, value => { save.music = value; heard(); })),
       row('sounds', 'SOUNDS', slider('Sounds', save.sounds, value => { save.sounds = value; heard(); })),
       row('maths', 'MATHS', el('div', 'kinds', ...kinds)),
       shake,
-      el('div', 'foot', reset, back)));
+      el('div', 'foot', reset, back),
+      el('p', 'credit', 'Menu music: Deck the Halls B by Kevin MacLeod (incompetech.com), CC BY 4.0')));
   return { root, open: pick, close: disarm, back: pop };
 }
