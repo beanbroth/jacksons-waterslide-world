@@ -216,12 +216,12 @@ fn the_crowd_races() {
                 assert!(step < 60.0 * dt, "level {}: the camera jumped {step:.2} m at {time:.2} s", course.level);
             }
             eye = Some(view.eye);
-            for (i, _) in course.lanes.iter().enumerate() {
-                let (spot, _) = course.over(i, view.eye, player.spot.s);
-                let f = course.frame(spot);
-                let height = (view.eye - f.point(spot.x)).dot(f.up);
-                let inside = spot.s > 0.0 && spot.s < course.lanes[i].len() && spot.x.abs() < f.half_width() + 0.5;
-                assert!(!inside || !(-3.0..1.0).contains(&height), "level {}: camera {height:.1} m over {spot:?} at {time:.2} s", course.level);
+            for (i, f) in course.lanes.iter().enumerate().flat_map(|(i, l)| l.frames.iter().map(move |f| (i, f))) {
+                let off = view.eye - f.pos;
+                if off.dot(f.tangent).abs() < 0.6 && off.dot(f.right).abs() < f.half_width() + 0.5 {
+                    let height = (view.eye - f.point(off.dot(f.right))).dot(f.up);
+                    assert!(!(-3.0..1.0).contains(&height), "level {}: camera {height:.1} m over lane {i} at {time:.2} s", course.level);
+                }
             }
             time += dt;
         }

@@ -45,8 +45,11 @@ const PUPPETS_FAR: f32 = 120.0;
 const FAR: f32 = 160.0;
 const PROPS_NEAR: f32 = 60.0;
 
-const RING_MAJOR: f32 = 0.78;
-const RING_MINOR: f32 = 0.27;
+const RING_MAJOR: f32 = 0.75;
+const RING_MINOR: f32 = 0.23;
+// The ring's middle under the rider's, and how much higher than on the stomach the rider sits
+const RING_DROP: f32 = 0.2;
+const RING_SEAT: f32 = 0.1;
 // A knocked ring flies up off its rider and drops back round them
 const RING_LOOSE: Tune = Tune::new(0.8, 0.5);
 const TUBES: [[u32; 2]; 6] =
@@ -269,7 +272,7 @@ impl Crowd {
                 (o.down, o.rest) = (TUMBLE, REST);
                 r.speed = if behind { r.speed * 0.6 } else { r.speed.max(player.speed * 0.85) };
                 r.drift = right * (6.0 + 5.0 * strength);
-                r.bonk(4.0 + 2.5 * strength, right * if strength > 0.6 { 2.0 } else { 1.0 });
+                r.toss(4.0 + 2.5 * strength);
                 o.loose.kick(player.up * 1.8 + player.across * right * 0.8, RING_LOOSE);
                 r.knock += player.across * right * 8.0 * strength + player.up * 6.0 * strength + player.along * 4.0;
                 if behind {
@@ -412,7 +415,7 @@ impl Other {
         let mut root = r.root();
         if act == Act::Ring {
             let sway = Quat::from_rotation_y(0.5 * wave(clock * 0.12 + r.twist));
-            root = root * Affine3A::from_quat(sway);
+            root = Affine3A::from_translation(r.up * RING_SEAT) * root * Affine3A::from_quat(sway);
         }
         Drive { act, root, velocity: r.vel, steer: r.steer, ground: r.ground, up: r.up }
     }
@@ -421,7 +424,7 @@ impl Other {
         let r = &self.rider;
         let spin = Quat::from_rotation_y(clock * 0.8 * if r.twist < 0.0 { -1.0 } else { 1.0 });
         let tilt = Quat::from_rotation_z(0.06 * wave(clock * 0.9 + r.twist));
-        let sit = Vec3::Y * (RING_MINOR + 0.02 - super::BALL);
+        let sit = Vec3::Y * (RING_SEAT - RING_DROP);
         Affine3A::from_translation(self.loose.value) * r.root() * Affine3A::from_rotation_translation(tilt * spin, sit)
     }
 }

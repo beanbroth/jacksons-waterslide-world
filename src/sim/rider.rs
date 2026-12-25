@@ -6,7 +6,6 @@ use crate::events::Event;
 use crate::fx::{Burst, Fx};
 use crate::render::SpriteShape;
 use glam::{Affine3A, Mat3, Quat, Vec3};
-use std::f32::consts::TAU;
 
 pub const BALL: f32 = 0.45;
 // Along the lane: `PULL` is how fast speed settles, and CRUISE is held on a slope whose sine is CRUISE_SLOPE
@@ -49,10 +48,9 @@ const SEAM_RATE: f32 = 3.0;
 const SMOOTH: Tune = Tune::new(1.6, 1.0);
 const FACE: Tune = Tune::new(3.6, 0.7);
 const LEAN: Tune = Tune::new(4.0, 0.85);
-const WHIRL: Tune = Tune::new(0.7, 1.0);
 const LOST: f32 = 4.0;
 // The pool
-const FLOAT: f32 = 0.1;
+const FLOAT: f32 = 0.0;
 const BOB: Tune = Tune::new(0.65, 0.22);
 const WADE: f32 = 1.3;
 const POOL_ROOM: f32 = 9.0;
@@ -76,7 +74,7 @@ pub struct Rider {
     pub mode: Mode,
     pub steer: f32,
     pub up: Vec3,
-    // The surface point under it
+    // The surface point under it, which rises with it over a hop on the slide
     pub ground: Vec3,
     // The lane's direction under it, or the way it flies
     pub along: Vec3,
@@ -101,8 +99,6 @@ pub struct Rider {
     seam: SpringVec3,
     face: Swivel,
     lean: Spring,
-    whirl: Spring,
-    turns: f32,
     boost_rest: f32,
     bob: Spring,
     clock: f32,
@@ -135,9 +131,9 @@ fn walls(f: &Frame, x: f32) -> (f32, f32) {
 }
 
 pub fn spray(fx: &mut Fx, at: Vec3, push: Vec3, count: usize, speed: f32) {
-    let drops = Burst { shape: SpriteShape::Drop, color: WATER, count, speed, push, size: 0.3, life: 0.7, gravity: 14.0, stretch: 0.03 };
+    let drops = Burst { shape: SpriteShape::Drop, color: WATER, count, speed, push, size: 0.22, life: 0.7, gravity: 14.0, stretch: 0.03 };
     fx.particles.burst(at, drops, &mut fx.rng);
-    let foam = Burst { shape: SpriteShape::Foam, color: WHITE, count: count / 3, speed: speed * 0.5, size: 0.6, life: 0.5, gravity: 4.0, stretch: 0.0, push };
+    let foam = Burst { shape: SpriteShape::Foam, color: WHITE, count: count / 4, speed: speed * 0.7, size: 0.35, life: 0.4, gravity: 6.0, stretch: 0.0, push };
     fx.particles.burst(at, foam, &mut fx.rng);
 }
 
@@ -171,8 +167,6 @@ impl Rider {
             seam: SpringVec3::default(),
             face: Swivel::at(Quat::IDENTITY),
             lean: Spring::default(),
-            whirl: Spring::default(),
-            turns: 0.0,
             boost_rest: 0.0,
             bob: Spring::default(),
             clock: 0.0,
@@ -200,9 +194,6 @@ impl Rider {
             Mode::Pool => self.bathe(course, dt),
         }
         self.steer = self.lean.step((input.axis + pulled / dt / STEER).clamp(-1.0, 1.0), LEAN, dt);
-        if self.turns != 0.0 && (self.whirl.step(self.turns, WHIRL, dt) - self.turns).abs() < 0.01 {
-            (self.whirl, self.turns) = (Spring::default(), 0.0);
-        }
         self.face.step(self.heading(), FACE, dt);
     }
 
@@ -320,7 +311,7 @@ impl Rider {
     fn settle(&mut self, course: &Course, side: Vec3, dt: f32) {
         let f = course.frame(self.spot);
         let seat = seat(&f, self.spot.x);
-        (self.up, self.ground, self.across, self.along) = (seat.up, seat.ground, seat.across, f.tangent);
+        (self.up, self.across, self.along) = (seat.up, seat.across, f.tangent);
         self.vel = f.tangent * self.speed + side + seat.up * self.rise;
         let at = seat.ground + seat.up * (BALL + self.lift);
         let jump = self.pos + self.vel * dt - (at + self.seam.value);
@@ -328,6 +319,7 @@ impl Rider {
             self.seam.value += jump;
         }
         self.pos = at + self.seam.step(Vec3::ZERO, SMOOTH, dt);
+        self.ground = self.pos - self.up * BALL;
     }
 
     fn fly(&mut self, course: &Course, axis: f32, pulled: f32, dt: f32, fx: &mut Fx) {
@@ -374,7 +366,8 @@ impl Rider {
         self.flight = None;
         self.seam = SpringVec3 { value: self.pos - (seat.ground + seat.up * BALL), speed: Vec3::ZERO };
         self.vel = f.tangent * self.speed + seat.across * self.drift;
-        spray(fx, seat.ground, self.vel * 0.5 + seat.up * 4.0, (30.0 * self.impact) as usize, 5.0);
+        (self.up, self.across, self.along, self.ground) = (seat.up, seat.across, f.tangent, self.pos - seat.up * BALL);
+        spray(fx, self.ground, self.vel * 0.35 + seat.up * 3.0, (30.0 * self.impact) as usize, 6.0);
         if self.player {
             fx.say(Event::Land, self.pos, self.impact, 0.0, 0.0);
             fx.shake.add(0.2 + 0.4 * self.impact);
@@ -418,13 +411,11 @@ impl Rider {
         }
     }
 
-    // Thrown off the surface and spun round flat, `turns` to the right
-    pub fn bonk(&mut self, up: f32, turns: f32) {
+    // Thrown off the surface, in metres a second
+    pub fn toss(&mut self, up: f32) {
         if self.mode == Mode::Slide {
             self.rise = self.rise.max(up);
         }
-        self.turns = turns * TAU;
-        self.whirl.value %= TAU;
     }
 
     fn heading(&self) -> Quat {
@@ -440,7 +431,7 @@ impl Rider {
         let up = up.reject_from_normalized(forward).normalize_or(Vec3::Y);
         let base = Quat::from_mat3(&Mat3::from_cols(up.cross(forward), up, forward));
         // Turning right is about -y and leaning right about +z, as the body's right hand is at -x
-        let body = base * Quat::from_rotation_y(-0.8 * yaw - self.whirl.value) * Quat::from_rotation_z(self.steer * 0.3);
+        let body = base * Quat::from_rotation_y(-0.8 * yaw) * Quat::from_rotation_z(self.steer * 0.3);
         self.flight.as_ref().map_or(body, |f| body * f.tumble())
     }
 
