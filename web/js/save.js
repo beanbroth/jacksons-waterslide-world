@@ -2,7 +2,8 @@
 const KEY = 'waterslide';
 const VERSION = 1;
 const GIFT = 50;
-const SLOTS = 8;
+// The item worn in each slot at first, as `Outfit::default`: a smile, tousled hair and swim clothes
+const STARTER = [0, 1, 0, 0, 0, 0, 0, 0];
 
 const fresh = () => ({
   version: VERSION,
@@ -10,7 +11,7 @@ const fresh = () => ({
   level: 1,
   // 'slot:item' for each bought
   owned: [],
-  worn: Array(SLOTS).fill(0),
+  worn: [...STARTER],
   // 'slot:item' to its two colours, for items recoloured by hand
   paints: {},
   skin: null,
