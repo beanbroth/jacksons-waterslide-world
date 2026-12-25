@@ -251,7 +251,7 @@ impl Rider {
             self.lift = (self.lift + self.rise * dt).min(HOP_MOST);
             if self.lift <= 0.0 {
                 if self.rise < -4.0 {
-                    fx.spray(self.ground, self.vel * 0.7 + self.up * 2.0, 0.3);
+                    fx.crown(course, self.spot, self.speed, self.drift, 0.2 * self.wet);
                 }
                 (self.lift, self.rise) = (0.0, 0.0);
             }
@@ -278,7 +278,7 @@ impl Rider {
                 if self.player {
                     fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
                 } else {
-                    fx.spray(self.ground, self.vel * 0.7 + Vec3::Y * 3.0, 0.7);
+                    fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
                 }
             }
         }
@@ -376,7 +376,7 @@ impl Rider {
             fx.say(Event::Land, self.pos, self.impact, 0.0, 0.0);
             fx.shake.add(0.2 + 0.4 * self.impact);
         } else {
-            fx.spray(self.ground, self.vel * 0.7 + seat.up * 4.0, 1.0);
+            fx.crown(course, spot, self.speed, self.drift, 0.4 * self.wet);
         }
     }
 
