@@ -263,7 +263,7 @@ fn the_crowd_races() {
     let wardrobe = crate::character::Wardrobe::new(&mut meshes);
     let mut crowd = Crowd::new(&mut meshes);
     for course in std::iter::once(forked()).chain([1, 2, 3, 5, 7, 12, 20, 40].map(generate::generate)) {
-        crowd.reset(&course, &wardrobe);
+        crowd.reset(&course, &wardrobe, None);
         let mut player = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
         player.player = true;
         let mut camera = Camera::default();

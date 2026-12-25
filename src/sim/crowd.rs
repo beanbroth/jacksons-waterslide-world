@@ -1,7 +1,7 @@
 use super::pilot::Near;
 use super::rider::CRUISE;
 use super::{Input, Mode, Pilot, Rider};
-use crate::character::{Act, Drive, Outfit, Puppet, Wardrobe};
+use crate::character::{Act, Cast, Drive, Outfit, Puppet, Wardrobe};
 use crate::core::{Rgb, Rng, SpringVec3, Tune, mix, wave};
 use crate::course::{Course, Lane, Spot};
 use crate::events::Event;
@@ -35,6 +35,9 @@ const CHASE: f32 = 0.012;
 const CROWDING: f32 = 11.0;
 const HELD_BACK: f32 = 0.22;
 const HURRIED: f32 = 0.14;
+
+// Share of the levels where a rival is one of the `Cast`
+const FRIEND: f32 = 0.6;
 
 const RING_PACE: f32 = 0.42;
 const RING_FIRST: f32 = 45.0;
@@ -131,6 +134,15 @@ fn ring_mesh() -> crate::render::MeshData {
 }
 
 // A random spot on the slide `distance` along the course, or where riders land when that is over a jump
+// Which rival is someone the player knows and is not, if any
+fn friend(level: u32, player: Option<Cast>) -> Option<(usize, Cast)> {
+    let mut rng = Rng::new(level as u64 + 501);
+    let there = rng.chance(FRIEND);
+    let start = rng.below(Cast::PICK.len());
+    let who = (0..Cast::PICK.len()).map(|i| Cast::PICK[(start + i) % Cast::PICK.len()]).find(|who| Some(*who) != player);
+    who.filter(|_| there).map(|who| (rng.below(RIVALS), who))
+}
+
 fn spot_at(course: &Course, distance: f32, rng: &mut Rng) -> Option<Spot> {
     let end = |lane: &Lane| lane.start + lane.len() * lane.scale;
     let next = course.lanes.iter().filter(|l| end(l) > distance).map(|l| l.start).fold(f32::MAX, f32::min);
@@ -159,7 +171,7 @@ impl Crowd {
         }
     }
 
-    pub fn reset(&mut self, course: &Course, wardrobe: &Wardrobe) {
+    pub fn reset(&mut self, course: &Course, wardrobe: &Wardrobe, player: Option<Cast>) {
         self.rng = Rng::new(course.level as u64 + 77);
         self.hand = Pilot::new(course.level as u64, 1.2, 1.0);
         self.hand.stars = true;
@@ -168,6 +180,7 @@ impl Crowd {
         self.ramps.extend(course.lanes.iter().filter(|l| l.jump).map(|l| l.start + l.len() * l.scale));
         self.ramps.sort_by(f32::total_cmp);
         self.others.clear();
+        let friend = friend(course.level, player);
         let mut ring = RING_FIRST;
         for i in 0..OTHERS {
             let role = if i < RIVALS { Role::Rival } else if i < RIVALS + RINGS { Role::Ring } else { Role::Jumper };
@@ -194,12 +207,15 @@ impl Crowd {
             pilot.daring = if role == Role::Rival { DARING } else { 0.0 };
             let mut rider = Rider::new(course, spot);
             rider.twist = self.rng.signed();
+            let outfit = friend.filter(|f| f.0 == i).map_or_else(|| wardrobe.random(seed), |f| Outfit::of(f.1));
+            let mut puppet = Puppet::new(seed);
+            puppet.size = outfit.size;
             self.others.push(Other {
                 role,
                 rider,
                 pilot,
-                puppet: Puppet::new(seed),
-                outfit: wardrobe.random(seed),
+                puppet,
+                outfit,
                 tube: TUBES[self.rng.below(TUBES.len())].map(Rgb::hex),
                 loose: SpringVec3::default(),
                 place: i,
