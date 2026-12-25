@@ -82,7 +82,7 @@ const FLASH: Look = Look {
 };
 const SHOCK: Look = Look {
     shape: SpriteShape::Ring,
-    colors: &[WHITE],
+    colors: &[WHITE.alpha(150)],
     size: (1.3, 1.5),
     life: (0.22, 0.28),
     grow: (0.2, 1.0),
@@ -177,7 +177,7 @@ impl Fx {
         let (a, b) = ahead.any_orthonormal_pair();
         self.particles.tinted(&FLASH, Rgb::hex(0xa8f4ff), at, vel, &mut self.rng);
         for i in 0..2 {
-            let ring = Look { colors: &[WHITE.alpha(140)], size: (1.0, 1.2), life: (0.25, 0.3), ..SHOCK };
+            let ring = Look { size: (1.0, 1.2), life: (0.25, 0.3), ..SHOCK };
             self.particles.flat(&ring, ahead, at, vel * (0.98 - 0.14 * i as f32), &mut self.rng);
         }
         for i in 0..14 {
@@ -218,7 +218,7 @@ impl Fx {
     pub fn wallop(&mut self, at: Vec3, push: Vec3, strength: f32) {
         let big = 0.5 + 0.7 * strength;
         self.particles.add(&Look { size: (1.6 * big, 1.8 * big), ..FLASH }, at, push, &mut self.rng);
-        self.particles.add(&Look { colors: &[WHITE.alpha(170)], size: (1.3 * big, 1.5 * big), ..SHOCK }, at, push, &mut self.rng);
+        self.particles.add(&Look { size: (1.3 * big, 1.5 * big), ..SHOCK }, at, push, &mut self.rng);
         for _ in 0..(3.0 + 6.0 * strength) as usize {
             let vel = push + self.rng.ball() * (7.0 + 5.0 * strength) + Vec3::Y * 3.0;
             self.particles.add(&SPARK, at, vel, &mut self.rng);
