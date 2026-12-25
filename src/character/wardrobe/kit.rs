@@ -4,6 +4,8 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 // Two faces meeting at less than this cosine keep a hard edge between them
 const CREASE: f32 = 0.5;
+// Studs between a print and what it is on. Less and a 16-bit depth buffer lets them flicker
+pub const LIFT: f32 = 0.015;
 
 struct Spot {
     core: Vec2,
@@ -282,16 +284,17 @@ enum Place {
 pub struct Sheet {
     place: Place,
     lift: f32,
+    layer: u8,
 }
 
 impl Sheet {
     pub fn head(lift: f32) -> Self {
-        Self { place: Place::Head, lift }
+        Self { place: Place::Head, lift, layer: 1 }
     }
 
     // Looks along the frame's z
     pub fn flat(frame: Affine3A, lift: f32) -> Self {
-        Self { place: Place::Flat(frame), lift }
+        Self { place: Place::Flat(frame), lift, layer: 1 }
     }
 
     // The next layer up, for prints on prints
@@ -300,20 +303,20 @@ impl Sheet {
             Place::Flat(frame) => Place::Flat(frame),
             Place::Head => Place::Head,
         };
-        Self { place, lift: self.lift + 0.009 }
+        Self { place, lift: self.lift + LIFT, layer: self.layer + 1 }
     }
 
     fn vertex(&self, b: &mut Builder, p: Vec2) -> u16 {
         match self.place {
             Place::Flat(frame) => {
-                b.vertex(frame.transform_point3(p.extend(self.lift)), frame.transform_vector3(Vec3::Z))
+                b.print(frame.transform_point3(p.extend(self.lift)), frame.transform_vector3(Vec3::Z), self.layer)
             }
             Place::Head => {
                 let across = (p.x / HEAD).clamp(-0.98, 0.98).abs();
                 let front = (1.0 - across.powf(HEAD_POWER)).powf(1.0 / HEAD_POWER);
                 let normal = Vec3::new(across.powf(HEAD_POWER - 1.0) * p.x.signum(), 0.0, front.powf(HEAD_POWER - 1.0));
                 let normal = normal.normalize();
-                b.vertex(Vec3::new(p.x, p.y, front * HEAD) + normal * self.lift, normal)
+                b.print(Vec3::new(p.x, p.y, front * HEAD) + normal * self.lift, normal, self.layer)
             }
         }
     }
@@ -333,8 +336,10 @@ impl Sheet {
     }
 
     pub fn boxy(&self, b: &mut Builder, x: f32, y: f32, width: f32, height: f32) {
+        const BEND: f32 = 0.06;
         let (w, h) = (width * 0.5, height * 0.5);
-        self.strip(b, 1, &|t| {
+        let cols = if matches!(self.place, Place::Head) { (width / BEND).ceil() as usize } else { 1 };
+        self.strip(b, cols, &|t| {
             let x = x - w + width * t;
             (Vec2::new(x, y - h), Vec2::new(x, y + h))
         });
