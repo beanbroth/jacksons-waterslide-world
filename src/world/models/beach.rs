@@ -83,7 +83,8 @@ pub fn flag_line(b: &mut Builder, at: Affine3A, from: Vec3, to: Vec3, sag: f32, 
     for i in 0..flags {
         let middle = hang((i as f32 + 0.5) / flags as f32);
         let half = along * (to - from).length() / flags as f32 * 0.36;
-        b.paint(paints[i % paints.len()]);
+        let paint = paints[i % paints.len()];
+        b.paint(paint.glow(paint.glow.max(0.25)));
         super::kit::sheet(b, at, &[middle + half, middle - half, middle - Vec3::Y * half.length() * 2.3]);
     }
 }

@@ -123,6 +123,7 @@ impl Thing {
                 let heading = Quat::from_rotation_y(turn + TAU * 0.25) * Quat::from_rotation_z(-0.22) * Quat::from_rotation_x(0.12 * sway(0.4));
                 push(queue, self.kind, Affine3A::from_scale_rotation_translation(Vec3::splat(scale), heading, at));
             }
+            Kind::Star => push(queue, self.kind, self.turned(0.1 * sway(0.4), Quat::from_rotation_y(self.yaw + t * 1.4), scale)),
             _ => push(queue, self.kind, self.turned(0.0, yaw, scale)),
         }
     }

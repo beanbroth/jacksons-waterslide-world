@@ -2,6 +2,7 @@ mod keepout;
 mod lagoon;
 mod models;
 mod scenery;
+mod stage;
 mod theme;
 mod thing;
 
@@ -22,19 +23,21 @@ pub struct World {
     theme: Theme,
     clock: f32,
     things: Vec<Thing>,
+    stage: Vec<Thing>,
     lagoon: Lagoon,
 }
 
-// Where the character stands on the title and wardrobe screens, facing +z
-pub const STAGE: Vec3 = Vec3::new(0.0, 500.0, 0.0);
+// Where the character stands on the title and wardrobe screens, facing +z: over open sea, out of sight of any slide
+pub const STAGE: Vec3 = Vec3::new(0.0, 48.0, 4000.0);
 
 impl World {
     pub fn new(meshes: &mut Meshes) -> Self {
-        Self { models: Models::new(meshes), theme: Theme::of(1), clock: 0.0, things: Vec::new(), lagoon: Lagoon::default() }
+        Self { models: Models::new(meshes), theme: Theme::of(1), clock: 0.0, things: Vec::new(), stage: Vec::new(), lagoon: Lagoon::default() }
     }
 
     pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe) {
         self.theme = *theme;
+        stage::build(theme, &mut self.stage);
         self.things.clear();
         let keepout = Keepout::new(course);
         self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
@@ -49,9 +52,12 @@ impl World {
 
     pub fn draw(&self, view: &View, wardrobe: &Wardrobe, queue: &mut Queue) {
         let meshes = self.models.of(self.theme.scene);
-        for thing in &self.things {
+        let staged = view.eye.distance(STAGE) < 20.0;
+        for thing in if staged { &self.stage } else { &self.things } {
             thing.draw(&meshes, &self.theme, self.clock, view, queue);
         }
-        self.lagoon.draw(view, wardrobe, queue);
+        if !staged {
+            self.lagoon.draw(view, wardrobe, queue);
+        }
     }
 }

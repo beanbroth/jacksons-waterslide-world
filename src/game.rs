@@ -200,10 +200,10 @@ impl Game {
 
         // The menu's column takes the left of a wide screen and the bottom of a tall one
         let middle = STAGE + Vec3::Y * 1.0;
-        let (side, drop, back) = if aspect > 1.0 { (-1.1, 0.0, 4.4) } else { (0.0, -0.9, 6.2) };
+        let (side, drop, back, lift) = if aspect > 1.0 { (-1.1, 0.0, 4.4, 0.7) } else { (0.0, -0.9, 6.8, 1.4) };
         let drift = Vec3::new(0.12 * wave(self.clock * 0.05), 0.06 * wave(self.clock * 0.08), 0.0);
         let target = middle + Vec3::new(side, drop, 0.0);
-        aim(target + Vec3::new(0.0, 0.5, back) + drift, target, 0.75, STAGE, self.clock, &self.fx.shake)
+        aim(target + Vec3::new(0.0, lift, back) + drift, target, 0.75, STAGE, self.clock, &self.fx.shake)
     }
 
     fn drive(&self) -> Drive {

@@ -9,14 +9,24 @@ use std::f32::consts::{PI, TAU};
 
 const WHITE: Paint = shiny(0xffffff);
 const STEEL: Paint = Paint::fixed(Rgb::hex(0xa3abb5)).gloss(0.6);
+const LEAN: f32 = 8.0;
+
+fn chute(b: &mut Builder, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
+    pipe(b, Paint::A.gloss(0.8), 5, count, wide, path);
+}
 
 // A half pipe along a path, seen from both sides, with white lips
-fn chute(b: &mut Builder, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
+pub fn pipe(b: &mut Builder, paint: Paint, across: usize, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
+    // It leans into its bends
     let slice = |v: f32| {
         const E: f32 = 0.004;
-        let along = (path(v + E) - path(v - E)).normalize();
+        let (back, here, on) = (path(v - E), path(v), path(v + E));
+        let along = (on - back).normalize();
         let right = along.cross(Vec3::Y).normalize_or(Vec3::X);
-        (path(v), right, right.cross(along))
+        let up = right.cross(along);
+        let bend = (here - back).normalize().cross((on - here).normalize()).y * 2.0 / (on - back).length();
+        let (s, c) = (bend * LEAN).clamp(-0.6, 0.6).sin_cos();
+        (here, right * c + up * s, up * c - right * s)
     };
     let at = |u: f32, v: f32| {
         let (middle, right, up) = slice(v);
@@ -24,12 +34,11 @@ fn chute(b: &mut Builder, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
         let out = right * turn.sin() - up * turn.cos();
         (middle + out * wide, out)
     };
-    let paint = Paint::A.gloss(0.8);
-    b.at(Affine3A::IDENTITY).paint(paint).surface(5, count, |u, v| {
+    b.at(Affine3A::IDENTITY).paint(paint).surface(across, count, |u, v| {
         let (p, out) = at(u, v);
         (p, -out)
     });
-    b.paint(paint.shade(Rgb::hex(0xdcdce4))).surface(5, count, |u, v| at(1.0 - u, v));
+    b.paint(paint.shade(paint.color.scale(0.86))).surface(across, count, |u, v| at(1.0 - u, v));
     b.paint(WHITE);
     for (side, u) in [(-1.0, 0.0), (1.0, 1.0)] {
         b.surface(1, count, |k, v| {

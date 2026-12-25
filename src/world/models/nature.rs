@@ -86,6 +86,11 @@ pub fn star(b: &mut Builder, at: Affine3A, radius: f32) {
     b.at(at).extrude(&outline, radius * 0.25, radius * 0.18);
 }
 
+pub fn lucky_star(b: &mut Builder) {
+    b.paint(Paint::A.gloss(0.9).glow(0.25));
+    star(b, Affine3A::IDENTITY, 1.0);
+}
+
 pub fn candy_cane(b: &mut Builder, at: Affine3A, height: f32, stripe: Paint) {
     let hook = height * 0.2;
     let path: Vec<Vec3> = (0..=14)

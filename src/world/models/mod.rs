@@ -6,7 +6,7 @@ mod look;
 mod nature;
 pub mod rides;
 mod sky;
-mod stage;
+pub mod stage;
 
 pub use floats::PARTY;
 
@@ -53,7 +53,7 @@ pub enum Kind {
     Ropes,
     Deck,
     DeckSlide,
-    Sea,
+    Star,
     COUNT,
 }
 
@@ -110,8 +110,8 @@ const MODELS: [(Make, bool, Body); KINDS] = [
     (islands::crescent, true, body(72.0, -1.0, 20.0)),
     (|b, _| rides::ropes(b), false, body(27.0, -1.0, 1.0)),
     (stage::deck, true, body(6.0, -8.0, 8.0)),
-    (stage::slide, false, body(40.0, -60.0, 6.0)),
-    (stage::sea, false, body(900.0, 0.0, 1.0)),
+    (stage::slide, false, body(120.0, -50.0, 6.0)),
+    (|b, _| nature::lucky_star(b), false, body(1.0, -1.0, 1.0)),
 ];
 
 pub fn shape(kind: Kind) -> Body {
