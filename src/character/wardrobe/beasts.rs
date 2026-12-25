@@ -5,12 +5,18 @@ use crate::render::Builder;
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
+// A hairband from ear to ear, over any hair
+fn band(b: &mut Builder, round: f32, z: f32) {
+    let path: Vec<(Vec3, f32)> = (0..=12).map(|i| {
+        let turn = (i as f32 / 12.0 - 0.5) * PI * round;
+        (Vec3::new(turn.sin() * 0.83, 0.02 + turn.cos() * 0.84, z), 0.085)
+    }).collect();
+    tube(b, &path, 6);
+}
+
 pub fn antlers(b: &mut Builder) {
     b.paint(MAIN.shade(DARK));
-    b.surface(1, 14, |u, v| {
-        let turn = (0.5 - v) * PI * 1.1;
-        (Vec3::new(turn.sin() * 0.78, 0.02 + turn.cos() * 0.8, 0.16 - u * 0.16), Vec3::new(turn.sin(), turn.cos(), 0.0))
-    });
+    band(b, 1.1, 0.08);
     sides(|s| {
         b.paint(MAIN);
         let at = |x: f32, y: f32, z: f32| Vec3::new(x * s, y, z);
@@ -56,9 +62,9 @@ pub fn frog(b: &mut Builder) {
     hood(b, &|_, v| 0.11 + 0.1 * ramp(0.45, 1.0, v));
     sides(|s| {
         b.paint(MAIN).move_to(0.36 * s, 0.86, 0.3).ellipsoid(Vec3::splat(0.25), 11);
-        b.paint(WHITES).move_to(0.375 * s, 0.9, 0.4).ellipsoid(Vec3::splat(0.185), 11);
-        b.paint(EYE).move_to(0.385 * s, 0.92, 0.51).ellipsoid(Vec3::new(0.1, 0.11, 0.1), 9);
-        b.paint(WHITES).move_to(0.42 * s, 0.98, 0.6).ellipsoid(Vec3::splat(0.03), 6);
+        b.paint(WHITES).move_to(0.375 * s, 0.9, 0.44).ellipsoid(Vec3::splat(0.175), 11);
+        b.paint(EYE).move_to(0.385 * s, 0.92, 0.56).ellipsoid(Vec3::new(0.1, 0.11, 0.1), 9);
+        b.paint(WHITES).move_to(0.42 * s, 0.98, 0.65).ellipsoid(Vec3::splat(0.03), 6);
     });
     b.at(Affine3A::IDENTITY);
     // The frog's own smile runs over the brow
@@ -86,7 +92,7 @@ pub fn shark(b: &mut Builder) {
     b.paint(WHITES);
     for i in 0..9 {
         let turn = (i as f32 / 8.0 - 0.5) * 1.7;
-        let top = scalp(turn, hood_edge(turn) + 0.02, 0.0, 0.12);
+        let top = scalp(turn, hood_edge(turn) + 0.02, 0.0, 0.14);
         tube(b, &[(top, 0.075), (top - Vec3::Y * 0.19, 0.0)], 3);
     }
     sides(|s| {
@@ -129,10 +135,7 @@ pub fn octopus(b: &mut Builder) {
 
 pub fn unicorn(b: &mut Builder) {
     b.paint(TRIM.gloss(0.5));
-    b.surface(1, 14, |u, v| {
-        let turn = (0.5 - v) * PI * 0.9;
-        (Vec3::new(turn.sin() * 0.78, 0.02 + turn.cos() * 0.8, 0.28 - u * 0.16), Vec3::new(turn.sin(), turn.cos(), 0.0))
-    });
+    band(b, 0.9, 0.2);
     b.paint(MAIN.gloss(0.9).glow(0.2));
     let lean = turned(0.0, 0.72, 0.24, Quat::from_rotation_x(0.35));
     b.at(lean);
