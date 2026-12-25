@@ -21,6 +21,13 @@ const TURN: Tune = Tune::new(1.4, 0.6);
 const STRAIGHT: f32 = 0.05;
 // The top of the head, in its own studs
 const CROWN: Vec3 = Vec3::new(0.0, 0.8, 0.0);
+// Where an arm hinges, in its own space
+const SHOULDER: Vec3 = Vec3::new(0.0, 0.5, 0.0);
+
+// The picture of Dash waving: how far into the wave, metres up to its middle, and radians it takes in
+const STILL_FRAMES: usize = 60;
+const STILL_MIDDLE: f32 = 1.0;
+const STILL_FOV: f32 = 0.62;
 
 // Mirrored by SCREEN in web/js/bridge.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -323,6 +330,32 @@ impl Game {
         h.soar = self.player.soar;
         h.wet = self.player.wet;
         h.take = self.intro.take as u32 as f32;
+    }
+
+    // Queues Dash mid wave for the page's own picture, without the waving arm or nothing but it. `hud.head` is then the top of
+    // the head or the shoulder in the picture. See tools/still.mjs
+    pub fn still(&mut self, arm: bool, queue: &mut Queue) -> View {
+        let root = Affine3A::from_translation(STAGE + Vec3::Y * STAND);
+        let drive = Drive { act: Act::Hail, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y };
+        let mut puppet = Puppet::new(0);
+        puppet.place(&drive);
+        for _ in 0..STILL_FRAMES {
+            puppet.step(&drive, 1.0 / 60.0);
+        }
+        let mut parts = *puppet.parts();
+        let (eye, _, _) = self.world.stage.frame(1.6, true, 0.0);
+        let target = STAGE + Vec3::Y * STILL_MIDDLE;
+        let view = View { eye, target, up: Vec3::Y, fov: STILL_FOV, focus: STAGE, time: 0.0 };
+        let mark = if arm { parts[Part::LeftArm as usize].transform_point3(SHOULDER) } else { parts[Part::Head as usize].transform_point3(CROWN) };
+        let mark = view.matrix(1.0).project_point3(mark);
+        self.hud.head = [mark.x * 0.5 + 0.5, 0.5 - mark.y * 0.5];
+        for (i, part) in parts.iter_mut().enumerate() {
+            if (i == Part::LeftArm as usize) != arm {
+                part.translation.y -= 100.0;
+            }
+        }
+        self.wardrobe.draw(&self.dash, &parts, queue);
+        view
     }
 
     // The menus have their own light, whatever level is next

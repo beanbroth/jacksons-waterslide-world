@@ -33,7 +33,7 @@ const LINE: f32 = 40.0;
 const CLEAR: f32 = 40.0;
 
 const FOLLOW: Tune = Tune::new(2.2, 1.0);
-const SWING: Tune = Tune::new(1.1, 1.0);
+const SWING: Tune = Tune::new(2.6, 1.0);
 const PUNCH: Tune = Tune::new(1.6, 0.8);
 // Tall screens see less to each side, so the camera stands back
 const NARROW: f32 = 1.4;
@@ -57,9 +57,9 @@ const fn film(seconds: f32, along: [f32; 2], across: [f32; 2], high: [f32; 2]) -
 fn movement(take: Take) -> Move {
     match take {
         Take::Bend => film(2.2, [6.5, 5.0], [1.2, -1.6], [2.2, 3.0]),
-        Take::Jump => film(2.6, [-7.0, -1.0], [1.5, 7.5], [3.2, 1.4]),
+        Take::Jump => film(2.6, [-7.0, -3.5], [1.5, 5.0], [3.2, 3.8]),
         Take::Smash => film(2.0, [-5.0, -6.5], [1.6, -0.6], [2.0, 3.0]),
-        Take::Stars => film(2.2, [-4.0, -7.0], [-2.2, 0.8], [1.8, 3.2]),
+        Take::Stars => film(2.2, [-4.5, -7.0], [-1.8, 0.8], [2.4, 3.2]),
         Take::Wings => film(2.6, [-7.0, -4.0], [2.0, -4.5], [1.6, 2.6]),
         Take::Hello => film(HELLO_SECONDS, [0.0; 2], [0.0; 2], [0.0; 2]),
         Take::Ready => film(READY_SECONDS, [0.0; 2], [0.0; 2], [0.0; 2]),
@@ -119,9 +119,9 @@ impl Intro {
     // How far ahead the rivals are, clear of the camera and of what the rider is about to knock over
     pub fn lead(&self) -> f32 {
         match self.take {
-            Take::Smash => -14.0,
+            Take::Smash | Take::Stars => -14.0,
             Take::Bend => -6.0,
-            Take::Stars => 6.0,
+            Take::Jump => 5.0,
             _ => 0.0,
         }
     }
