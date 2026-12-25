@@ -181,7 +181,7 @@ export function drawLogo(pen, x, y, width) {
   pen.restore();
 }
 
-// The app's icon: the J on its ring in the water
+// The app's icon: the J, with the sky and the water behind it when it must fill the square
 export function drawIcon(pen, size, full) {
   pen.save();
   pen.scale(size / 512, size / 512);
@@ -199,9 +199,9 @@ export function drawIcon(pen, size, full) {
     pen.lineTo(0, 512);
     pen.fill();
   }
-  const shape = letter('J', full ? 430 : 560, RED);
+  const shape = letter('J', full ? 380 : 520, RED);
   const scale = size / 512, sheets = cut(shape, scale, -0.08), wide = sheets[0].width / scale, high = sheets[0].height / scale;
-  for (const sheet of sheets) pen.drawImage(sheet, 256 - wide / 2 + (full ? 0 : 8), 250 - high / 2, wide, high);
+  for (const sheet of sheets) pen.drawImage(sheet, 256 - wide / 2 + (full ? 0 : 8), 244 - high / 2, wide, high);
   pen.restore();
 }
 
