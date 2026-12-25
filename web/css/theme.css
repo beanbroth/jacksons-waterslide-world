@@ -1,7 +1,111 @@
-@font-face { font-family: 'Lilita One'; src: url('../fonts/lilitaone_regular.ttf'); font-display: swap; }
-@font-face { font-family: 'Rubik'; src: url('../fonts/rubik_semibold.ttf'); font-display: swap; }
+@font-face { font-family: 'Lilita One'; src: url('../fonts/display.woff2'); font-display: block; }
+@font-face { font-family: 'Rubik'; src: url('../fonts/reading.woff2'); font-display: block; }
 
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #4fb8ff; font-family: 'Lilita One', sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* 1rem is ten design pixels: Car Hunters' sizes, never under one real pixel each, larger as the screen grows */
+html { font-size: max(10px, min(100vw / 96, 100vh / 54)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-aspect-ratio: 1/1) { html { font-size: max(10px, min(100vw / 50, 100vh / 80)); } }
+
+:root {
+  --white: #fff;
+  --white-lip: #c9c5d3;
+  --white-hover: #fff1e7;
+  --dark: #1b1a20;
+  --line: #09090c;
+  --well: #121116;
+  --raise: #35333e;
+  --soft: #c9c7cf;
+  --off: #85828d;
+  --orange: #ff7438;
+  --orange-lip: #c74f1d;
+  --orange-hover: #ff8a57;
+  --red: #ff4d47;
+  --red-lip: #b3262c;
+  --yellow: #ffd84d;
+  --yellow-lip: #d09a1b;
+  --green: #45c95a;
+  --green-lip: #23873a;
+  --shade: rgb(9 9 12 / 0.78);
+  --wash: rgb(9 9 12 / 0.42);
+  --strip: rgb(9 9 12 / 0.62);
+  --rule: rgb(255 255 255 / 0.08);
+  --r-sheet: 1.6rem;
+  --r-button: 1.1rem;
+  --r-small: 0.8rem;
+  --r-key: 0.5rem;
+  --left: max(var(--gap), env(safe-area-inset-left));
+  --right: max(var(--gap), env(safe-area-inset-right));
+  --top: max(var(--gap), env(safe-area-inset-top));
+  --bottom: max(var(--gap), env(safe-area-inset-bottom));
+  --gap: 2.8rem;
+}
+@media (max-width: 700px), (max-height: 480px) { :root { --gap: 1.2rem; } }
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #6cc6f0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+body { font: 600 1.4rem/1.25 'Rubik', sans-serif; color: var(--white); -webkit-font-smoothing: antialiased; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.screen { position: absolute; inset: 0; }
+.screen > * { pointer-events: auto; }
+[hidden] { display: none !important; }
+
+.huge, .title, .big, .label, .btn { font-family: 'Lilita One', sans-serif; font-weight: 400; letter-spacing: 0.05rem; line-height: 1; white-space: nowrap; }
+.huge { font-size: 4.4rem; letter-spacing: 0.1rem; }
+.title { font-size: 3.4rem; letter-spacing: 0.1rem; }
+.big { font-size: 2.2rem; letter-spacing: 0.1rem; }
+.label { font-size: 1.6rem; }
+.dim { color: var(--soft); }
+.gold { color: var(--yellow); }
+
+/* Display text straight on the world is outlined. Shadows, as a stroke would eat half its width out of the letters */
+.world { --o: 0.17rem; --d: calc(var(--o) * 0.71); text-shadow: var(--o) 0 var(--line), calc(-1 * var(--o)) 0 var(--line), 0 var(--o) var(--line), 0 calc(-1 * var(--o)) var(--line), var(--d) var(--d) var(--line), calc(-1 * var(--d)) var(--d) var(--line), var(--d) calc(-1 * var(--d)) var(--line), calc(-1 * var(--d)) calc(-1 * var(--d)) var(--line), 0 calc(var(--o) * 1.9) var(--line); }
+
+.icon { width: 1.25em; height: 1.25em; fill: currentColor; display: block; flex: none; pointer-events: none; }
+.star { display: inline-block; flex: none; width: 1.25em; aspect-ratio: 64 / 66; background: url('../art/star.svg') center / contain no-repeat; vertical-align: -0.2em; }
+.row { display: flex; align-items: center; }
+
+/* Pressable: a face, a lip under it and an ink edge round both. --press, from feel.js, sinks the face on to the lip */
+.btn, .key, .chip, .switch, .knob {
+  --face: var(--white); --lip: var(--white-lip); --rim: var(--line); --fg: var(--line);
+  --drop: 0.4rem; --thick: 0.2rem; --sunk: calc(var(--drop) * (1 - var(--press, 0)));
+  color: var(--fg); background: var(--face); border: 0; border-radius: var(--r-button);
+  box-shadow: 0 var(--sunk) 0 var(--lip), 0 0 0 var(--thick) var(--rim), 0 var(--sunk) 0 var(--thick) var(--rim);
+  translate: 0 calc(var(--drop) * var(--press, 0));
+}
+.btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 4.4rem; padding: 0 1.6rem; font-size: 1.8rem; cursor: pointer; outline: 0; touch-action: manipulation; }
+/* A finger or pointer near the edge still counts, and so does one the face has sunk away from */
+.btn::after { content: ''; position: absolute; inset: -0.6rem; }
+.btn.primary, .btn.selected { --fg: var(--white); --face: var(--orange); --lip: var(--orange-lip); }
+.btn.quit { --fg: var(--red); }
+.btn.quit.armed { --fg: var(--white); --face: var(--red); --lip: var(--red-lip); }
+.btn.menu { --drop: 0.5rem; --thick: 0.3rem; min-height: 4.4rem; font-size: 2.2rem; letter-spacing: 0.1rem; }
+.btn.play { --drop: 0.6rem; --thick: 0.3rem; min-height: 5.6rem; padding: 0 3.6rem; font-size: 3.2rem; letter-spacing: 0.1rem; }
+.btn.icon-btn { width: 4.4rem; padding: 0; font-size: 2.1rem; }
+@media (hover: hover) {
+  .btn:hover { --face: var(--white-hover); }
+  .btn.primary:hover, .btn.selected:hover { --face: var(--orange-hover); }
+  .btn.quit:hover { --fg: var(--white); --face: var(--red); --lip: var(--red-lip); }
+}
+.keys :is(.btn, .switch):focus, .keys .slider:focus .knob { --rim: var(--yellow); }
+.keys :is(.btn, .switch):focus { --thick: 0.35rem; z-index: 2; }
+.slider:focus, .switch:focus { outline: 0; }
+
+.key { --drop: 0.3rem; display: inline-flex; align-items: center; justify-content: center; min-width: 3rem; height: 3rem; border-radius: var(--r-small); font: 400 1.6rem/1 'Lilita One', sans-serif; }
+
+/* A value on the world: a dark pill with a lip */
+.chip { --face: var(--dark); --lip: var(--line); --fg: var(--white); --drop: 0.3rem; display: inline-flex; align-items: center; gap: 0.6rem; height: 3.6rem; padding: 0 1.3rem 0 1rem; font: 400 2rem/1 'Lilita One', sans-serif; letter-spacing: 0.05rem; }
+
+.panel { background: var(--dark); border-radius: var(--r-sheet); box-shadow: 0 0.5rem 0 var(--line); }
+.wash { background: var(--wash); }
+.shade { background: var(--shade); }
+
+.switch { position: relative; flex: none; width: 6rem; height: 3.2rem; padding: 0; border-radius: var(--r-small); --face: var(--well); --lip: var(--line); --drop: 0.3rem; cursor: pointer; }
+.switch::after { content: ''; position: absolute; inset: -0.9rem -0.8rem; }
+.switch[aria-checked='true'] { --face: var(--orange); --lip: var(--orange-lip); }
+.switch > i { position: absolute; left: 0.5rem; top: 0.5rem; width: 2.2rem; height: 2.2rem; border-radius: var(--r-key); background: var(--white); }
+
+.slider { position: relative; height: 4.4rem; margin: 0 1.4rem; touch-action: none; cursor: pointer; }
+.slider::before { content: ''; position: absolute; inset: -0.2rem -1.4rem; }
+.slider > .track { position: absolute; left: -1.4rem; right: -1.4rem; top: 50%; height: 1.2rem; margin-top: -0.6rem; border-radius: 0.6rem; background: var(--well); box-shadow: 0 0 0 0.2rem var(--line); overflow: hidden; }
+.slider .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--orange); transform-origin: left; }
+.knob { --drop: 0.3rem; position: absolute; top: 50%; left: 0; width: 2.8rem; height: 2.6rem; margin: -1.45rem 0 0 -1.4rem; border-radius: var(--r-small); }

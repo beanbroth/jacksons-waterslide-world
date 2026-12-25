@@ -1,0 +1,256 @@
+import { play } from './audio.js';
+import { app } from './bridge.js';
+import { confetti } from './confetti.js';
+import { button, el, iconButton, star, write } from './dom.js';
+import { enter, kick, refuse, wake } from './feel.js';
+import { fly, middle } from './flight.js';
+import { show } from './flow.js';
+import { icon } from './icons.js';
+import { keep, save } from './save.js';
+import { SKINS, SWATCHES, hex, lip } from './swatches.js';
+import { thumbnail } from './thumbs.js';
+
+// Mirrors Wear in src/character/wardrobe/mod.rs
+const SLOTS = ['face', 'hair', 'hat', 'shirt', 'pants', 'shoes', 'back', 'trail'];
+const SKIN = SLOTS.length;
+const SHORT_SECONDS = 1.6;
+const PAID = 12;
+
+let catalog = [];
+
+const key = (slot, item) => `${slot}:${item}`;
+const itemOf = (slot, item) => catalog[slot]?.items[item];
+const owned = (slot, item) => !itemOf(slot, item)?.price || save.owned.includes(key(slot, item));
+const paintsOf = (slot, item) => save.paints[key(slot, item)] ?? itemOf(slot, item).colors.map(hex);
+
+function put(slot, item) {
+  if (!itemOf(slot, item)) return;
+  app.wear(slot, item);
+  paintsOf(slot, item).forEach((color, which) => app.paint(slot, which, color));
+}
+
+// Puts the saved outfit on the character
+export function dress() {
+  catalog = JSON.parse(app.catalog());
+  save.worn.forEach((item, slot) => {
+    if (!itemOf(slot, item)) save.worn[slot] = 0;
+    put(slot, save.worn[slot]);
+  });
+  app.skin(save.skin ?? SKINS[0]);
+}
+
+export function wardrobe(air) {
+  // `trying` is a locked item on show, worn until something else is picked
+  let slot = 0, which = 0, trying = null, cards = [], short = 0;
+  const worn = () => trying ?? save.worn[slot];
+
+  const tabs = [...SLOTS, 'skin'].map((name, i) => {
+    const tab = iconButton('tab', name, name, () => { play('click'); turnTo(i); });
+    tab.setAttribute('role', 'tab');
+    return tab;
+  });
+  const name = el('span', 'name label');
+  const parts = [0, 1].map(i => button('part', () => { play('click'); which = i; draw(); }, String(i + 1)));
+  parts.forEach((part, i) => part.setAttribute('aria-label', `Colour ${i + 1}`));
+  const dice = iconButton('dice', 'dice', 'Surprise me', surprise);
+  const grid = el('div', 'grid');
+  const swatches = SWATCHES.map(color => swatch(color, () => tint(color)));
+  const custom = rainbow(tint);
+  const skins = SKINS.map(color => swatch(color, () => tint(color)));
+  const customSkin = rainbow(tint);
+  const palette = el('div', 'palette', ...swatches, custom.root);
+  const skinPage = el('div', 'grid skins', ...skins, customSkin.root);
+  const price = el('span'), buy = button('play primary buy', purchase, el('span', '', 'GET IT'), star(), price);
+  const done = button('play done in-pop', () => { play('click'); show('title'); }, icon('check'), 'DONE');
+  done.dataset.main = '';
+  const stars = el('span'), purse = el('div', 'chip in-top', star(), stars);
+  const root = el('section', 'screen',
+    el('div', 'panel closet in-bottom', el('div', 'tabs', ...tabs), el('div', 'bar row', name, ...parts, dice), grid, skinPage, palette),
+    el('div', 'purse', purse), done, buy);
+
+  function turnTo(to) {
+    if (trying !== null) put(slot, save.worn[slot]);
+    trying = null;
+    slot = to;
+    which = 0;
+    grid.scrollTop = 0;
+    const items = catalog[slot]?.items ?? [];
+    cards = items.map((item, i) => card(slot, item, i, () => choose(i)));
+    grid.replaceChildren(...cards.map(c => c.root));
+    grid.hidden = palette.hidden = slot === SKIN;
+    skinPage.hidden = slot !== SKIN;
+    const shown = slot === SKIN ? [...skinPage.children] : cards.map(c => c.root);
+    shown.forEach((element, i) => enter(element, 'in-pop', i * 0.018));
+    draw();
+    cards[worn()]?.root.scrollIntoView({ block: 'nearest' });
+  }
+
+  function choose(item) {
+    if (item === trying) return purchase();
+    play(owned(slot, item) ? 'pop' : 'click');
+    trying = owned(slot, item) ? null : item;
+    if (trying === null) {
+      save.worn[slot] = item;
+      keep();
+    }
+    which = 0;
+    put(slot, item);
+    app.admire();
+    draw();
+    if (trying !== null) enter(buy);
+  }
+
+  function tint(color) {
+    if (slot === SKIN) {
+      save.skin = color;
+      app.skin(color);
+    } else {
+      const pair = [...paintsOf(slot, worn())];
+      pair[which] = color;
+      save.paints[key(slot, worn())] = pair;
+      app.paint(slot, which, color);
+      cards[worn()].draw();
+    }
+    keep();
+    draw();
+  }
+
+  function purchase() {
+    const cost = itemOf(slot, trying).price;
+    if (save.stars < cost) {
+      play('refused');
+      refuse(buy);
+      refuse(purse);
+      refuse(cards[trying].root);
+      buy.firstChild.textContent = 'NEED';
+      price.textContent = `${cost - save.stars} MORE`;
+      if (short <= 0) wake(dt => {
+        if ((short -= dt) > 0) return false;
+        draw();
+        return true;
+      });
+      short = SHORT_SECONDS;
+      return;
+    }
+    const { root: bought, unlock } = cards[trying], from = middle(purse.firstChild), to = middle(bought);
+    save.stars -= cost;
+    save.owned.push(key(slot, trying));
+    save.worn[slot] = trying;
+    trying = null;
+    keep();
+    kick(purse);
+    let landed = 0;
+    const count = Math.min(PAID, cost);
+    for (let i = 0; i < count; i++) fly(air, from, to, () => {
+      kick(bought, 0.4);
+      play('tick', { pitch: 1 + landed / count });
+      if (++landed < count) return;
+      unlock();
+      kick(bought, 2);
+      confetti(to, 60, { spread: 1, speed: 560, size: 9 });
+      play('buy');
+      app.admire();
+    }, { wait: i * 0.045, burst: 0.7 });
+    draw();
+  }
+
+  function surprise() {
+    play('pop');
+    trying = null;
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    catalog.forEach(({ items }, s) => {
+      save.worn[s] = pick(items.map((_, i) => i).filter(i => owned(s, i)));
+      save.paints[key(s, save.worn[s])] = items[save.worn[s]].colors.map(() => pick(SWATCHES));
+      put(s, save.worn[s]);
+    });
+    save.skin = pick(SKINS);
+    app.skin(save.skin);
+    keep();
+    app.admire();
+    cards.forEach(c => c.draw());
+    draw();
+  }
+
+  function draw() {
+    write(stars, String(save.stars));
+    tabs.forEach((tab, i) => {
+      tab.classList.toggle('selected', i === slot);
+      tab.setAttribute('aria-selected', i === slot);
+    });
+    const item = itemOf(slot, worn()), colors = slot === SKIN ? [save.skin ?? SKINS[0]] : item ? paintsOf(slot, worn()) : [];
+    write(name, slot === SKIN ? 'SKIN' : item?.name ?? '');
+    parts.forEach((part, i) => {
+      part.hidden = colors.length < 2;
+      part.classList.toggle('picked', i === which);
+      if (colors[i] !== undefined) dye(part, colors[i]);
+    });
+    const now = colors[which];
+    for (const s of [...swatches, ...skins]) s.classList.toggle('picked', s.color === now);
+    custom.show(now, !SWATCHES.includes(now));
+    customSkin.show(now, !SKINS.includes(now));
+    palette.classList.toggle('plain', !colors.length);
+    cards.forEach((c, i) => c.root.classList.toggle('selected', i === worn()));
+    buy.hidden = trying === null;
+    if (trying === null) return;
+    short = 0;
+    buy.firstChild.textContent = 'GET IT';
+    price.textContent = item.price;
+  }
+
+  return {
+    root,
+    open: () => turnTo(0),
+    close() {
+      if (trying !== null) put(slot, save.worn[slot]);
+      trying = null;
+    },
+    back: () => show('title'),
+  };
+}
+
+function dye(element, color) {
+  element.style.setProperty('--face', '#' + color.toString(16).padStart(6, '0'));
+  element.style.setProperty('--lip', lip(color));
+}
+
+function swatch(color, act) {
+  const root = button('swatch tight', () => { play('pop'); act(); }, icon('check'));
+  root.color = color;
+  root.setAttribute('aria-label', '#' + color.toString(16).padStart(6, '0'));
+  dye(root, color);
+  return root;
+}
+
+// The browser's own colour picker, behind a rainbow
+function rainbow(act) {
+  const input = el('input'), root = el('label', 'btn swatch tight rainbow', icon('check'), input);
+  input.type = 'color';
+  input.setAttribute('aria-label', 'Any colour');
+  input.addEventListener('input', () => act(hex(input.value)));
+  return {
+    root,
+    show(color, picked) {
+      root.classList.toggle('picked', picked);
+      if (color !== undefined) input.value = '#' + color.toString(16).padStart(6, '0');
+    },
+  };
+}
+
+function card(slot, item, index, act) {
+  const canvas = el('canvas'), locked = !owned(slot, index);
+  const tag = locked ? el('span', 'tag', star(), String(item.price)) : null, lock = locked ? icon('lock') : null;
+  const root = button('card', act, canvas, tag, lock);
+  root.setAttribute('aria-label', item.name);
+  const draw = () => {
+    const [a, b = a] = paintsOf(slot, index);
+    thumbnail(canvas, slot, index, a, b);
+  };
+  draw();
+  return {
+    root, draw,
+    unlock() {
+      tag?.remove();
+      lock?.remove();
+    },
+  };
+}

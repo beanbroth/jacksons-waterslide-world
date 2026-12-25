@@ -11,8 +11,9 @@ export const hud = Object.fromEntries(HUD.map(name => [name, 0]));
 export let app;
 let memory;
 
-export async function load(canvas) {
-  memory = (await init()).memory;
+// `module` is the wasm, as a promise of its Response or bytes
+export async function load(canvas, module) {
+  memory = (await init({ module_or_path: module })).memory;
   app = new App(canvas);
   return app;
 }

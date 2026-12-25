@@ -3,15 +3,45 @@
 <head>
 <meta charset="utf-8">
 <title>Jackson's Waterslide World</title>
+<meta name="description" content="Race down giant red waterslides, grab stars, smash stacks and dress up your rider.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#4fb8ff">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#6cc6f0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Waterslide">
+<link rel="canonical" href="https://jacksonswaterslide.world/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jacksonswaterslide.world/">
+<meta property="og:title" content="Jackson's Waterslide World">
+<meta property="og:description" content="Race down giant red waterslides, grab stars, smash stacks and dress up your rider.">
+<meta property="og:image" content="https://jacksonswaterslide.world/art/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="art/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="art/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="art/icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/menus.css">
+<link rel="stylesheet" href="css/wardrobe.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/results.css">
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="ui"></div>
+<canvas id="confetti" hidden></canvas>
+<div id="air"></div>
+<div id="wipe" hidden></div>
+<div id="loading">
+  <div class="logo"></div>
+  <div class="loading-bar"><i></i></div>
+  <p id="sorry" hidden></p>
+</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
