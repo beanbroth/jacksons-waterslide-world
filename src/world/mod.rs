@@ -1,15 +1,28 @@
+mod keepout;
+mod lagoon;
+mod models;
+mod scenery;
 mod theme;
+mod thing;
 
-pub use theme::Theme;
+pub use theme::{Scene, Theme};
 
-use crate::core::color::{STEEL, WHITE};
+use crate::character::Wardrobe;
 use crate::course::Course;
-use crate::render::{Builder, MeshId, Meshes, Paint, Queue};
-use glam::{Affine3A, Vec3};
+use crate::render::{Meshes, Queue, View};
+use glam::Vec3;
+use keepout::Keepout;
+use lagoon::Lagoon;
+use models::Models;
+use thing::Thing;
 
-// The scenery round the slide, the splash pool at its end and the little stage the title screen and wardrobe use
+// The scenery round the slide, the lagoon at its end and the little stage the title screen and wardrobe use
 pub struct World {
-    ball: MeshId,
+    models: Models,
+    theme: Theme,
+    clock: f32,
+    things: Vec<Thing>,
+    lagoon: Lagoon,
 }
 
 // Where the character stands on the title and wardrobe screens, facing +z
@@ -17,16 +30,28 @@ pub const STAGE: Vec3 = Vec3::new(0.0, 500.0, 0.0);
 
 impl World {
     pub fn new(meshes: &mut Meshes) -> Self {
-        let mut b = Builder::new();
-        b.paint(Paint::A).cylinder(1.0, 1.0, 1.0, 0.05, 24);
-        Self { ball: meshes.add(b.done()) }
+        Self { models: Models::new(meshes), theme: Theme::of(1), clock: 0.0, things: Vec::new(), lagoon: Lagoon::default() }
     }
 
-    pub fn build(&mut self, _course: &Course, _theme: &Theme) {}
+    pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe) {
+        self.theme = *theme;
+        self.things.clear();
+        let keepout = Keepout::new(course);
+        self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
+        scenery::scatter(course, theme, &keepout, &mut self.things);
+    }
 
-    pub fn step(&mut self, _dt: f32) {}
+    // `player` is where the player's body is
+    pub fn step(&mut self, player: Vec3, dt: f32) {
+        self.clock += dt;
+        self.lagoon.step(player, dt);
+    }
 
-    pub fn draw(&self, _eye: Vec3, queue: &mut Queue) {
-        queue.push(self.ball, Affine3A::from_scale_rotation_translation(Vec3::new(3.0, 0.4, 3.0), Default::default(), STAGE - Vec3::Y * 0.2), WHITE, STEEL);
+    pub fn draw(&self, view: &View, wardrobe: &Wardrobe, queue: &mut Queue) {
+        let meshes = self.models.of(self.theme.scene);
+        for thing in &self.things {
+            thing.draw(&meshes, &self.theme, self.clock, view, queue);
+        }
+        self.lagoon.draw(view, wardrobe, queue);
     }
 }

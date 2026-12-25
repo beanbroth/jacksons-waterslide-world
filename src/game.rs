@@ -108,7 +108,7 @@ impl Game {
         self.crowd.reset(&self.course, &self.wardrobe);
         self.stars.reset(&self.course);
         self.smash.reset(&self.course);
-        self.world.build(&self.course, &self.theme);
+        self.world.build(&self.course, &self.theme, &self.wardrobe);
         self.camera.cut(&self.player);
         let drive = self.drive();
         self.puppet.place(&drive);
@@ -131,7 +131,7 @@ impl Game {
         let real = if self.paused { 0.0 } else { real.min(LONGEST_FRAME) };
         self.clock += real;
         let dt = self.fx.step(real);
-        self.world.step(dt);
+        self.world.step(self.player.pos, dt);
         if self.screen == Screen::Race { self.race(dt, real, aspect) } else { self.stage(real, aspect) }
     }
 
@@ -229,7 +229,7 @@ impl Game {
     }
 
     pub fn draw(&self, view: &View, queue: &mut Queue) {
-        self.world.draw(view.eye, queue);
+        self.world.draw(view, &self.wardrobe, queue);
         self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
         self.fx.draw(queue);
         if self.screen == Screen::Race {
