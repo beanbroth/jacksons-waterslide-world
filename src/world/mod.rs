@@ -1,3 +1,4 @@
+mod bustle;
 mod footprint;
 mod hills;
 mod keepout;
@@ -18,6 +19,7 @@ pub use theme::{Scene, Theme, WORLDS};
 use crate::character::Wardrobe;
 use crate::course::Course;
 use crate::render::{HillMesh, Library, Meshes, Queue, View};
+use bustle::Bustle;
 use glam::Vec3;
 use keepout::Keepout;
 use lagoon::Lagoon;
@@ -39,6 +41,7 @@ pub struct World {
     pub land: LandMap,
     fan: Fan,
     pub hills: HillMesh,
+    bustle: Bustle,
 }
 
 impl World {
@@ -54,6 +57,7 @@ impl World {
             land: LandMap::default(),
             fan: Fan::new(meshes),
             hills: HillMesh::default(),
+            bustle: Bustle::default(),
         }
     }
 
@@ -67,8 +71,9 @@ impl World {
             self.land.build(course);
         }
         self.hills = HillMesh::default();
+        self.bustle.clear();
         let (things, pieces, land, hills) = (&mut self.things, &mut self.pieces, &mut self.land, &mut self.hills);
-        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, land, things, pieces, hills });
+        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, land, things, pieces, hills, bustle: &mut self.bustle });
     }
 
     // `player` is where the player's body is
@@ -84,6 +89,7 @@ impl World {
         let models = self.models.of(self.theme.scene);
         self.things.iter().for_each(|t| t.draw(models, &self.theme, self.clock, view, queue));
         self.pieces.iter().for_each(|p| p.draw(self.clock, view, queue));
+        self.bustle.draw(self.clock, view, queue);
         self.lagoon.draw(view, wardrobe, &self.fan, queue);
     }
 }
