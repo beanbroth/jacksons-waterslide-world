@@ -3,7 +3,7 @@ use super::rider::{CRUISE, spray};
 use super::{Input, Mode, Pilot, Rider};
 use crate::character::{Act, Drive, Outfit, Puppet, Wardrobe};
 use crate::core::{Rgb, Rng, SpringVec3, Tune, mix, wave};
-use crate::course::{Course, Spot};
+use crate::course::{Course, Lane, Spot};
 use crate::events::Event;
 use crate::fx::Fx;
 use crate::render::{Builder, MeshId, Meshes, Paint, Queue};
@@ -18,13 +18,17 @@ pub const RACERS: usize = RIVALS + 1;
 
 // Metres ahead of the player each rival likes to be, early in the race and by its end
 const EARLY: [f32; RIVALS] = [20.0, 13.0, 6.0, -14.0, -20.0];
-const LATE: [f32; RIVALS] = [6.0, -10.0, -14.0, -20.0, -26.0];
+const LATE: [f32; RIVALS] = [6.0, -11.0, -15.0, -20.0, -26.0];
+// Metres down the first lane and share of its half width
+const START: [(f32, f32); RIVALS] = [(8.0, -0.55), (7.0, 0.55), (4.5, -0.42), (3.5, 0.44), (0.8, -0.2)];
 const CHASE: f32 = 0.012;
+const CROWDING: f32 = 11.0;
 const HELD_BACK: f32 = 0.22;
 const HURRIED: f32 = 0.14;
 
 const RING_PACE: f32 = 0.42;
-const RING_FIRST: f32 = 75.0;
+const RING_FIRST: f32 = 45.0;
+const LANDING: f32 = 20.0;
 const RING_GAP: [f32; 2] = [42.0, 66.0];
 // Fresh riders only ever appear beyond this, and only leave from behind the camera
 const SPAWN: f32 = 95.0;
@@ -111,9 +115,12 @@ fn ring_mesh() -> crate::render::MeshData {
     b.done()
 }
 
-// A random spot on the slide `distance` along the course
+// A random spot on the slide `distance` along the course, or where riders land when that is over a jump
 fn spot_at(course: &Course, distance: f32, rng: &mut Rng) -> Option<Spot> {
-    let covers = |lane: &crate::course::Lane| distance >= lane.start && distance < lane.start + lane.len() * lane.scale;
+    let end = |lane: &Lane| lane.start + lane.len() * lane.scale;
+    let next = course.lanes.iter().filter(|l| end(l) > distance).map(|l| l.start).fold(f32::MAX, f32::min);
+    let distance = if next > distance { next + LANDING } else { distance };
+    let covers = |lane: &Lane| distance >= lane.start && distance < end(lane);
     let count = course.lanes.iter().filter(|l| covers(l)).count();
     let pick = rng.below(count);
     let (lane, l) = course.lanes.iter().enumerate().filter(|(_, l)| covers(l)).nth(pick)?;
@@ -152,12 +159,14 @@ impl Crowd {
             let mut parked = false;
             let spot = match role {
                 Role::Rival => {
-                    let start = [(9.0, -1.9), (7.5, 2.1), (4.5, -3.0), (4.0, 3.0), (0.6, 1.4)][i];
-                    Spot { lane: 0, s: start.0, x: start.1 }
+                    let (s, x) = START[i];
+                    Spot { lane: 0, s, x: x * course.lanes[0].frame(s).half_width() }
                 }
                 Role::Ring => {
                     ring += self.rng.range(RING_GAP[0], RING_GAP[1]);
-                    spot_at(course, ring, &mut self.rng).unwrap_or_default()
+                    let spot = spot_at(course, ring, &mut self.rng);
+                    parked = spot.is_none();
+                    spot.unwrap_or_default()
                 }
                 Role::Jumper => {
                     parked = true;
@@ -388,7 +397,9 @@ impl Other {
         match self.role {
             Role::Rival => {
                 let i = self.place.min(RIVALS - 1);
-                let want = mix(EARLY[i], LATE[i], player.progress(course)) + 7.0 * wave(clock * 0.06 + i as f32 * 0.37);
+                let want = mix(EARLY[i], LATE[i], player.progress(course)) + 6.0 * wave(clock * 0.06 + i as f32 * 0.37);
+                // Never for long between the player and the camera
+                let want = if (-CROWDING..2.0).contains(&want) { if want > -4.0 { 2.0 } else { -CROWDING } } else { want };
                 1.0 + ((want - (here - at)) * CHASE).clamp(-HELD_BACK, HURRIED)
             }
             Role::Ring if run_up => 0.85,

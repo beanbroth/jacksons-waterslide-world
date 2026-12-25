@@ -6,17 +6,23 @@ use crate::render::View;
 use glam::{Quat, Vec3};
 
 const NEAREST: f32 = 7.6;
-// Height over the slide, as a share of the distance back
+// Height over the slide as a share of the distance back, on a wide screen and on the tallest
 const HIGH: f32 = 0.46;
+const HIGHEST: f32 = 0.6;
+// The far road sits this share of half the screen above its middle
+const HORIZON: f32 = 0.38;
 // Metres across the slide that have to fit at the rider on a narrow screen
 const ACROSS: f32 = 8.2;
 // Half the height seen a metre away, on a 16:9 screen and at most
 const TALL: f32 = 0.52;
 const TALLEST: f32 = 0.74;
 const WIDE: f32 = 1.78;
-// How much of the rider's steering the camera moves with
+// How much of the rider's steering the camera moves with, on a wide screen and on a narrow one
 const FOLLOW: f32 = 0.6;
+const FOLLOW_NARROW: f32 = 0.9;
 const AHEAD: f32 = 24.0;
+// How far the view turns from the rider's way to the road ahead
+const GLANCE: f32 = 0.9;
 const RUSH: f32 = 0.012;
 const ROLL: f32 = 0.09;
 
@@ -35,6 +41,7 @@ pub struct Camera {
     pub span: f32,
     anchor: SpringVec3,
     offset: SpringVec3,
+    // The way it looks
     look: SpringVec3,
     fov: Spring,
     roll: Spring,
@@ -99,15 +106,18 @@ impl Camera {
     pub fn follow(&mut self, course: &Course, rider: &Rider, aspect: f32, time: f32, shake: &Shake, dt: f32) -> View {
         let tall = (TALL * (WIDE / aspect).powf(0.3)).min(TALLEST);
         let back = (ACROSS / (2.0 * tall * aspect)).max(NEAREST);
+        let narrow = ((1.0 - aspect) * 2.0).clamp(0.0, 1.0);
+        let high = mix(HIGH, HIGHEST, narrow);
         let rush = rider.vel.length() - super::rider::CRUISE;
         let ahead = flat(rider.along);
+        let level = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
 
         let moved = rider.pos - self.last;
         self.last = rider.pos;
         let (carried, target) = match rider.mode {
             Mode::Slide => {
                 let f = course.frame(rider.spot);
-                (moved.project_onto_normalized(rider.along), f.pos + f.right * rider.spot.x * FOLLOW + f.up * super::BALL)
+                (moved.project_onto_normalized(rider.along), f.pos + f.right * rider.spot.x * mix(FOLLOW, FOLLOW_NARROW, narrow) + f.up * super::BALL)
             }
             Mode::Fly => (moved * Vec3::new(1.0, 0.7, 1.0), rider.pos),
             Mode::Pool => (moved * Vec3::new(1.0, 0.0, 1.0), Vec3::new(rider.pos.x, course.pool.y + 0.5, rider.pos.z)),
@@ -116,21 +126,24 @@ impl Camera {
         let (offset, look) = match rider.mode {
             Mode::Slide => {
                 let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.2));
-                let slope = Vec3::Y * rider.along.y.clamp(-0.6, 0.15);
-                let look = (Self::road(course, rider) - target) * 0.5 + Vec3::Y * 0.6;
-                ((ahead + slope).normalize() * -far + Vec3::Y * far * HIGH, look)
+                let slope = rider.along.y.clamp(-0.6, 0.1);
+                let road = level(Self::road(course, rider) - target).normalize_or(ahead);
+                let look = ahead.lerp(road, GLANCE * mix(1.0, 0.5, narrow)).normalize_or(ahead);
+                ((ahead + Vec3::Y * slope).normalize() * -far + Vec3::Y * far * high, look + Vec3::Y * (slope * 0.8 - tall * HORIZON))
             }
             Mode::Fly => {
                 let aside = rider.across * back * 0.28 * if rider.twist < 0.0 { -1.0 } else { 1.0 };
-                let look = (Self::road(course, rider) - rider.pos) * 0.35;
-                (ahead * -back * 1.3 + Vec3::Y * back * 0.62 + aside, look)
+                let offset = ahead * -back * 1.15 + Vec3::Y * back * 0.55 + aside;
+                (offset, (Self::road(course, rider) - rider.pos) * mix(0.35, 0.1, narrow) - offset)
             }
             Mode::Pool => {
                 self.orbit += ORBIT * dt;
                 let around = Quat::from_rotation_y(self.orbit) * -ahead;
-                (around * back * 0.95 + Vec3::Y * back * 0.42, Vec3::Y * 0.5)
+                let offset = around * back * 0.95 + Vec3::Y * back * 0.42;
+                (offset, Vec3::Y * 0.5 - offset)
             }
         };
+        let look = look.normalize_or(ahead);
 
         if self.fresh {
             self.fresh = false;
@@ -152,14 +165,15 @@ impl Camera {
 
         let round = self.swoop.step(0.0, SWOOP, dt);
         let front = ramp(0.0, SWOOP_FROM, round);
-        let mut from = Quat::from_rotation_y(round) * self.offset.value * mix(1.0, 0.62, front);
+        let around = Quat::from_rotation_y(round);
+        let mut from = around * self.offset.value * mix(1.0, 0.62, front);
         from.y = from.y.max(3.2 * front);
         let eye = self.anchor.value + from + Vec3::Y * thump;
-        let target = self.anchor.value + self.look.value * (1.0 - front) + Vec3::Y * thump * 0.4;
+        let look = (around * self.look.value).lerp((-from).normalize_or(ahead), front);
 
         let fov = 2.0 * tall.atan();
         self.span = 2.0 * from.length() * tall * aspect.min(1.0);
-        let mut view = aim(eye, target, fov, rider.pos + ahead * 10.0, time, shake);
+        let mut view = aim(eye, eye + look, fov, rider.pos + ahead * 10.0, time, shake);
         view.up = Quat::from_axis_angle((view.target - view.eye).normalize_or(Vec3::NEG_Z), roll) * view.up;
         view
     }
