@@ -101,7 +101,7 @@ fn flip_flops(b: &mut Builder) {
         tube(b, &strap.map(|(x, y, z)| (Vec3::new(x * s, y, z), 0.055)), 5);
     });
     b.paint(MAIN.shade(SHADOW));
-    sole().fan(b, &star(0.0, 0.14, 0.3, 5, 0.52));
+    sole().over().fan(b, &star(0.0, 0.14, 0.3, 5, 0.52));
 }
 
 fn trainers(b: &mut Builder) {
