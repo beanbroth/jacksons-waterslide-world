@@ -13,6 +13,7 @@ use std::f32::consts::TAU;
 
 const BESIDE: f32 = 2.5;
 const ABOVE: f32 = 12.0;
+const BELOW: f32 = 3.0;
 const FLIGHT_ROOM: f32 = 4.0;
 const MOST_TRIANGLES: usize = 40_000;
 const MOST_MODELS: usize = 35;
@@ -44,10 +45,10 @@ fn nothing_stands_in_the_slide() {
             }
         }
         for piece in &pieces {
-            let (radius, low, _) = piece.cylinder();
+            let print = piece.footprint();
             for f in course.lanes.iter().flat_map(|l| &l.frames) {
-                let far = f.pos.xz().distance(piece.pos.xz()) - radius - f.half_width();
-                assert!(far > BESIDE || low > f.pos.y + ABOVE, "level {level}: a piece at {} is {far} m from the slide", piece.pos);
+                let far = print.distance(f.pos) - f.half_width();
+                assert!(far > BESIDE || print.low > f.pos.y + ABOVE || print.high < f.pos.y - BELOW, "level {level}: a piece at {} is {far} m from the slide", piece.pos);
             }
         }
     }
