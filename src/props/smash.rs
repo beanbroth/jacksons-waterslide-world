@@ -13,10 +13,10 @@ use glam::{Affine3A, Mat3, Quat, Vec3};
 const RIDER: f32 = 0.65;
 const REST: f32 = 0.18;
 // Metres between two things that still counts as touching
-const TOUCHING: f32 = 0.2;
+const TOUCHING: f32 = 0.35;
 // Seconds before a knock reaches the next thing in a stack
 const RIPPLE: (f32, f32) = (0.03, 0.09);
-const LASTS: (f32, f32) = (2.4, 4.0);
+const LASTS: (f32, f32) = (1.8, 3.2);
 const BEHIND: f32 = 14.0;
 const FAR: f32 = 170.0;
 // Metres from the eye over which a loose thing shrinks, so it never blocks the view
@@ -51,9 +51,27 @@ struct Prop {
     state: State,
 }
 
+impl Prop {
+    // The larger of how wide and how tall it is from its middle. A balloon's string does not count
+    fn half(&self) -> f32 {
+        let toy = &TOYS[self.kind as usize];
+        toy.feel.radius.max(toy.middle.min(0.6)) * self.scale
+    }
+}
+
 struct Stack {
     size: usize,
     struck: bool,
+}
+
+// A rider going through things this step
+struct Rider {
+    pos: Vec3,
+    vel: Vec3,
+    // How far it came to get here
+    came: f32,
+    player: bool,
+    near: bool,
 }
 
 // The hits of one step, told as one moment
@@ -125,7 +143,7 @@ impl Smash {
         let mut stack: Vec<usize> = (0..props.len()).collect();
         for a in 0..props.len() {
             for b in a + 1..props.len() {
-                let reach = reach(&props[a]) + reach(&props[b]) + TOUCHING;
+                let reach = props[a].half() + props[b].half() + TOUCHING;
                 if props[a].middle.distance_squared(props[b].middle) < reach * reach {
                     self.links.push((a as u16, b as u16));
                     let (keep, drop) = (stack[a], stack[b]);
@@ -133,7 +151,9 @@ impl Smash {
                 }
             }
         }
-        self.stacks = stack.iter().enumerate().map(|(i, _)| Stack { size: stack.iter().filter(|s| **s == i).count(), struck: false }).collect();
+        self.stacks = (0..stack.len())
+            .map(|i| Stack { size: stack.iter().filter(|s| **s == i).count(), struck: false })
+            .collect();
         for (prop, stack) in props.iter_mut().zip(stack) {
             prop.stack = stack;
         }
@@ -150,8 +170,10 @@ impl Smash {
         let mut keep = 1.0;
         let mut moment = Moment::default();
         self.wake(player, dt, fx);
-        for (who, &(pos, vel)) in bodies.iter().enumerate() {
-            let taken = self.strike(who == 0, pos, vel, player.0, dt, fx, &mut moment);
+        for (i, &(pos, vel)) in bodies.iter().enumerate() {
+            let near = pos.distance_squared(player.0) < HEARD * HEARD;
+            let rider = Rider { pos, vel, came: vel.length() * dt, player: i == 0, near };
+            let taken = self.strike(&rider, fx, &mut moment);
             let taken = taken.min(MOST_TOLL - self.toll);
             self.toll += taken;
             keep *= 1.0 - taken;
@@ -186,28 +208,26 @@ impl Smash {
     }
 
     // One rider against everything near it. Returns the share of speed that costs
-    #[allow(clippy::too_many_arguments)]
-    fn strike(&mut self, first: bool, pos: Vec3, vel: Vec3, player: Vec3, dt: f32, fx: &mut Fx, moment: &mut Moment) -> f32 {
+    fn strike(&mut self, rider: &Rider, fx: &mut Fx, moment: &mut Moment) -> f32 {
+        let &Rider { pos, vel, .. } = rider;
         let mut cost = 0.0;
-        let speed = vel.length();
         let ahead = vel.normalize_or(Vec3::NEG_Z);
-        let near = first || pos.distance_squared(player) < HEARD * HEARD;
         for i in 0..self.props.len() {
             let prop = &self.props[i];
             if prop.state == State::Gone {
                 continue;
             }
             // The nearest it came on its way here this frame
-            let back = (pos - prop.middle).dot(ahead).clamp(0.0, speed * dt);
+            let back = (pos - prop.middle).dot(ahead).clamp(0.0, rider.came);
             let off = prop.middle - (pos - ahead * back);
-            let reach = reach(prop) + RIDER;
+            let reach = TOYS[prop.kind as usize].feel.radius * prop.scale + RIDER;
             if off.length_squared() > reach * reach {
                 continue;
             }
             let (kind, at, stack) = (prop.kind, prop.middle, prop.stack);
             let out = off.reject_from(ahead).normalize_or(prop.up);
-            let push = vel * fx.rng.range(0.95, 1.3) + out * fx.rng.range(2.0, 7.0);
-            if first {
+            let push = vel * fx.rng.range(0.88, 1.3) + out * fx.rng.range(2.0, 7.0);
+            if rider.player {
                 cost += TOYS[kind as usize].cost;
                 let stack = &mut self.stacks[stack];
                 let strength = if stack.struck { 0.3 } else { (0.3 + stack.size as f32 / FULL_STACK).min(1.0) };
@@ -219,7 +239,7 @@ impl Smash {
                     moment.at = at;
                 }
             }
-            self.launch(i, push, first, near, fx);
+            self.launch(i, push, rider.player, rider.near, fx);
         }
         for i in 0..self.bodies.live.len() {
             let body = self.bodies.live[i];
@@ -235,7 +255,7 @@ impl Smash {
             }
             let out = off.reject_from(ahead).normalize_or(Vec3::Y);
             let push = vel * fx.rng.range(1.0, 1.25) + out * fx.rng.range(2.0, 6.0) + Vec3::Y * fx.rng.range(2.0, 6.0);
-            if let (true, Some(kind)) = (first, body.whole) {
+            if let (true, Some(kind)) = (rider.player, body.whole) {
                 moment.kinds[kind as usize] = moment.kinds[kind as usize].max(0.2);
                 cost += TOYS[kind as usize].cost * 0.5;
                 if self.shatter(kind, body, push, fx) {
@@ -373,7 +393,8 @@ impl Smash {
             let mut at = prop.middle;
             if prop.kind == PropKind::Balloon {
                 // Sways about the foot of its string
-                let lean = Quat::from_scaled_axis(Vec3::new(wave(self.clock * 0.31 + i as f32 * 0.21), 0.0, wave(self.clock * 0.43 + i as f32 * 0.37)) * BALLOON_SWAY);
+                let sway = |hz: f32, apart: f32| wave(self.clock * hz + i as f32 * apart) * BALLOON_SWAY;
+                let lean = Quat::from_scaled_axis(Vec3::new(sway(0.31, 0.21), 0.0, sway(0.43, 0.37)));
                 let string = prop.up * TOYS[prop.kind as usize].middle * prop.scale;
                 at = at - string + lean * string;
                 turn = lean * turn;
@@ -390,6 +411,47 @@ impl Smash {
     }
 }
 
-fn reach(prop: &Prop) -> f32 {
-    TOYS[prop.kind as usize].feel.radius * prop.scale
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::course::{PropSpot, Spot, generate::generate};
+    use crate::events::EVENT_FLOATS;
+
+    fn stacked(count: usize) -> Course {
+        let mut course = generate(1);
+        let f = course.lanes[0].frame(60.0);
+        course.props = (0..count)
+            .map(|i| {
+                let kind = [PropKind::Crate, PropKind::BeachBall, PropKind::Present, PropKind::Barrel][i % 4];
+                let (x, high) = ((i % 5) as f32 - 2.0, (i / 5) as f32);
+                PropSpot { kind, pos: f.point(x) + f.up * high, yaw: 0.0, scale: 1.0, spot: Spot { lane: 0, s: 60.0, x } }
+            })
+            .collect();
+        course
+    }
+
+    #[test]
+    fn a_whole_stack_goes_and_the_player_barely_slows() {
+        for dt in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 20.0] {
+            let course = stacked(15);
+            let mut smash = Smash::new(&mut Meshes::default());
+            smash.reset(&course);
+            let mut fx = Fx::default();
+            let (mut s, mut speed, mut told) = (30.0, 26.0, 0);
+            while s < 100.0 {
+                let f = course.lanes[0].frame(s);
+                fx.events.clear();
+                let keep = smash.step(&course, &[(f.point(0.0) + f.up * 0.45, f.tangent * speed)], dt, &mut fx);
+                let said = fx.events.floats.len() / EVENT_FLOATS;
+                assert!(said <= MOST_EVENTS && keep >= 1.0 - MOST_TOLL - 1e-4);
+                assert!(s > 55.0 || smash.bodies.live.is_empty(), "something woke by itself");
+                told += said;
+                speed *= keep;
+                s += speed * dt;
+            }
+            assert!(told > 0);
+            assert!(smash.props.iter().all(|p| p.state == State::Gone), "some of the stack still stands at dt {dt}");
+            assert!(speed > 26.0 * 0.8, "slowed to {speed}");
+        }
+    }
 }

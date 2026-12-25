@@ -10,6 +10,7 @@ use std::f32::consts::TAU;
 // How much of the rider's own speed its spray keeps, so it hangs behind instead of vanishing past the camera
 pub(super) const CARRY: f32 = 0.72;
 const BIG_JUMP: f32 = 4.0;
+const BOOST_SECONDS: f32 = 1.0;
 const SLOW_MOTION: f32 = 0.25;
 // Metres a second into the slide that make the hardest landing
 const HARD: f32 = 12.0;
@@ -24,6 +25,7 @@ pub(super) struct Carry {
     spray: f32,
     wake: f32,
     tail: f32,
+    jet: f32,
     carve: f32,
     pub style: f32,
     others: f32,
@@ -31,6 +33,8 @@ pub(super) struct Carry {
 
 pub struct Trail {
     mode: Mode,
+    // Seconds of light still to come off the rider after a booster
+    boosted: f32,
     vel: Vec3,
     pub(super) clock: f32,
     pub(super) carry: Carry,
@@ -38,7 +42,7 @@ pub struct Trail {
 
 impl Default for Trail {
     fn default() -> Self {
-        Self { mode: Mode::Slide, vel: Vec3::ZERO, clock: 0.0, carry: Carry::default() }
+        Self { mode: Mode::Slide, boosted: 0.0, vel: Vec3::ZERO, clock: 0.0, carry: Carry::default() }
     }
 }
 
@@ -72,6 +76,7 @@ impl Fx {
         }
         if self.events.floats.chunks(EVENT_FLOATS).any(|e| e.first() == Some(&(Event::Boost as u32 as f32))) {
             self.boost(rider.pos, rider.vel);
+            self.trail.boosted = BOOST_SECONDS;
         }
         if rider.mode == Mode::Pool || dt <= 0.0 {
             return;
@@ -81,6 +86,13 @@ impl Fx {
         let pace = ramp(4.0, 30.0, speed);
         let ahead = rider.vel.normalize_or(Vec3::NEG_Z);
         let side = ahead.cross(rider.up).normalize_or(Vec3::X);
+        self.trail.boosted -= dt;
+        let light = 160.0 * ramp(0.0, BOOST_SECONDS * 0.6, self.trail.boosted);
+        for _ in 0..due(&mut self.trail.carry.jet, light, dt) {
+            let turn = Vec2::from_angle(self.rng.range(0.0, TAU)) * self.rng.range(0.4, 0.8);
+            let from = rider.pos + side * turn.x + rider.up * turn.y.abs() - ahead * self.rng.range(-0.5, BODY);
+            self.jet(from, rider.vel);
+        }
         if rider.mode == Mode::Slide {
             self.wash(rider, style, ahead, side, pace, dt);
         } else {

@@ -4,13 +4,13 @@ use crate::render::{Queue, Sprite, SpriteShape, View};
 use glam::{Vec2, Vec3};
 use std::f32::consts::TAU;
 
-const LINES: usize = 26;
+const LINES: usize = 30;
 const DEEP: f32 = 34.0;
 const LONG: f32 = 2.6;
-const WIDE: f32 = 0.022;
-const FAINT: f32 = 120.0;
+const WIDE: f32 = 0.034;
+const FAINT: f32 = 190.0;
 // Metres a second where the lines start and where they are fullest
-const SPEEDS: (f32, f32) = (27.0, 42.0);
+const SPEEDS: (f32, f32) = (26.0, 40.0);
 const EASE: Tune = Tune::new(1.5, 1.0);
 
 struct Line {
@@ -30,7 +30,7 @@ impl Rush {
     pub fn new(rng: &mut Rng) -> Self {
         let lines = std::array::from_fn(|i| {
             let turn = (i as f32 + rng.unit()) / LINES as f32 * TAU;
-            Line { out: Vec2::from_angle(turn) * rng.range(3.4, 7.5), depth: rng.range(0.0, DEEP) }
+            Line { out: Vec2::from_angle(turn) * rng.range(2.6, 6.5), depth: rng.range(0.0, DEEP) }
         });
         Self { lines, strength: Spring::default(), vel: Vec3::ZERO, wanted: 0.0 }
     }

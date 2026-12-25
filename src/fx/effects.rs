@@ -96,7 +96,7 @@ const TWINKLE: Look = Look {
 const PUFF: Look = Look { size: (0.3, 0.6), life: (0.25, 0.5), grow: (0.4, 1.0), drag: 3.0, gravity: -1.0, ..FOAM };
 const JET: Look = Look {
     shape: SpriteShape::Streak,
-    colors: &[WHITE, Rgb::hex(0x9ff0ff), Rgb::hex(0x55d8ff)],
+    colors: &[WHITE, Rgb::hex(0xfff27a), Rgb::hex(0x7ef0ff), Rgb::hex(0x43d4ff)],
     size: (0.05, 0.09),
     life: (0.25, 0.45),
     grow: (1.0, 0.4),
@@ -184,17 +184,22 @@ impl Fx {
         let ahead = vel.normalize_or(Vec3::NEG_Z);
         let (a, b) = ahead.any_orthonormal_pair();
         self.particles.tinted(&FLASH, Rgb::hex(0xa8f4ff), at, vel, &mut self.rng);
-        for i in 0..3 {
-            let ring = Look { size: (1.4, 1.7), life: (0.3, 0.4), ..SHOCK };
-            self.particles.flat(&ring, ahead, at, vel * (0.98 - 0.16 * i as f32), &mut self.rng);
+        for i in 0..2 {
+            let ring = Look { size: (1.0, 1.2), life: (0.25, 0.3), ..SHOCK };
+            self.particles.flat(&ring, ahead, at, vel * (0.98 - 0.14 * i as f32), &mut self.rng);
         }
         for i in 0..34 {
-            let turn = Vec2::from_angle(i as f32 / 34.0 * TAU);
-            let out = (a * turn.x + b * turn.y) * self.rng.range(0.5, 1.1);
-            self.particles.add(&JET, at + out, vel * self.rng.range(0.5, 0.95) + out * 3.0, &mut self.rng);
+            let turn = Vec2::from_angle(i as f32 / 34.0 * TAU) * self.rng.range(0.5, 1.1);
+            self.jet(at + a * turn.x + b * turn.y, vel);
         }
         self.shake.kick(Vec3::new(0.035, 0.0, 0.0));
         self.shake.add(0.2);
+    }
+
+    // One streak of light left behind by a boosted rider
+    pub fn jet(&mut self, at: Vec3, vel: Vec3) {
+        let push = vel * self.rng.range(0.55, 0.9) + self.rng.ball() * 1.2;
+        self.particles.add(&JET, at, push, &mut self.rng);
     }
 
     // A soft cloud
