@@ -1,0 +1,309 @@
+use super::catalog::{Item, item};
+use super::kit::{CLIMB, HEAD, bend, head_ring, hug, loft, scalp, sculpt, sides, tube, turned};
+use crate::core::{mix, ramp};
+use crate::render::{Builder, Paint};
+use glam::{Affine3A, Quat, Vec3};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
+
+const STRANDS: Paint = Paint::A.gloss(0.45);
+const TIE: Paint = Paint::B.gloss(0.4);
+// Under a hat, thin enough to stay inside every hat's shell
+const FLAT: f32 = 0.035;
+
+// What is left of a hairdo under a hat. Every short one shares a mesh
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tuck {
+    Short,
+    Long,
+    Pony,
+    Bunches,
+    Braids,
+    COUNT,
+}
+
+pub const TUCKS: [fn(&mut Builder); Tuck::COUNT as usize] = [
+    |b| short(b, &|_, _| FLAT),
+    |b| long(b, &|_, v| mix(0.09, FLAT, ramp(0.0, 0.3, v))),
+    |b| {
+        short(b, &|_, _| FLAT);
+        pony(b, -0.1);
+    },
+    |b| {
+        short(b, &|_, _| FLAT);
+        bunches(b);
+    },
+    |b| {
+        short(b, &|_, _| FLAT);
+        braids(b);
+    },
+];
+
+pub type Hair = (Item, fn(&mut Builder), Tuck);
+
+pub const HAIR: &[Hair] = &[
+    (item("NONE", 0, &[]), |_| {}, Tuck::Short),
+    (item("TOUSLED", 0, &[0x7a4522]), tousled, Tuck::Short),
+    (item("SIDE SWEEP", 0, &[0x3a2418]), sweep, Tuck::Short),
+    (item("BOWL CUT", 0, &[0xf2c14e]), bowl, Tuck::Short),
+    (item("CURLS", 0, &[0x2b1b16]), curls, Tuck::Short),
+    (item("LONG", 0, &[0x5b3320]), |b| long(b, &long_puff), Tuck::Long),
+    (item("PONYTAIL", 0, &[0xc9592b, 0x2fd0c8]), ponytail, Tuck::Pony),
+    (item("BUNCHES", 0, &[0x2b1b16, 0xff5a8a]), |b| {
+        parted(b);
+        bunches(b);
+    }, Tuck::Bunches),
+    (item("SPIKES", 50, &[0xffd23f]), spikes, Tuck::Short),
+    (item("BRAIDS", 80, &[0xd8803a, 0x46c8ff]), |b| {
+        parted(b);
+        braids(b);
+    }, Tuck::Braids),
+    (item("TOP BUN", 80, &[0x4a2a1c, 0xffb31f]), bun, Tuck::Short),
+    (item("AFRO", 150, &[0x241611, 0xff7a2f]), afro, Tuck::Short),
+    (item("QUIFF", 150, &[0x1d1a24]), quiff, Tuck::Short),
+    (item("MOHAWK", 250, &[0x37e07a, 0x2a2430]), mohawk, Tuck::Short),
+    (item("DIP DYE", 350, &[0x6d4be0, 0xff6fd8]), dip, Tuck::Long),
+    (item("FLAMES", 900, &[0xff5a1f, 0xffd22e]), flames, Tuck::Short),
+];
+
+// How far round a turn is from straight ahead, 0 to pi
+fn away(turn: f32) -> f32 {
+    ((turn + PI).rem_euclid(TAU) - PI).abs()
+}
+
+// A hairline off the forehead, down past the ears and across the neck
+fn hairline(turn: f32, front: f32, side: f32, back: f32) -> f32 {
+    let a = away(turn);
+    mix(mix(front, side, ramp(0.8, 1.25, a)), back, ramp(1.6, 2.2, a))
+}
+
+// Hair stands higher towards the crown, or it looks like a box
+fn dome(v: f32) -> f32 {
+    0.1 * ramp(0.5, 1.0, v)
+}
+
+fn short(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
+    b.paint(STRANDS);
+    hug(b, 22, &CLIMB, &|turn| hairline(turn, 0.36, 0.02, -0.26), puff);
+}
+
+fn lock(b: &mut Builder, a: Vec3, via: Vec3, z: Vec3, radius: f32) {
+    let mut path = bend(a, via, z, (radius, radius * 0.45), 3);
+    path[3].1 = 0.0;
+    path[0].1 = 0.0;
+    path[1].1 = radius;
+    tube(b, &path, 6);
+}
+
+fn tousled(b: &mut Builder) {
+    short(b, &|turn, v| 0.08 + 0.05 * ramp(0.1, 0.7, v) + dome(v) + 0.012 * (turn * 7.0).sin());
+    let locks = [
+        ((-0.24, 0.6, 0.1), (-0.5, 0.86, 0.55), (-0.5, 0.26, 0.7), 0.2),
+        ((-0.04, 0.6, 0.1), (-0.14, 0.98, 0.72), (-0.26, 0.32, 0.8), 0.22),
+        ((0.12, 0.6, 0.1), (0.14, 1.02, 0.74), (0.02, 0.36, 0.84), 0.22),
+        ((0.3, 0.6, 0.1), (0.44, 0.94, 0.62), (0.34, 0.3, 0.77), 0.21),
+        ((0.12, 0.62, -0.2), (0.16, 1.16, -0.1), (-0.2, 1.08, -0.4), 0.19),
+        ((-0.2, 0.62, -0.1), (-0.3, 1.02, 0.1), (-0.62, 0.92, -0.05), 0.18),
+    ];
+    for (a, via, z, r) in locks {
+        lock(b, a.into(), via.into(), z.into(), r);
+    }
+}
+
+fn sweep(b: &mut Builder) {
+    b.paint(STRANDS);
+    hug(b, 24, &CLIMB, &|turn| {
+        let across = turn.sin() * ramp(1.3, 0.6, away(turn));
+        hairline(turn, 0.4 - across * 0.16, 0.0, -0.3)
+    }, &|turn, v| {
+        let front = ramp(1.9, 0.2, away(turn - 0.25));
+        0.07 + front * 0.13 * ramp(0.0, 0.5, v) * ramp(1.15, 0.7, v) + 0.03 * ramp(0.2, 0.6, v) + dome(v)
+    });
+    lock(b, Vec3::new(-0.46, 0.6, 0.3), Vec3::new(0.05, 1.1, 0.85), Vec3::new(0.66, 0.24, 0.56), 0.26);
+    lock(b, Vec3::new(-0.4, 0.66, 0.05), Vec3::new(0.2, 1.24, 0.45), Vec3::new(0.82, 0.36, 0.2), 0.27);
+    lock(b, Vec3::new(-0.3, 0.64, -0.2), Vec3::new(0.2, 1.2, -0.1), Vec3::new(0.8, 0.5, -0.25), 0.25);
+}
+
+fn bowl(b: &mut Builder) {
+    b.paint(STRANDS.gloss(0.7));
+    hug(b, 24, &CLIMB, &|turn| hairline(turn, 0.2, 0.02, -0.12) + 0.02 * (turn * 12.0).cos(), &|turn, v| {
+        0.13 + 0.03 * ramp(0.4, 0.8, v) + dome(v) + 0.012 * (turn * 12.0).cos() * ramp(0.6, 0.0, v)
+    });
+}
+
+fn curls(b: &mut Builder) {
+    short(b, &|_, v| 0.05 + 0.05 * v);
+    let rows: [(f32, f32, usize, f32); 3] = [(0.42, 0.66, 9, 0.21), (0.68, 0.42, 6, 0.23), (0.8, 0.0, 1, 0.24)];
+    for (row, (y, out, count, size)) in rows.into_iter().enumerate() {
+        for i in 0..count {
+            let turn = (i as f32 + row as f32 * 0.5) / count as f32 * TAU;
+            let y = if row == 0 { y + 0.08 * turn.cos() - 0.02 } else { y };
+            b.move_to(turn.sin() * out, y, turn.cos() * out).ellipsoid(Vec3::splat(size), 8);
+        }
+    }
+    for (turn, y) in [(1.9, 0.12), (2.55, 0.02), (3.25, 0.0), (3.9, 0.04), (4.45, 0.12)] {
+        let turn: f32 = turn;
+        b.move_to(turn.sin() * 0.6, y, turn.cos() * 0.6).ellipsoid(Vec3::splat(0.2), 7);
+    }
+    b.at(Affine3A::IDENTITY);
+}
+
+fn parting(turn: f32, v: f32) -> f32 {
+    let groove = 1.0 - ramp(0.0, 0.16, turn.sin().abs() * (1.0 - v * 0.6)) * ramp(0.55, 0.62, v).max(0.4);
+    -0.035 * groove * ramp(-0.4, 0.2, turn.cos())
+}
+
+fn long_puff(turn: f32, v: f32) -> f32 {
+    mix(0.13, 0.1, ramp(0.0, 0.3, v)) + parting(turn, v) + 0.03 * ramp(0.4, 0.7, v) + dome(v) * 0.7
+}
+
+// Down the back, and beside the face to the shoulders
+fn long(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
+    b.paint(STRANDS.gloss(0.6));
+    hug(b, 24, &CLIMB, &long_edge, puff);
+}
+
+fn long_edge(turn: f32) -> f32 {
+    let a = away(turn);
+    let brow = 0.42 - 0.2 * ramp(0.1, 0.8, a);
+    mix(mix(brow, -0.5, ramp(0.7, 1.0, a)), -1.15, ramp(1.6, 2.5, a))
+}
+
+fn dip(b: &mut Builder) {
+    b.paint(TIE.gloss(0.6));
+    hug(b, 24, &[0.0, 0.1, 0.22], &long_edge, &long_puff);
+    b.paint(STRANDS.gloss(0.6));
+    hug(b, 24, &[0.22, 0.45, 0.57, 0.69, 0.8, 1.0], &long_edge, &long_puff);
+}
+
+fn parted(b: &mut Builder) {
+    b.paint(STRANDS);
+    hug(b, 24, &CLIMB, &|turn| {
+        let a = away(turn);
+        hairline(turn, 0.44 - 0.2 * ramp(0.05, 0.8, a), 0.0, -0.28)
+    }, &|turn, v| 0.07 + 0.04 * ramp(0.1, 0.6, v) + parting(turn, v) + dome(v) * 0.7);
+}
+
+fn pulled(b: &mut Builder) {
+    b.paint(STRANDS);
+    hug(b, 22, &CLIMB, &|turn| hairline(turn, 0.38, 0.1, -0.24), &|turn, v| 0.07 + 0.03 * v + dome(v) * 0.6 + 0.008 * (turn * 11.0).cos());
+}
+
+fn ring(b: &mut Builder, at: Affine3A, radius: f32) {
+    b.paint(TIE).at(at).torus(radius, radius * 0.45, 10, 6);
+    b.paint(STRANDS).at(Affine3A::IDENTITY);
+}
+
+fn pony(b: &mut Builder, y: f32) {
+    b.paint(STRANDS.gloss(0.6));
+    let spine = [(0.42, -0.55, 0.12), (0.5, -0.78, 0.16), (0.36, -1.02, 0.23), (0.02, -1.14, 0.24), (-0.36, -1.08, 0.16), (-0.62, -0.96, 0.0)];
+    tube(b, &spine.map(|(h, z, r)| (Vec3::new(0.0, h + y, z), r)), 9);
+    ring(b, turned(0.0, 0.47 + y, -0.72, Quat::from_rotation_x(-1.3)), 0.15);
+}
+
+fn ponytail(b: &mut Builder) {
+    pulled(b);
+    pony(b, 0.0);
+}
+
+fn bunches(b: &mut Builder) {
+    sides(|s| {
+        b.paint(STRANDS.gloss(0.6));
+        let spine = [(0.55, 0.16, 0.1), (0.78, 0.2, 0.14), (0.98, 0.06, 0.23), (1.05, -0.2, 0.22), (0.98, -0.46, 0.13), (0.88, -0.62, 0.0)];
+        tube(b, &spine.map(|(x, y, r)| (Vec3::new(x * s, y, -0.12), r)), 8);
+        ring(b, turned(0.74 * s, 0.19, -0.12, Quat::from_rotation_z(-1.4 * s)), 0.14);
+    });
+}
+
+fn braids(b: &mut Builder) {
+    sides(|s| {
+        b.paint(STRANDS.gloss(0.6));
+        for i in 0..5 {
+            let t = i as f32;
+            let size = 0.155 - t * 0.012;
+            let at = Vec3::new((0.66 + t * 0.05) * s, -0.1 - t * 0.2, 0.2 + t * 0.06);
+            let tilt = Quat::from_rotation_z(if i % 2 == 0 { 0.4 } else { -0.4 });
+            b.at(turned(at.x, at.y, at.z, tilt)).ellipsoid(Vec3::new(size, 0.14, size), 7);
+        }
+        ring(b, turned(0.89 * s, -1.02, 0.47, Quat::IDENTITY), 0.085);
+        lock(b, Vec3::new(0.89 * s, -0.98, 0.47), Vec3::new(0.9 * s, -1.15, 0.48), Vec3::new(0.92 * s, -1.3, 0.5), 0.09);
+    });
+}
+
+fn bun(b: &mut Builder) {
+    pulled(b);
+    b.paint(STRANDS.gloss(0.6)).at(turned(0.0, 0.98, -0.12, Quat::from_rotation_x(-0.2))).ellipsoid(Vec3::new(0.33, 0.29, 0.33), 12);
+    ring(b, turned(0.0, 0.74, -0.07, Quat::from_rotation_x(-0.2)), 0.2);
+}
+
+fn spikes(b: &mut Builder) {
+    short(b, &|_, v| 0.06 + 0.05 * v);
+    let rows: [(f32, f32, usize, f32, f32); 3] = [(0.5, 0.5, 8, 0.52, 0.9), (0.62, 0.26, 5, 0.62, 0.45), (0.66, 0.0, 1, 0.66, 0.0)];
+    for (row, (y, out, count, length, lean)) in rows.into_iter().enumerate() {
+        for i in 0..count {
+            let turn = (i as f32 + row as f32 * 0.5) / count as f32 * TAU;
+            let away = Vec3::new(turn.sin(), 0.0, turn.cos());
+            let base = away * out + Vec3::Y * y;
+            let way = (away * lean + Vec3::Y).normalize();
+            tube(b, &[(base, 0.21), (base + way * length * 0.4, 0.15), (base + way * length, 0.0)], 7);
+        }
+    }
+}
+
+fn afro(b: &mut Builder) {
+    const ROWS: usize = 8;
+    b.paint(STRANDS.gloss(0.15));
+    let edge = |turn: f32| hairline(turn, 0.4, 0.0, -0.3);
+    sculpt(b, 22, ROWS, &|u, v| {
+        let turn = u * TAU;
+        let lip = 1.0 / ROWS as f32;
+        let low = hairline(turn, 0.12, -0.42, -0.62);
+        let pitch = mix(low, FRAC_PI_2, ((v - lip) / (1.0 - lip)).max(0.0));
+        let lump = 0.95 + 0.025 * (turn * 8.0).sin() * (pitch * 7.0).sin();
+        let ball = Vec3::new(turn.sin() * pitch.cos(), pitch.sin(), turn.cos() * pitch.cos()) * lump + Vec3::new(0.0, 0.34, -0.06);
+        scalp(turn, edge(turn), 0.0, 0.0).lerp(ball, (v / lip).min(1.0))
+    });
+    let band = [(0.0, 0.24), (0.05, 0.25), (0.06, 0.32), (0.05, 0.4), (0.0, 0.41)];
+    loft(b, &head_ring(22), &[(TIE, &band)]);
+}
+
+fn quiff(b: &mut Builder) {
+    b.paint(STRANDS.gloss(0.75));
+    hug(b, 26, &CLIMB, &|turn| hairline(turn, 0.4, -0.02, -0.3), &|turn, v| {
+        let front = ramp(1.7, 0.1, away(turn - 0.15));
+        0.07 + front * 0.36 * ramp(0.05, 0.57, v) * ramp(1.15, 0.62, v) + dome(v) + 0.02 * (turn * 13.0).cos() * front * v
+    });
+    lock(b, Vec3::new(-0.1, 0.62, 0.6), Vec3::new(-0.34, 0.6, 1.0), Vec3::new(-0.2, 0.24, 0.72), 0.09);
+}
+
+fn mohawk(b: &mut Builder) {
+    b.paint(TIE.gloss(0.1));
+    hug(b, 20, &CLIMB, &|turn| hairline(turn, 0.42, 0.12, -0.2), &|_, _| 0.035);
+    b.paint(STRANDS);
+    for i in 0..9 {
+        let turn = -0.8 + i as f32 * 0.34;
+        let way = Vec3::new(0.0, turn.cos(), -turn.sin());
+        let base = way * Vec3::new(0.0, 0.46, 0.46);
+        let long = 0.76 - 0.05 * (i as f32 - 2.5).abs();
+        let tip = base + way * long + Vec3::new(0.0, 0.06, -0.1);
+        tube(b, &[(base, 0.2), (base + way * long * 0.5, 0.17), (tip, 0.0)], 6);
+    }
+}
+
+fn flames(b: &mut Builder) {
+    let lick = |b: &mut Builder, turn: f32, out: f32, y: f32, long: f32, radius: f32| {
+        let away = Vec3::new(turn.sin(), 0.0, turn.cos());
+        let base = away * out + Vec3::Y * y;
+        let sway = Vec3::new(turn.cos(), 0.0, -turn.sin()) * 0.12;
+        let mid = base + Vec3::Y * long * 0.45 + away * 0.2 - sway;
+        tube(b, &[(base, radius), (mid, radius * 0.75), (base + Vec3::Y * long + away * 0.02 + sway - Vec3::Z * 0.1, 0.0)], 7);
+    };
+    b.paint(Paint::A.gloss(0.3).glow(0.35));
+    hug(b, 20, &CLIMB, &|turn| hairline(turn, 0.34, 0.02, -0.26), &|turn, v| 0.08 + 0.03 * (turn * 5.0).cos() + 0.05 * v);
+    for i in 0..9 {
+        lick(b, i as f32 / 9.0 * TAU, 0.5, 0.3 + 0.12 * (i % 2) as f32, 0.72 + 0.16 * (i % 2) as f32, 0.21);
+    }
+    b.paint(Paint::B.gloss(0.3).glow(0.5));
+    for i in 0..5 {
+        lick(b, (i as f32 + 0.5) / 5.0 * TAU, 0.2, HEAD, 0.75 + 0.1 * (i % 2) as f32, 0.2);
+    }
+}

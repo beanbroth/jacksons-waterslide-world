@@ -1,6 +1,13 @@
-use super::rig::{PARTS, Parts, SIZE};
+mod body;
+mod catalog;
+mod faces;
+mod hair;
+mod hats;
+mod kit;
+
+use super::rig::{Parts, Pose};
 use crate::core::Rgb;
-use crate::render::{Builder, MeshId, Meshes, Paint, Queue, View};
+use crate::render::{Builder, MeshId, Meshes, Queue, View};
 use glam::{Affine3A, Vec3};
 
 // Mirrored by SLOTS in web/js/wardrobe.js
@@ -32,36 +39,48 @@ impl Default for Outfit {
         Self {
             items: [0; WEARS],
             colors: [[Rgb::hex(0x1b8bff), Rgb::hex(0xffffff)]; WEARS],
-            skin: Rgb::hex(0xffcf3f),
+            skin: Rgb::hex(0xffcf9f),
         }
     }
 }
 
 pub struct Wardrobe {
-    bodies: [MeshId; PARTS],
+    head: MeshId,
+    torso: MeshId,
+    limb: MeshId,
+    faces: Vec<MeshId>,
+    hair: Vec<MeshId>,
+    tucked: Vec<MeshId>,
+    hats: Vec<MeshId>,
+    propeller: MeshId,
 }
 
 impl Wardrobe {
     pub fn new(meshes: &mut Meshes) -> Self {
+        let mut add = |f: fn(&mut Builder)| {
+            let mut b = Builder::new();
+            f(&mut b);
+            meshes.add(b.done())
+        };
         Self {
-            bodies: SIZE.map(|size| {
-                let mut b = Builder::new();
-                b.paint(Paint::A).block(size, 0.12, 2);
-                meshes.add(b.done())
-            }),
+            head: add(body::head),
+            torso: add(body::torso),
+            limb: add(body::limb),
+            faces: faces::FACES.iter().map(|f| add(f.1)).collect(),
+            hair: hair::HAIR.iter().map(|h| add(h.1)).collect(),
+            tucked: hair::TUCKS.iter().map(|h| add(*h)).collect(),
+            hats: hats::HATS.iter().map(|h| add(h.1)).collect(),
+            propeller: add(hats::propeller),
         }
     }
 
     // [{"slot":0,"name":"FACES","items":[{"name":"SMILE","price":0,"colors":1}]}], read once by the menus
     pub fn catalog(&self) -> String {
-        "[]".into()
+        catalog::json(&[("FACE", faces::FACES.iter().map(|f| f.0).collect()), ("HAIR", hair::HAIR.iter().map(|f| f.0).collect()), ("HAT", hats::HATS.iter().map(|f| f.0).collect())])
     }
 
-    pub fn random(&self, seed: u32) -> Outfit {
-        let shades = [0xff5c5c, 0x2fc76a, 0xffa62b, 0xa76bff, 0x27c4f5, 0xff6fb5];
-        let mut outfit = Outfit::default();
-        outfit.colors[Wear::Shirt as usize][0] = Rgb::hex(shades[seed as usize % shades.len()]);
-        outfit
+    pub fn random(&self, _seed: u32) -> Outfit {
+        Outfit::default()
     }
 
     // Queues one item for its thumbnail in the menus and says where to look at it from
@@ -69,15 +88,30 @@ impl Wardrobe {
         let mut outfit = Outfit::default();
         outfit.items[slot] = item;
         outfit.colors[slot] = [a, b];
-        self.draw(&outfit, &super::rig::Pose::default().solve(Affine3A::IDENTITY), queue);
+        self.draw(&outfit, &Pose::default().solve(Affine3A::IDENTITY), queue);
         View { eye: Vec3::new(0.0, 0.4, 3.0), target: Vec3::ZERO, up: Vec3::Y, fov: 0.7, focus: Vec3::ZERO, time: 0.0 }
     }
 
     pub fn draw(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {
-        let shirt = outfit.colors[Wear::Shirt as usize][0];
-        let tints = [shirt, outfit.skin, outfit.skin, outfit.skin, outfit.skin, outfit.skin];
-        for i in 0..PARTS {
-            queue.push(self.bodies[i], parts[i], tints[i], tints[i]);
+        let skin = outfit.skin;
+        queue.push(self.torso, parts[0], skin, skin);
+        queue.push(self.head, parts[1], skin, skin);
+        for i in 2..6 {
+            queue.push(self.limb, parts[i], skin, skin);
+        }
+        let [a, b] = outfit.colors[0];
+        queue.push(self.faces[outfit.items[0] as usize], parts[1], a, b);
+        let [a, b] = outfit.colors[1];
+        let (hair, hat) = (outfit.items[1] as usize, outfit.items[2] as usize);
+        match hats::HATS[hat].2 {
+            hats::Under::Loose => queue.push(self.hair[hair], parts[1], a, b),
+            hats::Under::Tucked if hair > 0 => queue.push(self.tucked[hair::HAIR[hair].2 as usize], parts[1], a, b),
+            _ => {}
+        }
+        let [a, b] = outfit.colors[2];
+        queue.push(self.hats[hat], parts[1], a, b);
+        if hats::HATS[hat].0.name == "PROPELLER CAP" {
+            queue.push(self.propeller, parts[1] * Affine3A::from_translation(hats::PROPELLER) * Affine3A::from_rotation_y(0.6), a, b);
         }
     }
 }
