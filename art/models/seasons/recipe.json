@@ -39,7 +39,6 @@
   {"name": "sandcastle", "file": "sandcastle.glb", "height": 6, "triangles": 460, "smooth": 60, "paint": {"#c78555": {"color": "#f0c27a"}}},
   {"name": "sailboat", "file": "sailboat.glb", "height": 11, "triangles": 400, "smooth": 60, "paint": {"#f3392c": {"color": "#ffffff", "slot": "A", "gloss": 0.4}}},
   {"name": "balloon", "file": "balloon.glb", "tilt": -90, "height": 16, "triangles": 400, "smooth": 60, "origin": "middle", "paint": {"#f23e33": {"color": "#ffffff", "slot": "A", "gloss": 0.4}}},
-  {"name": "blimp", "file": "blimp.glb", "turn": -45, "length": 24, "triangles": 480, "smooth": 60, "origin": "middle", "paint": {"#ff823e": {"color": "#ffffff", "slot": "A", "gloss": 0.4}}},
   {"name": "tree_round", "file": "tree_round.glb", "height": 10, "triangles": 190, "paint": {"#85bd43": {"color": "#ffffff", "slot": "A", "gloss": 0.1}}},
   {"name": "tree_wide", "file": "tree_wide.glb", "height": 11, "triangles": 157, "paint": {"#8fa051": {"color": "#ffffff", "slot": "A", "gloss": 0.1}, "#5d6c3a": {"color": "#ffffff", "slot": "B", "gloss": 0.1}}},
   {"name": "tree_tall", "file": "tree_tall.glb", "height": 12, "triangles": 190, "smooth": 45, "paint": {"#288500": {"color": "#ffffff", "slot": "A", "gloss": 0.1}}},

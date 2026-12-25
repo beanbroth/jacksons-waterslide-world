@@ -40,7 +40,6 @@ Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creati
 | Sandcastle | Poly by Google | https://poly.pizza/m/5iuHHfVoaza | CC BY 3.0 |
 | Sailboat | jeremy | https://poly.pizza/m/5u49Hzbo5WH | CC BY 3.0 |
 | Hot air balloon | Poly by Google | https://poly.pizza/m/8azSIUgP0ow | CC BY 3.0 |
-| Blimp | Poly by Google | https://poly.pizza/m/8sJEPmTfvA9 | CC BY 3.0 |
 | Round tree | Jarlan Perez | https://poly.pizza/m/0bUFnd68NWH | CC BY 3.0 |
 | Wide tree | Poly by Google | https://poly.pizza/m/6pwiq7hSrHr | CC BY 3.0 |
 | Tall tree | ParfaitUwU | https://poly.pizza/m/MSuchZNT2G | CC BY 3.0 |
