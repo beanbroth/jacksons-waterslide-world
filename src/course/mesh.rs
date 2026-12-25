@@ -1,6 +1,7 @@
-use super::section::{Rims, THICK, TRIM, WHOLE, inside, outside, section};
+use super::section::{Rims, THICK, TRIM, WHOLE, facets, inside, outside, section};
 use super::sheet::{Point, Sheet};
-use super::stream::SURFACE;
+use super::stream::{SURFACE, thrown};
+use super::water::{CREST, floor};
 use super::{Course, Flavor, Frame, Lane, water};
 use crate::core::ramp;
 use crate::core::color::{SLIDE_RED, STAR_GOLD, STEEL};
@@ -263,9 +264,11 @@ impl<'a> Slide<'a> {
             (0..=HALF * 2)
                 .map(|i| {
                     let x = (i as f32 / HALF as f32 - 1.0) * 2.6;
-                    let f = self.lane.frame(s - x.abs() * 0.75 - back);
+                    let at = s - x.abs() * 0.75 - back;
+                    let f = self.lane.frame(at);
                     let normal = f.normal(x);
-                    Point { pos: f.point(x) + normal * SURFACE, normal, x, color: STAR_GOLD, cut: false }
+                    let lift = SURFACE + CREST * thrown(&f, self.lane.stream(at)).abs();
+                    Point { pos: floor(&facets(&f), x) + normal * lift, normal, x, color: STAR_GOLD, cut: false }
                 })
                 .collect()
         };
