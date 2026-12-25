@@ -15,6 +15,7 @@ const PATHS = [null, ['STARS!', YELLOW], ['TURBO!', ORANGE], ['BIG JUMP!', BLUE]
 const BONK = ['BONK!', 'OOPS!', 'BUMP!'];
 const DODGE = ['CLOSE ONE!', 'NICE!', 'SLICK!'];
 const RIM = ['BIG AIR!', 'RADICAL!', 'AIR TIME!'];
+const SOAR = 'SUPER WINGS!';
 const PICK = 'PICK A PATH!';
 const FIRST = 'FIRST PLACE!';
 
@@ -37,6 +38,7 @@ export function calls(slot, open, busy) {
   on(EVENT.Dodge, () => chat(pick(DODGE), GREEN));
   on(EVENT.Smash, ({ a }) => chat(SMASHED[a] ?? SMASHED[0], YELLOW));
   on(EVENT.Rim, () => chat(pick(RIM), BLUE));
+  on(EVENT.Soar, () => news(SOAR, YELLOW));
   on(EVENT.Fork, () => news(PICK, YELLOW));
   on(EVENT.Path, ({ a }) => { if (PATHS[a]) news(...PATHS[a]); });
   on(EVENT.Place, ({ a }) => { if (a === 1 && clock > 4) news(FIRST, YELLOW); });
@@ -44,7 +46,7 @@ export function calls(slot, open, busy) {
   const all = (list, paint) => list.map(text => [text, SIZE, paint]);
   return {
     words: [
-      ...all(BONK, RED), ...all(DODGE, GREEN), ...all(RIM, BLUE), ...all([...SMASHED, PICK, FIRST], YELLOW), ...all(Object.values(COMBOS), PINK),
+      ...all(BONK, RED), ...all(DODGE, GREEN), ...all(RIM, BLUE), ...all([...SMASHED, PICK, FIRST, SOAR], YELLOW), ...all(Object.values(COMBOS), PINK),
       ...PATHS.filter(Boolean).map(([text, paint]) => [text, SIZE, paint]),
     ],
     combo(stars) {

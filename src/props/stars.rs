@@ -9,6 +9,8 @@ use std::f32::consts::TAU;
 // Metres from the player's middle that a star is caught at: a base and some more for every metre a second
 const REACH: f32 = 1.8;
 const REACH_SPEED: f32 = 0.035;
+// And some more on wings, high over them
+const REACH_SOARING: f32 = 1.4;
 const TOUCH: f32 = 0.7;
 const PULL: Tune = Tune::new(3.0, 1.0);
 const LONGEST_PULL: f32 = 0.22;
@@ -85,7 +87,7 @@ impl Stars {
     }
 
     // `pos` is the player's middle
-    pub fn step(&mut self, pos: Vec3, dt: f32, fx: &mut Fx) {
+    pub fn step(&mut self, pos: Vec3, soaring: bool, dt: f32, fx: &mut Fx) {
         if dt <= 0.0 {
             return;
         }
@@ -94,7 +96,7 @@ impl Stars {
         let vel = (pos - self.player) / dt;
         let vel = if vel.length_squared() < 1e4 { vel } else { Vec3::ZERO };
         self.player = pos;
-        let reach = REACH + REACH_SPEED * vel.length();
+        let reach = REACH + REACH_SPEED * vel.length() + if soaring { REACH_SOARING } else { 0.0 };
         for (i, (spot, taken)) in self.spots.iter().zip(&mut self.taken).enumerate() {
             // Against the whole way it moved this frame, so a long frame cannot jump over a star
             let back = (pos - spot.pos).dot(vel) / vel.length_squared().max(1.0);
@@ -222,7 +224,7 @@ mod tests {
             let mut fx = Fx::default();
             let mut t = 0.0;
             while t < 3.0 {
-                stars.step(Vec3::new(0.0, 0.0, -35.0 * t), dt, &mut fx);
+                stars.step(Vec3::new(0.0, 0.0, -35.0 * t), false, dt, &mut fx);
                 t += dt;
             }
             assert_eq!(stars.count, 10);

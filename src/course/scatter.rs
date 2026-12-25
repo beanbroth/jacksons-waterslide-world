@@ -38,6 +38,11 @@ const LEAD_FROM: f32 = -0.25;
 const LEAD_STARS: usize = 5;
 const ARC_STARS: usize = 9;
 const AFTER_STARS: usize = 2;
+// Levels with wings come once in this many, from the first. They cost a share of the stars on the way to a share of the
+// slide, so that a fair rider has them by the middle
+const WINGS_EVERY: u32 = 3;
+const WINGS_BY: f32 = 0.42;
+const WINGS_COST: f32 = 0.6;
 // Tilted further than this, a stack would topple
 const STEEPEST_STACK: f32 = 0.14;
 
@@ -57,6 +62,17 @@ pub fn fill(course: &mut Course, rng: Rng) {
     stars.retain(|s| props.iter().all(|p| p.pos.distance_squared(s.pos) > 1.4));
     stars.truncate(MOST_WITH_FORKS);
     (course.stars, course.props, course.boosts, course.leaps) = (stars, props, boosts, leaps);
+    course.wings = wings(course);
+}
+
+fn wings(course: &Course) -> Option<u32> {
+    if course.level % WINGS_EVERY != 1 {
+        return None;
+    }
+    // Riders see one branch of a fork, so its stars count for less
+    let worth = |at: f32| 1.0 / course.lanes.iter().filter(|l| at >= l.start && at < l.start + l.len() * l.scale).count().max(1) as f32;
+    let seen: f32 = course.stars.iter().map(|s| course.distance(s.spot)).filter(|at| *at < course.length * WINGS_BY).map(worth).sum();
+    Some((seen * WINGS_COST / 5.0).round().max(1.0) as u32 * 5)
 }
 
 struct Scatter<'a> {

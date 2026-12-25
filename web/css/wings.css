@@ -1,0 +1,20 @@
+.wings { display: flex; align-items: center; gap: 0.6rem; margin-top: -0.3rem; transform-origin: left center; }
+.wings > .icon { font-size: 2.3rem; color: var(--white); stroke: var(--line); stroke-width: 36; paint-order: stroke; stroke-linejoin: round; overflow: visible; }
+.wings > .track { width: 7.4rem; height: 1.3rem; border-radius: 0.65rem; background: var(--well); box-shadow: 0 0 0 0.25rem var(--line); overflow: hidden; }
+.wings i { display: block; height: 100%; background: linear-gradient(#ffe57f 45%, var(--yellow) 45%); transform: translateX(-100%); }
+.wings.low i { background: var(--orange); }
+
+/* Over the far end of the road, under the bar at the top */
+.ready { position: absolute; left: 0; right: 0; top: calc(var(--top) + 5rem); display: flex; justify-content: center; transition: opacity 0.18s, transform 0.18s; }
+.ready.gone { opacity: 0; transform: scale(1.5); }
+#hud .btn.soar { --face: var(--yellow); --lip: var(--yellow-lip); --drop: 0.8rem; --thick: 0.4rem; pointer-events: auto; touch-action: none; gap: 1.2rem; min-height: 7.6rem; padding: 0 1.8rem; border-radius: 2.2rem; font-size: 5.2rem; letter-spacing: 0.2rem; }
+#hud .ready.gone .btn { pointer-events: none; }
+.btn.soar > .icon { font-size: 4.4rem; color: var(--white); stroke: var(--line); stroke-width: 26; paint-order: stroke; stroke-linejoin: round; overflow: visible; animation: flap 0.42s ease-in-out infinite alternate; }
+.btn.soar > .icon:first-child { scale: -1 1; }
+.btn.soar::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: 0 0 0 0.6rem rgb(255 232 140 / 0.9); animation: ring 0.85s ease-out infinite; }
+.btn.soar::after { inset: -1.6rem; }
+@keyframes flap { from { rotate: 10deg; } to { rotate: -16deg; } }
+@keyframes ring { from { transform: scale(1); opacity: 1; } to { transform: scale(1.18, 1.45); opacity: 0; } }
+@media (max-height: 480px) { .ready { top: calc(var(--top) + 3.6rem); } #hud .btn.soar { min-height: 6.2rem; font-size: 4rem; } .btn.soar > .icon { font-size: 3.2rem; } }
+@media (max-aspect-ratio: 1/1) { .ready { top: 20%; } #hud .btn.soar { min-height: 8.8rem; font-size: 6rem; } .btn.soar > .icon { font-size: 5rem; } }
+@media (prefers-reduced-motion: reduce) { .btn.soar > .icon, .btn.soar::before { animation: none; } }

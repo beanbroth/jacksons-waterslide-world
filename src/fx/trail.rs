@@ -25,9 +25,9 @@ const DRIP: f32 = 0.6;
 
 #[derive(Default)]
 pub(super) struct Carry {
-    spray: f32,
-    jet: f32,
-    carve: f32,
+    pub spray: f32,
+    pub jet: f32,
+    pub carve: f32,
     pub style: f32,
 }
 
@@ -57,7 +57,7 @@ impl Fx {
         self.trail.vel = rider.vel;
         self.trail.clock += dt;
         // Sideways moves are the rider's own: the camera only drifts after them
-        self.particles.drift = if matches!(rider.mode, Mode::Slide | Mode::Rim) { rider.along * rider.speed } else { rider.vel };
+        self.particles.drift = if matches!(rider.mode, Mode::Slide | Mode::Rim | Mode::Soar) { rider.along * rider.speed } else { rider.vel };
         self.spray.step(course, dt);
         match (before, rider.mode) {
             (Mode::Slide, Mode::Fly) => {
@@ -66,9 +66,14 @@ impl Fx {
                     self.slow(SLOW_MOTION);
                 }
             }
+            (Mode::Slide | Mode::Fly | Mode::Rim, Mode::Soar) => self.sprout(rider),
+            (Mode::Soar, Mode::Fly) => self.moult(rider),
             (Mode::Slide, Mode::Rim) => self.launch(rider.ground, rider.up, rider.vel, self.trail.soaked * 0.6),
-            (Mode::Fly | Mode::Rim, Mode::Slide) => {
-                let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0) * if before == Mode::Rim { 0.6 } else { 1.0 };
+            (Mode::Fly | Mode::Rim | Mode::Soar, Mode::Slide) => {
+                if before == Mode::Soar {
+                    self.moult(rider);
+                }
+                let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0) * if before == Mode::Fly { 1.0 } else { 0.6 };
                 self.crown(course, rider.spot, rider.speed, rider.drift, strength * rider.wet);
                 self.wake.ring(rider, strength * rider.wet);
                 self.shake.kick(Vec3::new(-0.05, 0.0, 0.0) * strength);
@@ -98,7 +103,9 @@ impl Fx {
             let from = rider.pos + beside - ahead * self.rng.range(-0.5, BODY);
             self.jet(from, rider.vel);
         }
-        if rider.mode == Mode::Slide {
+        if rider.mode == Mode::Soar {
+            self.glide_on(course, rider, dt);
+        } else if rider.mode == Mode::Slide {
             // Half of the water comes with cruising and the rest only with a boost
             let flow = 0.5 * ramp(4.0, CRUISING, speed) + 0.5 * ramp(CRUISING, BOOSTED, speed);
             self.trail.soaked = rider.wet;

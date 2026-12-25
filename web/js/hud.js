@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { keep, save } from './save.js';
 import { BLUE, GREEN, ORANGE, RED, YELLOW } from './sticker.js';
 import { calls } from './calls.js';
+import { wings } from './wings.js';
 import { prepare, shout } from './words.js';
 
 const PLACES = ['', 'ST', 'ND', 'RD', 'TH', 'TH', 'TH'];
@@ -35,8 +36,8 @@ export function hudScreen(air) {
   const name = el('div', 'intro', el('div', 'chip', el('b'), el('span')));
   const hint = el('div', 'hint', el('span', 'key', icon('left')), el('div', 'hand', icon('hand')), el('span', 'key right', icon('left')));
   const fork = el('div', 'fork', el('span', 'arrow', icon('left')), el('span', 'arrow right', icon('left')));
-  const slot = el('div', 'call');
-  const root = el('section', 'screen', el('div', 'hud-left in-top', badge, purse), track, stop, slot, name, hint, fork);
+  const slot = el('div', 'call'), power = wings(() => live);
+  const root = el('section', 'screen', el('div', 'hud-left in-top', badge, purse, power.meter), track, stop, slot, name, hint, fork, power.big);
   root.id = 'hud';
   root.hidden = true;
   document.getElementById('ui').prepend(root);
@@ -141,6 +142,7 @@ export function hudScreen(air) {
       hint.classList.remove('gone');
       prepare([...Object.entries(NUMBERS).map(([text, paint]) => [text, NUMBER_SIZE, paint]), ['GO!', GO_SIZE, GREEN], ['SPLASH!', SPLASH_SIZE, BLUE], ...say.words]);
       say.reset();
+      power.reset();
       enterAll(root);
     },
     close() {
@@ -157,6 +159,7 @@ export function hudScreen(air) {
       }
       stepPlace(dt);
       stepPlus(dt);
+      power.step(dt);
       say.step(dt);
       if (forking > 0 && (forking -= dt) <= 0) fork.hidden = true;
       if (save.steered || hud.phase !== PHASE.Run) return;
