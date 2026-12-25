@@ -13,7 +13,7 @@ use glam::{Affine3A, Mat3, Quat, Vec3};
 const RIDER: f32 = 0.65;
 const REST: f32 = 0.18;
 // Metres between two things that still counts as touching
-const TOUCHING: f32 = 0.35;
+const TOUCHING: f32 = 0.5;
 // Seconds before a knock reaches the next thing in a stack
 const RIPPLE: (f32, f32) = (0.03, 0.09);
 const LASTS: (f32, f32) = (1.8, 3.2);
@@ -118,13 +118,13 @@ impl Smash {
             .map(|(i, p)| {
                 let f = course.frame(p.spot);
                 let up = f.normal(p.spot.x);
-                // Faces the riders coming at it
+                // Faces the riders coming at it. `yaw` is a heading in the world, the slide's own plus a little
                 let out = (-f.tangent).reject_from_normalized(up).normalize_or(Vec3::Z);
                 let stand = Quat::from_mat3(&Mat3::from_cols(up.cross(out), up, out));
                 Prop {
                     kind: p.kind,
                     middle: p.pos + up * TOYS[p.kind as usize].middle * p.scale,
-                    turn: stand * Quat::from_rotation_y(p.yaw),
+                    turn: stand * Quat::from_rotation_y(p.yaw - f.tangent.x.atan2(f.tangent.z)),
                     up,
                     scale: p.scale,
                     lane: p.spot.lane,

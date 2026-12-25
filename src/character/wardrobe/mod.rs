@@ -63,7 +63,7 @@ impl Default for Outfit {
         Self {
             items: [0, 1, 0, 0, 0, 0, 0, 0],
             colors: COLORS.map(|pair| pair.map(Rgb::hex)),
-            skin: Rgb::hex(0xf6c49a),
+            skin: Rgb::hex(0xffcf3f),
         }
     }
 }
@@ -117,7 +117,7 @@ fn strip(mesh: &mut MeshData) {
 
 impl Wardrobe {
     pub fn new(meshes: &mut Meshes) -> Self {
-        let mut add = |build: fn(&mut Builder)| {
+        let mut add = |build: &dyn Fn(&mut Builder)| {
             let mut b = Builder::new();
             build(&mut b);
             let mut mesh = b.done();
@@ -130,22 +130,27 @@ impl Wardrobe {
             Model { mesh: meshes.add(mesh), bounds: (middle, reach) }
         };
         Self {
-            head: add(body::head),
-            limb: add(body::limb),
-            faces: faces::FACES.iter().map(|f| add(f.1)).collect(),
-            hair: hair::HAIR.iter().map(|h| add(h.1)).collect(),
-            tucked: hair::TUCKS.iter().map(|t| add(*t)).collect(),
-            hats: hats::HATS.iter().map(|h| add(h.1)).collect(),
-            propeller: add(hats::propeller),
-            shirts: shirts::SHIRTS.iter().map(|s| add(s.torso)).collect(),
-            sleeves: sleeves::SLEEVES.iter().map(|s| add(s.0)).collect(),
-            legs: pants::PANTS.iter().map(|p| add(p.leg)).collect(),
-            waists: pants::WAISTS.iter().map(|w| add(*w)).collect(),
-            shoes: shoes::SHOES.iter().map(|s| add(s.build)).collect(),
-            fin: add(shoes::fin),
-            backs: backs::BACKS.iter().map(|b| add(b.build)).collect(),
-            straps: add(backs::straps),
-            trails: trails::TRAILS.iter().map(|t| add(t.1)).collect(),
+            head: add(&|b| body::head(b, body::SKIN)),
+            limb: add(&body::limb),
+            faces: (0..faces::FACES.len()).map(|i| add(&|b| {
+                faces::FACES[i].1(b);
+                if faces::with_head(i) {
+                    body::head(b, body::FACE_SKIN);
+                }
+            })).collect(),
+            hair: hair::HAIR.iter().map(|h| add(&h.1)).collect(),
+            tucked: hair::TUCKS.iter().map(|t| add(t)).collect(),
+            hats: hats::HATS.iter().map(|h| add(&h.1)).collect(),
+            propeller: add(&hats::propeller),
+            shirts: shirts::SHIRTS.iter().map(|s| add(&s.torso)).collect(),
+            sleeves: sleeves::SLEEVES.iter().map(|s| add(&s.0)).collect(),
+            legs: pants::PANTS.iter().map(|p| add(&p.leg)).collect(),
+            waists: pants::WAISTS.iter().map(|w| add(w)).collect(),
+            shoes: shoes::SHOES.iter().map(|s| add(&s.build)).collect(),
+            fin: add(&shoes::fin),
+            backs: backs::BACKS.iter().map(|b| add(&b.build)).collect(),
+            straps: add(&backs::straps),
+            trails: trails::TRAILS.iter().map(|t| add(&t.1)).collect(),
         }
     }
 
@@ -170,7 +175,6 @@ impl Wardrobe {
 
     pub fn draw(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {
         let [torso, head, right_arm, _, right_leg, left_leg] = parts;
-        self.head(outfit, head, queue);
         self.face(outfit, head, queue);
         self.hair(outfit, head, queue);
         self.hat(outfit, head, queue);
@@ -195,8 +199,14 @@ impl Wardrobe {
     }
 
     fn face(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {
-        let face = &self.faces[outfit.item(Wear::Face, self.faces.len())];
-        self.put(face, *head, outfit.colors[Wear::Face as usize], queue);
+        let face = outfit.item(Wear::Face, self.faces.len());
+        let dye = if faces::with_head(face) {
+            Dye::MainSkin
+        } else {
+            self.head(outfit, head, queue);
+            Dye::Both
+        };
+        self.put(&self.faces[face], *head, outfit.tints(Wear::Face, dye), queue);
     }
 
     fn hair(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {
@@ -255,8 +265,11 @@ impl Wardrobe {
 
     fn shoes(&self, outfit: &Outfit, leg: &Affine3A, queue: &mut Queue) {
         let item = outfit.item(Wear::Shoes, self.shoes.len());
+        if item == 0 {
+            return;
+        }
         let shoe = &shoes::SHOES[item];
-        self.put(&self.shoes[item], *leg, outfit.tints(Wear::Shoes, shoe.dye), queue);
+        self.put(&self.shoes[item], *leg, outfit.colors[Wear::Shoes as usize], queue);
         if shoe.fins {
             self.put(&self.fin, motion::fin(leg), outfit.colors[Wear::Shoes as usize], queue);
         }

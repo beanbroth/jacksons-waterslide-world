@@ -7,7 +7,7 @@ mod styles;
 mod trail;
 mod wake;
 
-pub use particles::{Burst, Look, Particles};
+pub use particles::{Look, Particles};
 pub use shake::Shake;
 
 use crate::core::{Rng, Spring, Tune};
@@ -31,6 +31,8 @@ pub struct Fx {
     pub shake: Shake,
     pub events: Events,
     pub rng: Rng,
+    // The way the camera looks
+    pub looking: Vec3,
     // Seconds of near-frozen time left, after a big hit
     stop: f32,
     stop_rest: f32,
@@ -51,6 +53,7 @@ impl Default for Fx {
             events: Events::default(),
             rush: Rush::new(&mut rng),
             rng,
+            looking: Vec3::NEG_Z,
             stop: 0.0,
             stop_rest: 0.0,
             slow: 0.0,

@@ -27,7 +27,7 @@ impl PropKind {
         match self {
             PropKind::Ring => (1.2, 0.4),
             PropKind::Pin => (0.45, 1.2),
-            PropKind::Barrel => (0.9, 1.1),
+            PropKind::Barrel => (0.9, 1.06),
             _ => (1.0, 1.0),
         }
     }

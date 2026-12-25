@@ -1,0 +1,49 @@
+#hud > * { pointer-events: none; }
+#hud.covered { visibility: hidden; }
+.hud-left { position: absolute; left: var(--left); top: var(--top); display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
+.badge { min-width: 7rem; height: 5rem; padding: 0 1rem; display: flex; align-items: baseline; justify-content: center; border-radius: var(--r-button); background: var(--dark); box-shadow: 0 0.4rem 0 var(--line), 0 0 0 0.3rem var(--line), 0 0.4rem 0 0.3rem var(--line); font: 400 4.2rem/5rem 'Lilita One', sans-serif; }
+.badge > b { font-weight: 400; }
+.badge > small { font-size: 2rem; }
+.badge[data-place='1'] { background: var(--yellow); color: var(--line); box-shadow: 0 0.4rem 0 var(--yellow-lip), 0 0 0 0.3rem var(--line), 0 0.4rem 0 0.3rem var(--line); }
+.badge[data-place='2'] { background: #dfe6f2; color: var(--line); box-shadow: 0 0.4rem 0 #a3adc2, 0 0 0 0.3rem var(--line), 0 0.4rem 0 0.3rem var(--line); }
+.badge[data-place='3'] { background: #ff9a4d; color: var(--line); box-shadow: 0 0.4rem 0 #c0632a, 0 0 0 0.3rem var(--line), 0 0.4rem 0 0.3rem var(--line); }
+.counter { display: flex; align-items: center; gap: 0.6rem; font: 400 3rem/1 'Lilita One', sans-serif; transform-origin: left center; }
+
+.progress { --ends: calc(max(var(--left), var(--right)) + 9.4rem); position: absolute; top: calc(var(--top) + 0.9rem); left: 50%; width: min(100vw - 2 * var(--ends), 44rem); margin-left: calc(min(100vw - 2 * var(--ends), 44rem) / -2); height: 2rem; }
+.progress > .track { position: absolute; inset: 0.3rem 0; border-radius: 0.7rem; background: var(--well); box-shadow: 0 0 0 0.25rem var(--line); overflow: hidden; }
+.progress .fill { position: absolute; inset: 0; background: linear-gradient(#5fd0ff 45%, #2fb4ff 45%); transform: translateX(-100%); }
+.progress > .icon { position: absolute; right: -1.7rem; top: -0.8rem; font-size: 2.8rem; color: var(--white); stroke: var(--line); stroke-width: 36; paint-order: stroke; stroke-linejoin: round; overflow: visible; }
+.progress > .run { position: absolute; inset: 0; }
+.dot { position: absolute; left: -1.3rem; top: -0.3rem; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--orange); box-shadow: inset 0 0 0 0.35rem var(--white), 0 0 0 0.25rem var(--line), 0 0.3rem 0 0.25rem var(--line); }
+
+#hud > .icon-btn { position: absolute; top: var(--top); right: var(--right); pointer-events: auto; font-size: 2.4rem; }
+
+.intro { position: absolute; left: 0; right: 0; top: calc(var(--top) + 5.2rem); display: flex; justify-content: center; transition: opacity 0.25s, transform 0.25s; }
+.intro > .chip { height: 4.4rem; padding: 0 1.8rem; gap: 1.2rem; font-size: 2.6rem; }
+.intro b { font-weight: 400; }
+.intro span { color: var(--yellow); }
+@media (max-aspect-ratio: 1/1) { .intro { top: 18%; } }
+@media (max-height: 480px) { .intro { top: calc(var(--top) + 4.2rem); } .intro > .chip { height: 3.4rem; font-size: 1.9rem; } }
+.gone { opacity: 0; transform: scale(0.8); }
+
+.plus { position: absolute; left: 0; top: 0; color: var(--yellow); font-size: 2.6rem; }
+
+.hint { position: absolute; left: 50%; bottom: 8%; display: flex; align-items: center; gap: 3.4rem; margin-left: -11rem; width: 22rem; justify-content: center; transition: opacity 0.25s, transform 0.25s; }
+.hint .key { width: 4.4rem; height: 4.4rem; --drop: 0.4rem; font-size: 2rem; animation: tap 1.6s infinite; }
+.hint .key.right { animation-delay: -0.8s; }
+.right > .icon { transform: scaleX(-1); }
+.hand { font-size: 4.4rem; animation: swipe 1.6s ease-in-out infinite; }
+.hand > .icon { stroke: var(--line); stroke-width: 26; paint-order: stroke; stroke-linejoin: round; overflow: visible; }
+@keyframes swipe { 0%, 100% { transform: translateX(3.2rem) rotate(8deg); } 50% { transform: translateX(-3.2rem) rotate(-8deg); } }
+@keyframes tap { 0%, 30%, 100% { --press: 0; background: var(--white); } 50%, 80% { --press: 1; background: var(--yellow); } }
+
+.fork { position: absolute; left: 0; right: 0; top: 26%; display: flex; justify-content: center; align-items: center; gap: 1.6rem; }
+.fork > .big { font-size: 2.8rem; }
+.arrow { font-size: 3.4rem; color: var(--yellow); animation: beckon 0.5s ease-in-out infinite alternate; }
+.arrow > .icon { stroke: var(--line); stroke-width: 34; paint-order: stroke; stroke-linejoin: round; overflow: visible; }
+.arrow.right { animation-name: beckon-right; }
+@keyframes beckon { to { transform: translateX(-1rem); } }
+@keyframes beckon-right { to { transform: translateX(1rem); } }
+
+
+@media (prefers-reduced-motion: reduce) { .hint *, .arrow { animation: none; } }

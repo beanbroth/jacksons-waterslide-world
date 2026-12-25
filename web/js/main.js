@@ -1,9 +1,25 @@
+import { volumes } from './audio.js';
 import { app, frame, hud, load } from './bridge.js';
+import { attach, tick } from './feel.js';
+import { add, onArrive, push, race, show, top, where } from './flow.js';
+import { hudScreen } from './hud.js';
 import { listen } from './input.js';
-import { measure, ratio } from './quality.js';
 import './lost.js';
+import { listenKeys } from './keys.js';
+import { download, loaded, loading, sorry } from './loading.js';
+import { pause } from './pause.js';
+import { measure, ratio } from './quality.js';
+import { results } from './results.js';
+import { save } from './save.js';
+import { settings } from './settings.js';
+import { stage } from './stage.js';
+import { FONT } from './sticker.js';
+import { title } from './title.js';
+import { dress, wardrobe } from './wardrobe.js';
 
+const LONGEST_FRAME = 0.1;
 const canvas = document.getElementById('view');
+const air = document.getElementById('air');
 
 function fit() {
   canvas.width = Math.round(innerWidth * ratio());
@@ -11,30 +27,70 @@ function fit() {
   app.resize(canvas.width, canvas.height);
 }
 
-function show(screen) {
-  if (screen === 'title') app.title();
-  if (screen === 'wardrobe') app.wardrobe();
-}
+function begin() {
+  listen(canvas);
+  stage(canvas);
+  attach();
+  fit();
+  addEventListener('resize', fit);
+  volumes(save.music, save.sounds);
+  app.shake(save.shake);
+  dress();
 
-function race(level) {
-  app.start(level);
+  const display = hudScreen(air);
+  add('title', title());
+  add('wardrobe', wardrobe(air));
+  add('settings', settings(() => { dress(); show('title'); }));
+  add('pause', pause());
+  add('results', results(air));
+  onArrive((place, level) => place === 'race' ? display.open(level) : display.close());
+
+  const rest = () => { if (where() === 'race' && !top()) push('pause'); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) rest(); });
+  listenKeys(code => {
+    if (!top()) return rest();
+    if (code === 'Escape' || top().root.id === 'pause') top().back?.();
+  });
+  return display;
 }
 
 // Runs ahead without waiting for the screen, for tools/shot.mjs
 function skip(seconds) {
-  for (let t = 0; t < seconds; t += 1 / 60) frame(1 / 60);
+  for (let t = 0; t < seconds; t += 1 / 60) step(1 / 60);
 }
 
-await load(canvas);
-listen(canvas);
-fit();
-addEventListener('resize', fit);
-let last = performance.now();
-requestAnimationFrame(function tick(now) {
-  const dt = (now - last) / 1000;
-  if (measure(dt)) fit();
-  frame(Math.min(dt, 0.1));
+let display = null, last = performance.now();
+
+function step(dt) {
+  if (display) {
+    frame(dt);
+    display.step(dt);
+  }
+  tick(dt);
+}
+
+requestAnimationFrame(function loop(now) {
+  const dt = Math.min((now - last) / 1000, LONGEST_FRAME);
+  if (display && measure((now - last) / 1000)) fit();
   last = now;
-  requestAnimationFrame(tick);
+  step(dt);
+  requestAnimationFrame(loop);
 });
-window.game = { ready: true, show, race, skip, hud, app };
+
+try {
+  await document.fonts.load(`40px ${FONT}`).catch(() => {});
+  loading();
+  if (!document.createElement('canvas').getContext('webgl2')) {
+    sorry("This browser can't draw the slides. Try a newer one, or another phone or computer!");
+  } else {
+    await load(canvas, download(new URL('../pkg/waterslide_bg.wasm', import.meta.url)));
+    display = begin();
+    show('title');
+    loaded();
+    window.game = { ready: true, show, race, skip, hud, app };
+    if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js');
+  }
+} catch (error) {
+  sorry("Something went wrong. Check the internet and load the page again!");
+  throw error;
+}

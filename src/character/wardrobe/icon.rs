@@ -12,7 +12,7 @@ use std::f32::consts::PI;
 const FOV: f32 = 0.42;
 // Room left round the item
 const MARGIN: f32 = 1.08;
-const SKIN: Rgb = Rgb::hex(0xf6c49a);
+const SKIN: Rgb = Rgb::hex(0xffcf3f);
 
 // Looks at a ball of `reach` round `middle`, both in studs, from a turn and a height in radians
 fn frame(at: &Affine3A, middle: Vec3, reach: f32, turn: f32, high: f32) -> View {
@@ -51,7 +51,6 @@ impl Wardrobe {
         let [torso, head, _, _, right_leg, left_leg] = &parts;
         let at = |wear: Wear| slot == wear as usize;
         if at(Wear::Face) {
-            self.head(&outfit, head, queue);
             self.face(&outfit, head, queue);
             frame(head, Vec3::ZERO, 0.82, 0.3, 0.1)
         } else if at(Wear::Hair) {
@@ -81,9 +80,14 @@ impl Wardrobe {
             let skirt = PANTS[outfit.item(Wear::Pants, PANTS.len())].waist.skirt();
             frame(torso, Vec3::new(0.0, -1.84, 0.0), if skirt { 1.62 } else { 1.36 }, 0.5, 0.18)
         } else if at(Wear::Shoes) {
-            self.shoes(&outfit, right_leg, queue);
-            self.shoes(&outfit, left_leg, queue);
-            let (long, reach) = if SHOES[outfit.item(Wear::Shoes, SHOES.len())].fins { (0.55, 1.5) } else { (0.2, 1.12) };
+            let shoe = outfit.item(Wear::Shoes, SHOES.len());
+            for leg in [right_leg, left_leg] {
+                if shoe == 0 {
+                    self.put(&self.limb, *leg, [SKIN; 2], queue);
+                }
+                self.shoes(&outfit, leg, queue);
+            }
+            let (long, reach) = if SHOES[shoe].fins { (0.55, 1.5) } else { (0.2, 1.12) };
             frame(torso, Vec3::new(0.0, -2.6, long), reach, 0.62, 0.42)
         } else if at(Wear::Back) {
             // Turned round, so the sun is on the side that shows

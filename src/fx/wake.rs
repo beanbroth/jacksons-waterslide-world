@@ -16,6 +16,8 @@ struct Puff {
     across: f32,
     pos: Vec3,
     normal: Vec3,
+    // Radius of the slide's walls where it lies
+    radius: f32,
     age: f32,
     life: f32,
     size: f32,
@@ -44,8 +46,9 @@ impl Wake {
                 across,
                 pos: Vec3::ZERO,
                 normal: Vec3::Y,
+                radius: 1.0,
                 age: 0.0,
-                life: rng.range(0.4, 0.7),
+                life: rng.range(0.25, 0.45),
                 size: size * rng.range(0.8, 1.25),
                 turn: rng.range(0.0, 6.0),
                 alpha,
@@ -65,7 +68,8 @@ impl Wake {
             let edge = f.half_width();
             p.spot = Spot { x: (spot.x + p.across * dt).clamp(-edge, edge), ..spot };
             p.normal = f.normal(p.spot.x);
-            p.pos = f.point(p.spot.x) + p.normal * LIFT;
+            p.pos = f.point(p.spot.x);
+            p.radius = f.radius;
             p.age < p.life
         });
     }
@@ -78,7 +82,9 @@ impl Wake {
             if seen > 0.01 {
                 let size = p.size * mix(0.35, 1.0, 1.0 - (1.0 - t) * (1.0 - t));
                 let color = WHITE.alpha((255.0 * seen) as u8);
-                queue.sprites.push(Sprite::flat(SpriteShape::Foam, p.pos, size, p.normal, p.turn, color));
+                // The hollow slide rises round a flat sprite, more the bigger it is
+                let at = p.pos + p.normal * (LIFT + size * size / (2.0 * p.radius));
+                queue.sprites.push(Sprite::flat(SpriteShape::Foam, at, size, p.normal, p.turn, color));
             }
         }
     }

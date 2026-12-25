@@ -93,6 +93,7 @@ const TWINKLE: Look = Look {
     drag: 1.0,
     ..Look::PLAIN
 };
+const SURGE: Look = Look { colors: &[WHITE.alpha(150)], size: (0.2, 0.5), ..FOAM };
 const PUFF: Look = Look { size: (0.3, 0.6), life: (0.25, 0.5), grow: (0.4, 1.0), drag: 3.0, gravity: -1.0, ..FOAM };
 const JET: Look = Look {
     shape: SpriteShape::Streak,
@@ -148,9 +149,9 @@ impl Fx {
             let vel = carry + side * way * (1.3 - lean) * 9.0 * strength + rise + ahead * self.rng.signed() * 4.0;
             let from = at + side * way * 0.4 + ahead * self.rng.signed() * 0.9;
             self.particles.add(&Look { size: (0.07, 0.2), ..DROP }, from, vel, &mut self.rng);
-            if self.rng.chance(0.5) {
+            if self.rng.chance(0.3) {
                 let slower = carry + (vel - carry) * 0.55;
-                self.particles.add(&Look { size: (0.3, 0.75), ..FOAM }, from, slower, &mut self.rng);
+                self.particles.add(&SURGE, from, slower, &mut self.rng);
             }
         }
         self.shake.kick(Vec3::new(-0.05, 0.0, 0.0) * strength);
@@ -189,8 +190,9 @@ impl Fx {
             let ring = Look { size: (1.0, 1.2), life: (0.25, 0.3), ..SHOCK };
             self.particles.flat(&ring, ahead, at, vel * (0.98 - 0.14 * i as f32), &mut self.rng);
         }
-        for i in 0..34 {
-            let turn = Vec2::from_angle(i as f32 / 34.0 * TAU) * self.rng.range(0.5, 1.1);
+        for i in 0..28 {
+            // Wide of the rider, who stays in view through it
+            let turn = Vec2::from_angle(i as f32 / 28.0 * TAU) * self.rng.range(1.1, 1.5);
             self.jet(at + a * turn.x + b * turn.y, vel);
         }
         self.shake.kick(Vec3::new(0.035, 0.0, 0.0));
