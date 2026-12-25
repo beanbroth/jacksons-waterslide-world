@@ -32,7 +32,7 @@ void main() {
     float cut = (exp(-arm * arm) + 0.5 * (1.0 - smoothstep(0.0, reach, abs(vWake.x))))
         * smoothstep(-0.8, 0.4, vWake.y) * exp(-max(vWake.y, 0.0) * 0.16) * uWake.w;
     float run = lines.x * 0.55 + fast.x * 0.45;
-    float foam = smoothstep(0.58, 0.76, run + max(band, 0.0) * 0.12 + cut * 0.2) * (0.3 + 0.7 * smoothstep(0.3, 0.7, fast.x));
+    float foam = smoothstep(0.6, 0.77, run + max(band, 0.0) * 0.12 + cut * 0.2) * (0.3 + 0.7 * smoothstep(0.3, 0.7, fast.x));
     foam *= wet * (1.0 - smoothstep(25.0, 110.0, far) * 0.65);
     vec3 white = uAmbientUp.rgb * 0.8 + uSunColor.rgb * (0.3 + 0.4 * shadow);
     white = mix(vec3(dot(white, vec3(0.2, 0.6, 0.2))), white, 0.35);
