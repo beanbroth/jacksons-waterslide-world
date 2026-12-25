@@ -4,6 +4,7 @@ use glam::{Quat, Vec3};
 use std::f32::consts::FRAC_PI_2;
 
 pub const SKIN: Paint = Paint::A.gloss(0.25);
+pub const FACE_SKIN: Paint = Paint::B.gloss(0.25);
 const EDGE: f32 = 0.09;
 
 // A little inside the parts' boxes, so neighbours show a seam and clothes have room
@@ -66,14 +67,14 @@ pub fn wrap(b: &mut Builder, ring: &Ring, bottom: f32, bands: &[(Paint, f32, f32
     hoop(b, ring, &walls.iter().map(|(p, w)| (*p, w.as_slice())).collect::<Vec<_>>());
 }
 
-pub fn head(b: &mut Builder) {
+pub fn head(b: &mut Builder, skin: Paint) {
     let bevel = |i: usize| {
         let turn = i as f32 / 3.0 * FRAC_PI_2;
         (HEAD_ROUND * (turn.sin() - 1.0), HEAD - HEAD_ROUND * (1.0 - turn.cos()))
     };
     let low = (0..=3).map(|i| (bevel(i).0, -bevel(i).1));
     let profile: Vec<(f32, f32)> = low.chain((0..=3).rev().map(bevel)).collect();
-    loft(b, &head_ring(16), &[(SKIN, &profile)]);
+    loft(b, &head_ring(16), &[(skin, &profile)]);
 }
 
 pub fn limb(b: &mut Builder) {

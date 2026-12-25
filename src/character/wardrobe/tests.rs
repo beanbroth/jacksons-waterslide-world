@@ -76,7 +76,8 @@ fn everything_can_be_worn_and_pictured() {
             assert!(view.eye.is_finite() && view.eye.distance(view.target) > 0.1, "{slot} {item}");
         }
     }
-    assert!(drawn(&wardrobe, &meshes, &Outfit::default()).0 < 2_500);
+    let (triangles, instances) = drawn(&wardrobe, &meshes, &Outfit::default());
+    assert!(triangles < 1_800 && instances <= 8, "{triangles} in {instances}");
 }
 
 #[test]
@@ -86,23 +87,28 @@ fn the_crowd_is_varied_but_shares_few_meshes() {
     let mut queue = Queue::new(meshes.0.len());
     let mut looks = BTreeSet::new();
     let mut triangles = 0;
+    let mut instances = 0;
     for seed in 0..CROWD {
         let outfit = wardrobe.random(seed);
         assert_eq!(outfit, wardrobe.random(seed));
         assert!(outfit.items.iter().zip(counts).all(|(item, count)| (*item as usize) < count));
         looks.insert(outfit.items);
-        triangles += drawn(&wardrobe, &meshes, &outfit).0;
+        let cost = drawn(&wardrobe, &meshes, &outfit);
+        triangles += cost.0;
+        instances += cost.1;
+        assert!(cost.1 <= 14, "seed {seed}: {}", cost.1);
         wardrobe.draw(&outfit, &Pose::default().solve(Affine3A::IDENTITY), &mut queue);
     }
     assert!(looks.len() > 200);
-    assert!(triangles / (CROWD as usize) < 2_700);
+    assert!(triangles / (CROWD as usize) < 2_300);
+    assert!(instances / (CROWD as usize) <= 11);
     assert!(queue.buckets.iter().filter(|b| !b.is_empty()).count() <= 32);
 }
 
 #[test]
 fn names_and_defaults_point_at_the_right_items() {
     assert_eq!(hats::HATS[hats::PROPELLED].0.name, "PROPELLER CAP");
-    assert!([hair::HAIR[0].0, hats::HATS[0].0, backs::BACKS[0].item].iter().all(|i| i.name == "NONE"));
+    assert!([hair::HAIR[0].0, hats::HATS[0].0, shoes::SHOES[0].item, backs::BACKS[0].item].iter().all(|i| i.name == "NONE"));
     let start = Outfit::default();
     let worn = [faces::FACES[0].0, hair::HAIR[1].0, shirts::SHIRTS[0].item, pants::PANTS[0].item, trails::TRAILS[0].0];
     for (slot, item) in [Wear::Face, Wear::Hair, Wear::Shirt, Wear::Pants, Wear::Trail].into_iter().zip(worn) {

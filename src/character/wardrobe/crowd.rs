@@ -14,9 +14,9 @@ const HAIRDO: [&str; 4] = ["TOUSLED", "BOWL CUT", "SPIKES", "BUNCHES"];
 const SHIRT: [&str; 4] = ["SWIM TOP", "NO SHIRT", "STAR TEE", "LIFE VEST"];
 const SHORTS: [&str; 3] = ["SWIM TRUNKS", "POLKA DOTS", "BOARD SHORTS"];
 const FACE: [&str; 3] = ["SMILE", "BIG GRIN", "COOL SHADES"];
-const FEET: [&str; 2] = ["BARE FEET", "FLIPPERS"];
+const FEET: [&str; 2] = ["NONE", "FLIPPERS"];
 const HAT_ODDS: f32 = 0.55;
-const FLIPPER_ODDS: f32 = 0.35;
+const FLIPPER_ODDS: f32 = 0.2;
 
 pub const SKINS: [u32; 8] = [0xffd9b8, 0xf6c49a, 0xeab083, 0xd19463, 0xb0733f, 0x8c5630, 0x6b3f24, 0xffd45c];
 const LOCKS: [u32; 9] = [0x2b1b16, 0x4a2a1c, 0x7a4522, 0xb5652a, 0xf2c14e, 0xffe08a, 0xd9482b, 0x3a3f52, 0xff6fb5];
@@ -45,7 +45,10 @@ pub fn dress(seed: u32) -> Outfit {
     let [top, trim, legs, hem] = PALETTES[rng.below(PALETTES.len())];
     let [hat, badge, ..] = PALETTES[rng.below(PALETTES.len())];
     let hatted = rng.chance(HAT_ODDS);
-    let shoes = FEET[rng.chance(FLIPPER_ODDS) as usize];
+    let flippers = rng.chance(FLIPPER_ODDS);
+    let shoes = FEET[flippers as usize];
+    // Flippers and patterned shorts are drawn in more pieces than the rest, so nobody has both
+    let shorts = if flippers { SHORTS[0] } else { names[4] };
 
     let mut outfit = Outfit::default();
     let mut wear = |slot: Wear, item: u8, own: &[u32], a: u32, b: u32| {
@@ -62,7 +65,7 @@ pub fn dress(seed: u32) -> Outfit {
     let own = matches!(names[2], "RUBBER DUCK" | "TRAFFIC CONE");
     wear(Wear::Hat, hat_item, if own { HATS[hat_item as usize].0.colors } else { &[] }, hat, badge);
     wear(Wear::Shirt, named(SHIRTS, |s| &s.item, names[3]), &[], top, trim);
-    wear(Wear::Pants, named(PANTS, |p| &p.item, names[4]), &[], legs, hem);
+    wear(Wear::Pants, named(PANTS, |p| &p.item, shorts), &[], legs, hem);
     wear(Wear::Shoes, named(SHOES, |s| &s.item, shoes), &[], hat, badge);
     wear(Wear::Back, 0, &[], top, trim);
     wear(Wear::Trail, 0, &[0x2fb4ff], 0, 0xffffff);
