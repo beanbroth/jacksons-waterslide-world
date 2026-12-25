@@ -191,6 +191,10 @@ impl Wardrobe {
         catalog::json()
     }
 
+    pub fn cast(&self) -> String {
+        cast::json()
+    }
+
     // One of the crowd. The same seed is always the same person
     pub fn random(&self, seed: u32) -> Outfit {
         crowd::dress(seed)

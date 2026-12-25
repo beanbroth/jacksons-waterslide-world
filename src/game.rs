@@ -61,6 +61,8 @@ pub struct Game {
     pub hud: Hud,
     pub fx: Fx,
     pub outfit: Outfit,
+    // Who the player is, if not someone of their own
+    pub who: Option<Cast>,
     pub wardrobe: Wardrobe,
     pub steering: Input,
     pub paused: bool,
@@ -111,6 +113,7 @@ impl Game {
             hud: Hud::default(),
             fx: Fx::default(),
             outfit: Outfit::default(),
+            who: None,
             wardrobe: Wardrobe::new(meshes),
             steering: Input::default(),
             paused: false,
@@ -147,7 +150,7 @@ impl Game {
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
         self.player.player = true;
-        self.crowd.reset(&self.course, &self.wardrobe);
+        self.crowd.reset(&self.course, &self.wardrobe, self.who);
         self.stars.reset(&self.course);
         self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
@@ -224,6 +227,7 @@ impl Game {
         self.clock += real;
         let dt = self.fx.step(real);
         self.world.step(self.player.pos, &mut self.fx.strikes, dt);
+        self.puppet.size = self.shown().size;
         let view = match self.screen {
             Screen::Race => {
                 self.race(dt);
@@ -365,8 +369,8 @@ impl Game {
     }
 
     // Whatever is on the back makes way for the wings
-    fn worn(&self) -> Outfit {
-        let mut outfit = self.outfit;
+    fn shown(&self) -> Outfit {
+        let mut outfit = if self.screen == Screen::Intro { self.dash } else { self.outfit };
         if self.wings.out() {
             outfit.items[Wear::Back as usize] = 0;
         }
@@ -451,8 +455,7 @@ impl Game {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         queue.staged = self.staged();
         self.world.draw(view, &self.wardrobe, queue);
-        let outfit = if self.screen == Screen::Intro { &self.dash } else { &self.worn() };
-        self.wardrobe.draw(outfit, self.puppet.parts(), queue);
+        self.wardrobe.draw(&self.shown(), self.puppet.parts(), queue);
         self.wings.draw(self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if !queue.staged {

@@ -33,7 +33,7 @@ fn everyone_falls_to_the_bottom() {
             let mut player = Rider::new(&course, Spot { lane, s: course.lanes[lane].len() - 30.0, x: 0.0 });
             player.player = true;
             let mut crowd = Crowd::new(&mut meshes);
-            crowd.reset(&course, &crate::character::Wardrobe::new(&mut Meshes::default()));
+            crowd.reset(&course, &crate::character::Wardrobe::new(&mut Meshes::default()), None);
             crowd.huddle(&course, &player);
             let mut fx = Fx::default();
             let (mut time, mut fell, mut landed) = (0.0, None, None);

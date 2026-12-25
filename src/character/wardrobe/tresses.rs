@@ -5,7 +5,7 @@ use crate::render::{Builder, Paint};
 use glam::{Affine3A, Vec3};
 use std::f32::consts::{PI, TAU};
 
-const SHINE: Paint = STRANDS.gloss(0.55);
+const SHINE: Paint = STRANDS.gloss(0.35);
 const UNDER: Rgb = Rgb::hex(0xa8a8b0);
 
 // Hair long enough to hang off the head. It is hinged there and drawn apart, so it can lie along the body in any pose

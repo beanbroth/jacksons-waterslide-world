@@ -1,20 +1,18 @@
 import { Spring, wake } from './feel.js';
 
 const FILL = [1.6, 1];
-const GONE = [3, 1];
 // Roughly the wasm's size, only to pace the bar
-const EXPECTED = 1_000_000;
+const EXPECTED = 1_100_000;
 
-const root = document.getElementById('loading');
-const fill = root.querySelector('.loading-bar i');
+const root = document.querySelector('#intro .loading-bar');
+const fill = root.firstElementChild;
 const bar = new Spring(FILL);
-let share = 0.05, over = false;
+let share = 0.05;
 
 export function loading() {
   wake(dt => {
-    bar.step(share, dt);
-    fill.style.transform = `translateX(${(Math.min(bar.value, 1) - 1) * 100}%)`;
-    return over;
+    fill.style.transform = `translateX(${(Math.min(bar.step(share, dt), 1) - 1) * 100}%)`;
+    return !root.isConnected;
   });
 }
 
@@ -32,21 +30,19 @@ export async function download(url) {
   return new Response(counted, { headers: { 'content-type': 'application/wasm' } });
 }
 
-export function loaded() {
+// Fills the bar up, takes it away and calls `gone`
+export function loaded(gone) {
   share = 1;
-  const shown = new Spring(GONE, 1);
-  wake(dt => {
-    if (bar.value < 0.97) return false;
-    root.style.opacity = Math.max(0, shown.step(0, Math.min(dt, 1 / 30)));
-    if (shown.value > 0.01) return false;
-    over = true;
+  wake(() => {
+    if (root.isConnected && bar.value < 0.97) return false;
     root.remove();
+    gone();
     return true;
   });
 }
 
 export function sorry(text) {
-  root.querySelector('.loading-bar').hidden = true;
+  root.hidden = true;
   const words = document.getElementById('sorry');
   words.textContent = text;
   words.hidden = false;
