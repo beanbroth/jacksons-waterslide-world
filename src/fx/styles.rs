@@ -10,9 +10,9 @@ use std::f32::consts::TAU;
 
 // Particles a second at full speed, in the order of the wardrobe's trails: WATER, BUBBLES, STARS, RAINBOW, HEARTS,
 // CONFETTI, SNOW, FIRE
-const RATES: [f32; 8] = [24.0, 60.0, 50.0, 120.0, 44.0, 100.0, 100.0, 130.0];
+const RATES: [f32; 8] = [12.0, 60.0, 50.0, 120.0, 44.0, 100.0, 100.0, 130.0];
 
-const MIST: Look = Look { colors: &[WHITE.alpha(110)], size: (0.25, 0.5), life: (0.3, 0.5), ..FOAM };
+const MIST: Look = Look { colors: &[WHITE.alpha(90)], size: (0.12, 0.26), life: (0.25, 0.45), ..FOAM };
 const BUBBLE: Look = Look {
     shape: SpriteShape::Bubble,
     colors: &[Rgb::hex(0xe8fbff), Rgb::hex(0xc9f2ff), Rgb::hex(0xffe3f7)],
