@@ -1,12 +1,11 @@
 use super::catalog::{Item, item};
-use super::kit::{HEAD, Ring, Sheet, arc, bend, heart, loft, plate, round, sides, smooth, star, tube, turned, v};
+use super::kit::{HEAD, LIFT, Ring, Sheet, arc, bend, heart, loft, plate, round, sides, smooth, star, tube, turned, v};
 use crate::core::Rgb;
 use crate::core::color::WHITE;
 use crate::render::{Builder, Paint};
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::FRAC_PI_2;
 
-const LIFT: f32 = 0.012;
 const EYE: (f32, f32) = (0.2, 0.09);
 const EYES: (f32, f32) = (0.085, 0.14);
 const LINE: f32 = 0.062;
@@ -179,7 +178,7 @@ fn shades(b: &mut Builder) {
         loft(b, &ring, &[(ACCENT.gloss(0.6), &[(0.03, 0.0), (0.03, 0.06), (0.0, 0.075)]), (gloss, &[(0.0, 0.075), (-0.03, 0.08)])]);
         b.paint(PLAIN);
         b.at(turned(0.225 * s, 0.09, 0.565, Quat::from_rotation_y(0.2 * s)));
-        let shine = [v(-0.12, -0.02), v(-0.05, 0.075), v(0.0, 0.075), v(-0.1, -0.075)].map(|p| p.extend(0.09));
+        let shine = [v(-0.12, -0.02), v(-0.05, 0.075), v(0.0, 0.075), v(-0.1, -0.075)].map(|p| p.extend(0.097));
         b.flat_polygon(&[shine[0], shine[3], shine[2], shine[1]]);
         plate(b.paint(ACCENT.gloss(0.6)).at(turned(0.585 * s, 0.13, 0.17, Quat::IDENTITY)), Vec3::new(0.06, 0.07, 0.62), 0.02);
     });
@@ -276,7 +275,7 @@ fn robot(b: &mut Builder) {
         glow.boxy(b, i as f32 * 0.1, -0.2, 0.055, if i == 0 { 0.17 } else { 0.11 });
     }
     b.paint(MAIN);
-    let spring = bend(Vec3::new(0.0, 0.58, 0.0), Vec3::new(0.0, 0.7, 0.0), Vec3::new(0.0, 0.82, 0.0), (0.035, 0.035), 1);
+    let spring = bend(Vec3::new(0.0, 0.58, 0.0), Vec3::new(0.0, 0.66, 0.0), Vec3::new(0.0, 0.74, 0.0), (0.035, 0.035), 1);
     tube(b, &spring, 6);
-    b.paint(ACCENT.glow(0.7)).move_to(0.0, 0.86, 0.0).ellipsoid(Vec3::splat(0.08), 8);
+    b.paint(ACCENT.glow(0.7)).move_to(0.0, 0.78, 0.0).ellipsoid(Vec3::splat(0.08), 8);
 }

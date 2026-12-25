@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, bend, chip, drum, hoop, loft, plate, sculpt, sides, star, tube, turned, v};
+use super::kit::{LIFT, Ring, Sheet, bend, chip, drum, hoop, loft, plate, round, sculpt, sides, star, tube, turned, v};
 use crate::core::color::{STEEL, WHITE};
 use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
@@ -63,7 +63,7 @@ pub fn straps(b: &mut Builder) {
     b.paint(TRIM);
     sides(|s| {
         plate(b.move_to(0.56 * s, 0.4, 0.51), Vec3::new(0.24, 1.16, 0.08), 0.03);
-        plate(b.move_to(0.56 * s, 1.0, 0.0), Vec3::new(0.24, 0.08, 1.1), 0.03);
+        plate(b.move_to(0.56 * s, 1.035, -0.03), Vec3::new(0.24, 0.1, 1.16), 0.03);
         plate(b.at(turned(0.72 * s, -0.24, 0.5, Quat::from_rotation_z(0.75 * s))), Vec3::new(0.2, 0.46, 0.07), 0.03);
     });
     b.at(Affine3A::IDENTITY);
@@ -104,7 +104,7 @@ fn backpack(b: &mut Builder) {
     chip(b.move_to(0.0, 0.42, BACK - 0.72), Vec3::new(1.36, 0.5, 0.16), 0.07);
     b.paint(Paint::fixed(WHITE).gloss(0.4));
     b.at(Affine3A::IDENTITY);
-    let front = Sheet::flat(turned(0.0, -0.36, BACK - 0.88, Quat::from_rotation_y(PI)), 0.012);
+    let front = Sheet::flat(turned(0.0, -0.36, BACK - 0.88, Quat::from_rotation_y(PI)), LIFT);
     front.fan(b, &star(0.0, 0.0, 0.24, 5, 0.52));
     chip(b.paint(METAL).move_to(0.0, 0.2, BACK - 0.81), Vec3::new(0.22, 0.14, 0.06), 0.025);
     b.at(Affine3A::IDENTITY).paint(TRIM);
@@ -139,7 +139,7 @@ fn surfboard(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
     b.paint(TRIM.gloss(0.9));
     for turn in [0.0, PI] {
-        let sheet = Sheet::flat(lean * Affine3A::from_rotation_y(turn) * Affine3A::from_translation(Vec3::Z * 0.075), 0.008);
+        let sheet = Sheet::flat(lean * Affine3A::from_rotation_y(turn) * Affine3A::from_translation(Vec3::Z * 0.075), LIFT);
         sheet.boxy(b, 0.0, 0.0, 0.14, 2.9);
         for y in [0.62, 0.42, -0.72] {
             sheet.strip(b, 2, &|t| {
@@ -156,7 +156,7 @@ fn surfboard(b: &mut Builder) {
 
 fn sack(b: &mut Builder) {
     // Presents peep out of the top
-    let gifts = [(-0.34, 0.98, 0.5, 0.35, TRIM), (0.3, 1.06, 0.46, -0.3, Paint::fixed(Rgb::hex(0x35b34a)).gloss(0.35))];
+    let gifts = [(-0.34, 1.02, 0.5, 0.35, TRIM), (0.3, 1.06, 0.46, -0.3, Paint::fixed(Rgb::hex(0x35b34a)).gloss(0.35))];
     for (x, y, size, turn, paint) in gifts {
         let at = turned(x, y, BACK - 0.62, Quat::from_rotation_z(turn) * Quat::from_rotation_y(turn));
         chip(b.paint(paint).at(at), Vec3::splat(size), 0.05);
@@ -257,15 +257,14 @@ fn butterfly(b: &mut Builder) {
     }
     b.paint(TRIM);
     for (x, y, size) in [(1.26, 1.04, 0.15), (0.96, 0.62, 0.11), (0.72, -0.72, 0.14)] {
-        b.move_to(x, y, 0.0).ellipsoid(Vec3::new(size, size, 0.075), 7);
+        b.extrude(&round(x, y, (size, size), 10), 0.15, 0.0);
     }
-    b.at(Affine3A::IDENTITY);
 }
 
 fn feathers(b: &mut Builder) {
-    let plume = |b: &mut Builder, from: Vec2, to: Vec2, wide: f32| {
+    let plume = |b: &mut Builder, from: Vec2, to: Vec2, wide: f32, fat: f32| {
         let way = to - from;
-        b.at(Affine3A::from_translation(from.extend(0.0)) * Affine3A::from_rotation_z(way.to_angle() - FRAC_PI_2) * Affine3A::from_scale(Vec3::new(1.0, 1.0, 0.3)));
+        b.at(Affine3A::from_translation(from.extend(0.0)) * Affine3A::from_rotation_z(way.to_angle() - FRAC_PI_2) * Affine3A::from_scale(Vec3::new(1.0, 1.0, fat)));
         let long = way.length();
         tube(b, &[(Vec3::ZERO, wide * 0.5), (Vec3::Y * long * 0.45, wide), (Vec3::Y * long * 0.85, wide * 0.75)], 5);
         b.at(Affine3A::IDENTITY);
@@ -275,14 +274,14 @@ fn feathers(b: &mut Builder) {
         let t = i as f32 / 6.0;
         let from = v(0.12 + 1.0 * t, 0.12 + 0.62 * t);
         let to = from + Vec2::from_angle(mix(-1.62, 0.25, t.powf(1.3))) * mix(0.85, 1.05, t);
-        plume(b, from, to, 0.2);
+        plume(b, from, to, 0.2, 0.3);
     }
     b.paint(Paint::B.gloss(0.2));
     for i in 0..5 {
         let t = i as f32 / 4.0;
         let from = v(0.12 + 0.92 * t, 0.2 + 0.62 * t);
         let to = from + Vec2::from_angle(mix(-1.5, -0.1, t)) * mix(0.42, 0.46, t);
-        plume(b, from, to, 0.21);
+        plume(b, from, to, 0.21, 0.6);
     }
     b.paint(Paint::A.gloss(0.2));
     tube(b, &[(Vec3::new(0.0, 0.06, 0.0), 0.12), (Vec3::new(0.5, 0.56, 0.0), 0.16), (Vec3::new(1.04, 0.88, 0.0), 0.13), (Vec3::new(1.3, 0.92, 0.0), 0.06)], 6);
@@ -313,7 +312,7 @@ fn dragon(b: &mut Builder) {
     let at = |p: Vec2| p.extend(0.0);
     tube(b, &[(at(root), 0.13), (at(v(0.52, 0.46)), 0.11), (at(wrist), 0.12)], 6);
     for tip in tips {
-        tube(b, &[(at(wrist), 0.085), (at(wrist.lerp(tip, 0.5) + v(0.02, 0.05)), 0.055), (at(tip), 0.0)], 5);
+        tube(b, &[(at(wrist), 0.085), (at(wrist.lerp(tip, 0.5) + v(0.02, 0.05)), 0.06), (at(tip), 0.035)], 5);
     }
     tube(b, &[(at(wrist), 0.09), (at(wrist + v(0.05, 0.3)), 0.0)], 5);
 }
