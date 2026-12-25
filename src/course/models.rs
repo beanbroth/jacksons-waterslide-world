@@ -46,10 +46,10 @@ impl Models {
         };
         Self {
             tube: make(&|b| {
-                b.lathe(&[(1.0, 0.0), (1.0, 1.0)], 10);
+                b.lathe(&[(1.0, 0.0), (1.0, 1.0)], 8);
             }),
             collar: make(&|b| {
-                b.lathe(&[(1.0, 0.0), (1.4, 0.15), (1.4, 0.85), (1.0, 1.0)], 10);
+                b.lathe(&[(1.35, 0.0), (1.35, 0.85), (1.0, 1.0)], 8);
             }),
             beam: make(&|b| {
                 b.block(Vec3::ONE, 0.0, 0);
@@ -73,8 +73,8 @@ impl Models {
             arch: make(&|b| hoop(b, ARCH_HALF, 4.1, 0.42, 11)),
             disc: make(&|b| {
                 b.at(Affine3A::from_rotation_x(PI * 0.5));
-                b.paint(Paint::A.gloss(0.7)).cylinder(DISC, DISC, 0.5, 0.1, 24);
-                b.paint(Paint::B.gloss(0.7)).torus(DISC + 0.05, 0.3, 24, 6);
+                b.paint(Paint::A.gloss(0.7)).cylinder(DISC, DISC, 0.5, 0.0, 24);
+                b.paint(Paint::B.gloss(0.7)).torus(DISC + 0.05, 0.3, 24, 5);
             }),
             star: make(&|b| {
                 let outline: Vec<Vec2> =

@@ -9,7 +9,7 @@ use glam::{Affine3A, Mat3, Quat, Vec3};
 use std::f32::consts::PI;
 
 const FAR: f32 = 260.0;
-const PAD_FAR: f32 = 160.0;
+const SMALL_FAR: f32 = 150.0;
 const PAD_CHEVRONS: usize = 3;
 const PAD_BLUE: Rgb = Rgb::hex(0x0b2f8a);
 const PAD_DIM: Rgb = Rgb::hex(0x1a7dff);
@@ -27,6 +27,16 @@ pub struct Part {
     pub at: Affine3A,
     pub a: Rgb,
     pub b: Rgb,
+    // Too small to see from further than this
+    pub far: f32,
+}
+
+impl Part {
+    pub fn draw(&self, eye: Vec3, queue: &mut Queue) {
+        if Vec3::from(self.at.translation).distance_squared(eye) < self.far * self.far {
+            queue.push(self.mesh, self.at, self.a, self.b);
+        }
+    }
 }
 
 struct Sign {
@@ -79,7 +89,7 @@ impl Furniture {
         }));
 
         let top = course.lanes[0].frames[0];
-        self.still.push(Part { mesh: self.models.deck, at: Affine3A::from_mat3_translation(standing(&top), top.pos), a: GATE_BLUE, b: STEEL });
+        self.still.push(Part { mesh: self.models.deck, at: Affine3A::from_mat3_translation(standing(&top), top.pos), a: GATE_BLUE, b: STEEL, far: FAR });
         self.gate(&course.lanes[0].frame(16.0));
         for lane in &course.lanes {
             for f in [lane.frames[0], lane.frames[lane.frames.len() - 1]].iter().filter(|f| f.ridge > 0.0) {
@@ -103,7 +113,7 @@ impl Furniture {
 
     fn gate(&mut self, f: &Frame) {
         let fit = Mat3::from_diagonal(Vec3::new((f.half_width() + 0.1) / GATE_HALF, 1.0, 1.0));
-        self.still.push(Part { mesh: self.models.gate, at: Affine3A::from_mat3_translation(standing(f) * fit, f.pos), a: GATE_BLUE, b: WHITE });
+        self.still.push(Part { mesh: self.models.gate, at: Affine3A::from_mat3_translation(standing(f) * fit, f.pos), a: GATE_BLUE, b: WHITE, far: FAR });
     }
 
     fn arch(&mut self, f: &Frame, flavor: Flavor) {
@@ -116,7 +126,7 @@ impl Furniture {
         };
         let at = Affine3A::from_mat3_translation(standing(f), f.pos);
         let fit = Affine3A::from_scale(Vec3::new((f.half_width() - 0.3) / ARCH_HALF, 1.0, 1.0));
-        self.still.push(Part { mesh: m.arch, at: at * fit, a: color, b: WHITE });
+        self.still.push(Part { mesh: m.arch, at: at * fit, a: color, b: WHITE, far: FAR });
         self.signs.push(Sign { at, symbol, color, disc, ink });
     }
 
@@ -130,7 +140,7 @@ impl Furniture {
                 let out = -bend.signum();
                 let facing = Mat3::from_rotation_y(-out * 0.4 + if out > 0.0 { PI } else { 0.0 }) * 0.85;
                 let foot = f.point(out * f.half_width()) + f.right * out * 0.3;
-                self.still.push(Part { mesh: self.models.board, at: Affine3A::from_mat3_translation(standing(&f) * facing, foot), a: WHITE, b: GATE_BLUE });
+                self.still.push(Part { mesh: self.models.board, at: Affine3A::from_mat3_translation(standing(&f) * facing, foot), a: WHITE, b: GATE_BLUE, far: SMALL_FAR });
             }
             s += BOARDS_APART;
         }
@@ -141,7 +151,7 @@ impl Furniture {
         for lane in 1..f.lanes as usize {
             let x = lane as f32 * f.lane_width() - f.half_width();
             let at = Affine3A::from_mat3_translation(standing(f), f.point(x));
-            self.still.push(Part { mesh: self.models.nose, at, a: TRIM, b: TRIM });
+            self.still.push(Part { mesh: self.models.nose, at, a: TRIM, b: TRIM, far: SMALL_FAR });
         }
     }
 
@@ -153,7 +163,7 @@ impl Furniture {
                 let foot = f.point(side * f.half_width()) + f.right * side * 0.12;
                 let lean = Mat3::from_rotation_z(-side * 0.18);
                 let at = Affine3A::from_mat3_translation(standing(&f) * lean, foot);
-                self.still.push(Part { mesh: self.models.pole, at, a: MARKER_YELLOW, b: INK });
+                self.still.push(Part { mesh: self.models.pole, at, a: MARKER_YELLOW, b: INK, far: SMALL_FAR });
                 self.flags.push((at, if i % 2 == 0 { MARKER_YELLOW } else { GATE_BLUE }));
             }
         }
@@ -166,17 +176,15 @@ impl Furniture {
     pub fn draw(&self, eye: Vec3, queue: &mut Queue) {
         self.pillars.draw(eye, queue);
         let near = |at: &Affine3A, far: f32| Vec3::from(at.translation).distance_squared(eye) < far * far;
-        for part in self.still.iter().filter(|p| near(&p.at, FAR)) {
-            queue.push(part.mesh, part.at, part.a, part.b);
-        }
-        for (i, (at, color)) in self.flags.iter().enumerate().filter(|(_, f)| near(&f.0, PAD_FAR)) {
+        self.still.iter().for_each(|p| p.draw(eye, queue));
+        for (i, (at, color)) in self.flags.iter().enumerate().filter(|(_, f)| near(&f.0, SMALL_FAR)) {
             let flap = PI * 0.5 + 0.35 * wave(self.clock * 1.7 + i as f32 * 0.23) + 0.12 * wave(self.clock * 4.1 + i as f32 * 0.4);
             queue.push(self.models.flag, *at * Affine3A::from_rotation_y(flap), *color, *color);
         }
         for (i, sign) in self.signs.iter().enumerate().filter(|(_, s)| near(&s.at, FAR)) {
             self.sign(sign, i as f32 * 0.37, queue);
         }
-        for pad in self.pads.iter().filter(|p| near(p, PAD_FAR)) {
+        for pad in self.pads.iter().filter(|p| near(p, SMALL_FAR)) {
             queue.push(self.models.plate, *pad, PAD_BLUE, WHITE);
             for i in 0..PAD_CHEVRONS {
                 let beat = (wave(self.clock * 1.5 - i as f32 * 0.2) * 0.5 + 0.5).powi(2);

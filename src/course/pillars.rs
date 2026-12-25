@@ -6,14 +6,14 @@ use super::section::THICK;
 use super::{Course, Frame};
 use crate::core::Rgb;
 use crate::core::color::STEEL;
-use crate::render::Queue;
+use crate::render::{MeshId, Queue};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 
 const APART: f32 = 23.0;
 const FOOT: f32 = -4.0;
 const FAR: f32 = 260.0;
-// Joints and braces are too small to see from further than this
-const DETAIL_FAR: f32 = 120.0;
+const CRADLE_FAR: f32 = 150.0;
+const JOINT_FAR: f32 = 90.0;
 const MARGIN: f32 = 1.0;
 const BEAM: f32 = 0.45;
 const BAY: f32 = 15.0;
@@ -25,7 +25,6 @@ const SHIFTS: [f32; 7] = [0.0, 3.0, -3.0, 6.0, -6.0, 8.0, -8.0];
 struct Pillar {
     top: Vec3,
     from: usize,
-    details: usize,
     to: usize,
 }
 
@@ -94,52 +93,46 @@ impl Pillars {
         let under = f.pos - f.up * (THICK + BEAM * 0.5);
         let wide = 2.0 * (f.flat + 0.5);
         let deep = legs.iter().flatten().map(|leg| leg.radius * 2.5).fold(0.0, f32::max);
-        self.add(models.beam, Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, deep)), under), JOINT_STEEL);
+        self.add(models.beam, Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, deep)), under), JOINT_STEEL, FAR);
         for (side, half_turn) in [(1.0, 0.0), (-1.0, std::f32::consts::PI)] {
             let at = Affine3A::from_mat3_translation(turned * Mat3::from_rotation_y(half_turn), f.pos + f.right * f.flat * side);
-            self.add(models.rib, at, JOINT_STEEL);
+            self.add(models.rib, at, JOINT_STEEL, CRADLE_FAR);
         }
         for leg in legs.iter().flatten() {
-            self.add(models.tube, rod(leg.top, leg.foot, leg.radius), STEEL);
+            self.add(models.tube, rod(leg.top, leg.foot, leg.radius), STEEL, f32::MAX);
             // A sleeve at the waterline
-            self.add(models.collar, rod(leg.at(1.6), leg.at(-1.0), leg.radius * 1.3), JOINT_STEEL);
+            self.add(models.collar, rod(leg.at(1.6), leg.at(-1.0), leg.radius * 1.3), JOINT_STEEL, CRADLE_FAR);
         }
 
-        let details = self.parts.len();
         for bay in 1..BAYS {
             let y = f.pos.y - bay as f32 * BAY + BAY - 4.0;
             if y < 6.0 {
                 break;
             }
             for leg in legs.iter().flatten() {
-                self.add(models.collar, rod(leg.at(y + 0.4), leg.at(y - 0.4), leg.radius), JOINT_STEEL);
+                self.add(models.collar, rod(leg.at(y + 0.4), leg.at(y - 0.4), leg.radius), JOINT_STEEL, JOINT_FAR);
             }
             if let [Some(a), Some(b)] = legs {
-                self.add(models.tube, rod(a.at(y), b.at(y), 0.16), STEEL);
+                self.add(models.tube, rod(a.at(y), b.at(y), 0.16), STEEL, JOINT_FAR);
                 let low = y - BAY;
                 if bay < 3 && low > 4.0 {
-                    self.add(models.tube, rod(a.at(y), b.at(low), 0.13), STEEL);
-                    self.add(models.tube, rod(b.at(y), a.at(low), 0.13), STEEL);
+                    self.add(models.tube, rod(a.at(y), b.at(low), 0.13), STEEL, JOINT_FAR);
+                    self.add(models.tube, rod(b.at(y), a.at(low), 0.13), STEEL, JOINT_FAR);
                 }
             }
         }
-        self.pillars.push(Pillar { top: f.pos, from, details, to: self.parts.len() });
+        self.pillars.push(Pillar { top: f.pos, from, to: self.parts.len() });
     }
 
-    fn add(&mut self, mesh: crate::render::MeshId, at: Affine3A, tint: Rgb) {
-        self.parts.push(Part { mesh, at, a: tint, b: tint });
+    fn add(&mut self, mesh: MeshId, at: Affine3A, tint: Rgb, far: f32) {
+        self.parts.push(Part { mesh, at, a: tint, b: tint, far });
     }
 
     pub fn draw(&self, eye: Vec3, queue: &mut Queue) {
         for p in &self.pillars {
             let nearest = p.top.with_y(eye.y.min(p.top.y));
-            let far = nearest.distance_squared(eye);
-            if far > FAR * FAR {
-                continue;
-            }
-            let to = if far > DETAIL_FAR * DETAIL_FAR { p.details } else { p.to };
-            for part in self.parts.get(p.from..to).unwrap_or_default() {
-                queue.push(part.mesh, part.at, part.a, part.b);
+            if nearest.distance_squared(eye) < FAR * FAR {
+                self.parts.get(p.from..p.to).unwrap_or_default().iter().for_each(|part| part.draw(eye, queue));
             }
         }
     }
