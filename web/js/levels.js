@@ -38,7 +38,7 @@ export function levels() {
   const grid = el('div', 'levels');
   const back = () => { play('click'); pop(); };
   const root = el('section', 'screen wash middle',
-    el('div', 'panel sheet picker in-bottom',
+    el('div', 'panel sheet picker snowy in-bottom',
       el('div', 'row head', el('h2', 'title', 'PICK A SLIDE'), iconButton('tight', 'close', 'Close', back)), grid));
   return {
     root,

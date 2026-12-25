@@ -1,6 +1,6 @@
 use super::models::{Kind, Models};
 use super::piece::Piece;
-use super::{Scene, Theme};
+use super::{Ground, Scene, Theme};
 use crate::core::{Rgb, color::WHITE, mix, ramp, wave};
 use crate::render::{Library, Meshes, Queue, Slot, Sprite, SpriteShape, View};
 use glam::{Affine3A, Quat, Vec3};
@@ -56,6 +56,7 @@ pub fn theme() -> Theme {
         night: 0.35,
         snow: 0.5,
         haze: 0.006,
+        ground: Ground::Sea,
     }
 }
 

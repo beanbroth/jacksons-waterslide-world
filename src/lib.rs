@@ -76,6 +76,7 @@ impl App {
         self.renderer.set_slide(slide);
         self.renderer.set_hills(&self.game.world.hills);
         self.renderer.set_lagoon(self.game.course.pool, LAGOON);
+        self.renderer.set_land(&self.game.world.land);
     }
 
     // Called by web/js/quality.js. `shadow` is texels across the shadow map, 0 for none

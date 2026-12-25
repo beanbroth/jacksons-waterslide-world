@@ -1,7 +1,7 @@
-.picker { width: min(100%, 84rem); max-height: min(100%, 60rem); padding: 1.6rem 0 0; gap: 0; overflow: hidden; }
+.picker { width: min(100%, 84rem); max-height: min(100%, 60rem); padding: 1.6rem 0 0; gap: 0; }
 .picker > .head { flex: none; justify-content: space-between; padding: 0 2rem 1.4rem; }
 .sheet.picker h2 { margin: 0; }
-.levels { flex: 0 1 auto; min-height: 0; padding: 0.8rem 2rem 2.4rem; display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: max-content; gap: 1.8rem 1.4rem; scroll-padding: 1.4rem; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise) transparent; }
+.levels { flex: 0 1 auto; min-height: 0; padding: 0.8rem 2rem 2.4rem; border-radius: 0 0 var(--r-sheet) var(--r-sheet); display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: max-content; gap: 1.8rem 1.4rem; scroll-padding: 1.4rem; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise) transparent; }
 .btn.level { --thick: 0.3rem; --drop: 0.5rem; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 0; min-width: 0; padding: 0; touch-action: pan-y; }
 .level > .scene { position: relative; display: block; aspect-ratio: 8 / 5; border-radius: var(--r-button) var(--r-button) 0 0; background: linear-gradient(#8fcdf5, #ffe3f1); overflow: hidden; pointer-events: none; }
 .scene > img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -18,6 +18,7 @@
 .shut .icon { position: absolute; inset: 0; margin: auto; font-size: 3.2rem; color: var(--soft); }
 .shut b { opacity: 0.6; }
 
+@media (max-aspect-ratio: 1/1) { .levels { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 640px) {
   .levels { grid-template-columns: repeat(2, 1fr); padding: 0.8rem 1.6rem 2rem; }
   .picker > .head { padding: 0 1.6rem 1.2rem; }

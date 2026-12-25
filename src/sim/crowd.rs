@@ -390,6 +390,11 @@ impl Crowd {
         out.extend(self.others.iter().filter(near).map(|o| (o.rider.pos, o.rider.vel)));
     }
 
+    // Everyone, with whether each is on the slide
+    pub fn riders(&self) -> impl Iterator<Item = (&Rider, bool)> {
+        self.others.iter().map(|o| (&o.rider, !o.parked))
+    }
+
     // Moves the bodies, once a frame
     pub fn pose(&mut self, eye: Vec3, dt: f32) {
         for o in self.others.iter_mut().filter(|o| !o.parked) {
@@ -475,12 +480,5 @@ impl Other {
         let tilt = Quat::from_rotation_z(0.06 * wave(clock * 0.9 + r.twist));
         let sit = Vec3::Y * (RING_SEAT - RING_DROP);
         Affine3A::from_translation(self.loose.value) * r.root() * Affine3A::from_rotation_translation(tilt * spin, sit)
-    }
-}
-
-#[cfg(test)]
-impl Crowd {
-    pub fn riders(&self) -> impl Iterator<Item = (&Rider, bool)> {
-        self.others.iter().map(|o| (&o.rider, o.parked))
     }
 }

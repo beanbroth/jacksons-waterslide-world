@@ -8,7 +8,8 @@ const LIGHT: &str = include_str!("shaders/light.glsl");
 pub const NOISE_UNIT: u32 = 0;
 pub const SHADOW_UNIT: u32 = 1;
 pub const CLOUD_UNIT: u32 = 2;
-const SAMPLERS: [(&str, u32); 3] = [("uNoise", NOISE_UNIT), ("uShadowMap", SHADOW_UNIT), ("uClouds", CLOUD_UNIT)];
+pub const LAND_UNIT: u32 = 3;
+const SAMPLERS: [(&str, u32); 4] = [("uNoise", NOISE_UNIT), ("uShadowMap", SHADOW_UNIT), ("uClouds", CLOUD_UNIT), ("uLand", LAND_UNIT)];
 
 pub struct Pending {
     name: &'static str,

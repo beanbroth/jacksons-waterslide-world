@@ -249,17 +249,17 @@ fn the_crowd_races() {
             crowd.step(&course, &mut player, dt, &mut fx);
             fx.step(dt);
             last.resize(crowd.riders().count(), (Vec3::ZERO, Vec3::ZERO, f32::MIN));
-            for ((rider, parked), last) in crowd.riders().zip(&mut last) {
+            for ((rider, there), last) in crowd.riders().zip(&mut last) {
                 let at = rider.distance(&course);
-                let fresh = parked || at - last.2 > 60.0;
+                let fresh = !there || at - last.2 > 60.0;
                 let off = (rider.pos - last.0 - rider.vel * dt).length().min((rider.pos - last.0 - last.1 * dt).length());
                 assert!(off < POP || fresh, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
                 *last = (rider.pos, rider.vel, at);
             }
-            for (rider, _) in crowd.riders().filter(|(r, parked)| !parked && r.mode == Mode::Slide) {
+            for (rider, _) in crowd.riders().filter(|(r, there)| *there && r.mode == Mode::Slide) {
                 (wet, slid) = (wet + rider.wet, slid + 1.0);
             }
-            flying = flying.max(crowd.riders().filter(|(r, parked)| !parked && r.mode == Mode::Fly && r.pos.distance(player.pos) < 25.0).count());
+            flying = flying.max(crowd.riders().filter(|(r, there)| *there && r.mode == Mode::Fly && r.pos.distance(player.pos) < 25.0).count());
             let view = camera.follow(&course, &player, 1.78, time, &Default::default(), dt);
             if let Some(last) = eye {
                 let step = view.eye.distance(last);

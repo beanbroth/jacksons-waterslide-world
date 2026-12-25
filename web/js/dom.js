@@ -27,6 +27,8 @@ export function logo() {
   return element;
 }
 
+export const lights = () => el('div', 'lights');
+
 export const star = className => el('i', 'star ' + (className ?? ''));
 
 // Changes the text only when it differs, so a frame that changes nothing touches nothing
