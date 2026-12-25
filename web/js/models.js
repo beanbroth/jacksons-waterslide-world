@@ -3,6 +3,7 @@ const PACKS = [
   'basics',
   'city',
   'stage',
+  'seasons',
   'props',
 ];
 

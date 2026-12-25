@@ -17,7 +17,7 @@ const PULL: f32 = 26.0;
 // Rolling ground, metres up and down
 const ROLL: f32 = 2.2;
 // The bay round the pool at the end
-const BAY: f32 = 62.0;
+pub const BAY: f32 = 62.0;
 const BAY_FLOOR: f32 = -7.0;
 const BASE: f32 = -7.0;
 // Level ground round the hole at the end, and how far out that has blended into the hills
@@ -87,6 +87,24 @@ impl Hills {
         let (i, f) = self.cell(at);
         let [a, b, c, d] = [i, i + 1, i + self.cols, i + self.cols + 1].map(|i| self.spots[i].0);
         if f.x > f.y { a + (b - a) * f.x + (d - b) * f.y } else { a + (d - c) * f.x + (c - a) * f.y }
+    }
+
+    // Levels a round place, never higher than the lowest ground there, and says how high it is now
+    pub fn terrace(&mut self, at: Vec2, radius: f32) -> f32 {
+        let y = self.footing(at, radius);
+        for i in 0..self.spots.len() {
+            let corner = self.low + Vec2::new((i % self.cols) as f32, (i / self.cols) as f32) * CELL;
+            let out = corner.distance(at) - radius - CELL;
+            if out < radius {
+                self.spots[i].0 = mix(y, self.spots[i].0, ramp(0.0, radius, out));
+            }
+        }
+        y
+    }
+
+    // Whether a round thing there would stand in the water or over the hole
+    pub fn wet(&self, at: Vec2, radius: f32) -> bool {
+        self.hole.is_some_and(|h| h.xz().distance(at) < RIM + radius + 3.0) || self.footing(at, radius) < 0.6
     }
 
     pub fn site(&self, at: Vec2) -> Site {
