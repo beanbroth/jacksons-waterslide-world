@@ -1,4 +1,5 @@
 mod beach;
+mod fan;
 mod floats;
 mod islands;
 mod kit;
@@ -8,6 +9,7 @@ pub mod rides;
 mod sky;
 pub mod stage;
 
+pub use fan::Fan;
 pub use floats::PARTY;
 
 use super::Scene;

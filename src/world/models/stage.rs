@@ -1,5 +1,5 @@
 use super::beach::{flag_line, umbrella};
-use super::kit::{Kit, ball, land, rod, sized, slab, spot, tube};
+use super::kit::{Kit, ball, land, rod, sized, spot, tube};
 use super::look::{Look, glowing, shiny};
 use super::nature::{bead, candy_cane, present, snowman, star};
 use super::rides::pipe;
@@ -27,12 +27,19 @@ pub fn deck(b: &mut Kit, look: &Look) {
     let winter = look.scene == Scene::Winter;
     b.at(at).paint(look.wood.shade(look.wood.color.scale(0.68))).lathe(&[(DECK, -0.1), (0.0, -0.1)], 32);
     const BOARDS: usize = 13;
-    let wide = 2.0 * DECK / BOARDS as f32;
+    // Their ends follow the rim, just under its lip
+    let reach = DECK - 0.1;
+    let end = |x: f32| (reach * reach - x * x).max(0.0).sqrt();
+    let wide = 2.0 * reach / BOARDS as f32;
     for i in 0..BOARDS {
-        let x = (i as f32 + 0.5) * wide - DECK;
-        let long = (DECK * DECK - (x.abs() + wide * 0.4).powi(2)).max(0.2).sqrt() - 0.04;
-        b.paint(look.wood.shade(look.wood.color.scale([1.0, 0.9, 1.06, 0.95][i % 4])));
-        slab(b, at, [x, -0.05, 0.0], [wide - 0.05, 0.1, long * 2.0]);
+        let left = i as f32 * wide - reach + 0.025;
+        let right = left + wide - 0.05;
+        let front = (0..=3).map(|k| left + (right - left) * k as f32 / 3.0);
+        let top: Vec<Vec3> = front.clone().map(|x| Vec3::new(x, 0.0, end(x))).chain(front.rev().map(|x| Vec3::new(x, 0.0, -end(x)))).collect();
+        b.at(at).paint(look.wood.shade(look.wood.color.scale([1.0, 0.9, 1.06, 0.95][i % 4]))).flat_polygon(&top);
+        for (x, z) in [(right, end(right)), (left, -end(left))] {
+            b.flat_polygon(&[Vec3::new(x, -0.1, z), Vec3::new(x, -0.1, -z), Vec3::new(x, 0.0, -z), Vec3::new(x, 0.0, z)]);
+        }
     }
     b.at(at).paint(WHITE).lathe(&[(DECK - 0.1, -0.5), (DECK + 0.14, -0.45), (DECK + 0.14, 0.0), (DECK + 0.1, 0.07), (DECK - 0.2, 0.07), (DECK - 0.24, -0.06)], 40);
     b.paint(look.accents[0]).lathe(&[(DECK + 0.16, -0.32), (DECK + 0.16, -0.14)], 40);

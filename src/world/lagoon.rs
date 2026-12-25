@@ -1,6 +1,6 @@
 use super::Theme;
 use super::keepout::Keepout;
-use super::models::{Kind, rides::POOL_RING, rides::STAND_DEPTH, rides::STAND_FRONT, rides::STAND_RISE};
+use super::models::{Fan, Kind, rides::POOL_RING, rides::STAND_DEPTH, rides::STAND_FRONT, rides::STAND_RISE};
 use super::scenery::dress;
 use super::thing::Thing;
 use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe};
@@ -15,15 +15,16 @@ const RED: Rgb = Rgb::hex(0xf0393f);
 // Metres from the pool's middle at which the crowd comes alive and is drawn
 const AWAKE: f32 = 130.0;
 const SEEN: f32 = 110.0;
+// A real character has some 2,800 triangles, so only those right beside the camera are drawn as one
+const REAL: f32 = 26.0;
 // They go wild once the player is this near
 const WILD: f32 = 45.0;
 const ACT_SECONDS: f32 = 3.5;
-// Few enough outfits that the crowd shares its models
-const OUTFITS: usize = 8;
 
 // Angles from straight ahead of the slide's end, and metres from the pool's middle
-const STANDS: [(f32, f32); 4] = [(-0.58, 31.5), (0.58, 31.5), (-1.02, 31.5), (1.02, 31.5)];
-const SEATS: [(usize, f32); 5] = [(0, -3.6), (0, 0.1), (0, 3.7), (1, -1.8), (2, 2.0)];
+// The last two are beside the slide, for when the camera looks back at it
+const STANDS: [(f32, f32); 6] = [(-0.58, 31.5), (0.58, 31.5), (-1.02, 31.5), (1.02, 31.5), (-2.3, 31.5), (2.3, 31.5)];
+const SEATS: [(usize, f32); 4] = [(0, -3.4), (0, 3.0), (1, -0.4), (2, 2.4)];
 const DANCERS: [f32; 4] = [-6.0, -2.6, 2.4, 6.2];
 const FLOATS: [(Kind, f32, f32, f32); 9] = [
     (Kind::Flamingo, -0.8, 21.0, 1.25),
@@ -109,7 +110,7 @@ impl Lagoon {
             let root = Affine3A::from_rotation_translation(Quat::from_rotation_y(yaw - turn), root + Vec3::Y * STAND);
             let mut puppet = Puppet::new(seed);
             puppet.place(&drive(Act::Cheer, root));
-            let outfit = wardrobe.random(course.level * 31 + seed % OUTFITS as u32);
+            let outfit = wardrobe.random(course.level * 31 + seed);
             self.crowd.push(Spectator { root, puppet, outfit });
         };
         for (turn, r) in STANDS {
@@ -137,14 +138,20 @@ impl Lagoon {
         }
     }
 
-    pub fn draw(&self, view: &View, wardrobe: &Wardrobe, queue: &mut Queue) {
+    pub fn draw(&self, view: &View, wardrobe: &Wardrobe, fan: &Fan, queue: &mut Queue) {
         if view.eye.distance(self.pool) > SEEN {
             return;
         }
         let ahead = (view.target - view.eye).normalize_or(Vec3::NEG_Z);
         for s in &self.crowd {
-            if ahead.dot(Vec3::from(s.root.translation) - view.eye) > 0.0 {
+            let to = Vec3::from(s.root.translation) - view.eye;
+            if ahead.dot(to) < 0.0 {
+                continue;
+            }
+            if to.length_squared() < REAL * REAL {
                 wardrobe.draw(&s.outfit, s.puppet.parts(), queue);
+            } else {
+                fan.draw(&s.outfit, s.puppet.parts(), queue);
             }
         }
     }

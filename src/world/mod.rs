@@ -14,7 +14,7 @@ use crate::render::{Meshes, Queue, View};
 use glam::Vec3;
 use keepout::Keepout;
 use lagoon::Lagoon;
-use models::Models;
+use models::{Fan, Models};
 use thing::Thing;
 
 // The scenery round the slide, the lagoon at its end and the little stage the title screen and wardrobe use
@@ -25,6 +25,7 @@ pub struct World {
     things: Vec<Thing>,
     stage: Vec<Thing>,
     lagoon: Lagoon,
+    fan: Fan,
 }
 
 // Where the character stands on the title and wardrobe screens, facing +z: over open sea, out of sight of any slide
@@ -32,7 +33,15 @@ pub const STAGE: Vec3 = Vec3::new(0.0, 48.0, 4000.0);
 
 impl World {
     pub fn new(meshes: &mut Meshes) -> Self {
-        Self { models: Models::new(meshes), theme: Theme::of(1), clock: 0.0, things: Vec::new(), stage: Vec::new(), lagoon: Lagoon::default() }
+        Self {
+            models: Models::new(meshes),
+            theme: Theme::of(1),
+            clock: 0.0,
+            things: Vec::new(),
+            stage: Vec::new(),
+            lagoon: Lagoon::default(),
+            fan: Fan::new(meshes),
+        }
     }
 
     pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe) {
@@ -57,7 +66,7 @@ impl World {
             thing.draw(models, &self.theme, self.clock, view, queue);
         }
         if !staged {
-            self.lagoon.draw(view, wardrobe, queue);
+            self.lagoon.draw(view, wardrobe, &self.fan, queue);
         }
     }
 }
