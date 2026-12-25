@@ -17,7 +17,7 @@ const PULL: f32 = 26.0;
 // Rolling ground, metres up and down
 const ROLL: f32 = 2.2;
 // The bay round the pool at the end
-const BAY: f32 = 62.0;
+pub const BAY: f32 = 62.0;
 const BAY_FLOOR: f32 = -7.0;
 const BASE: f32 = -7.0;
 // The mouth of the hole at the end, the level ground round it and how far out that has blended into the hills

@@ -1,7 +1,8 @@
-mod keepout;
-mod lagoon;
 mod footprint;
 mod hills;
+mod keepout;
+mod lagoon;
+mod land;
 mod models;
 mod piece;
 mod places;
@@ -10,6 +11,7 @@ mod stage;
 mod theme;
 mod thing;
 
+pub use land::{Ground, LandMap};
 pub use stage::{STAGE, theme as home};
 pub use theme::{Scene, Theme, WORLDS};
 
@@ -34,6 +36,7 @@ pub struct World {
     pieces: Vec<Piece>,
     pub stage: Stage,
     lagoon: Lagoon,
+    pub land: LandMap,
     fan: Fan,
     pub hills: HillMesh,
 }
@@ -48,6 +51,7 @@ impl World {
             pieces: Vec::new(),
             stage: Stage::new(library),
             lagoon: Lagoon::default(),
+            land: LandMap::default(),
             fan: Fan::new(meshes),
             hills: HillMesh::default(),
         }
@@ -59,9 +63,12 @@ impl World {
         self.pieces.clear();
         let keepout = Keepout::new(course);
         self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
+        if theme.ground != Ground::Sea {
+            self.land.build(course);
+        }
         self.hills = HillMesh::default();
-        let (things, pieces, hills) = (&mut self.things, &mut self.pieces, &mut self.hills);
-        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, things, pieces, hills });
+        let (things, pieces, land, hills) = (&mut self.things, &mut self.pieces, &mut self.land, &mut self.hills);
+        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, land, things, pieces, hills });
     }
 
     // `player` is where the player's body is

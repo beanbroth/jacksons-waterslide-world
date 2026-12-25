@@ -1,5 +1,5 @@
 use crate::core::{Spring, Tune, mix, ramp, wave};
-use crate::course::{Course, Spot, Step};
+use crate::course::{Course, Spot, Step, Stream};
 use crate::render::{Foam, FoamKind, FoamVertex};
 use crate::sim::{BALL, Mode, Rider};
 use glam::{Vec2, Vec3};
@@ -36,7 +36,7 @@ const ROWS: usize = 4;
 // The ring a landing throws up
 const RING_LIFE: f32 = 0.5;
 const RING_HIGH: f32 = 0.55;
-const RING_WIDE: (f32, f32) = (0.7, 3.0);
+const RING_WIDE: (f32, f32) = (0.7, 2.5);
 const RING_STEPS: usize = 28;
 
 #[derive(Clone, Copy)]
@@ -67,6 +67,11 @@ struct Track {
     spot: Spot,
     ring: Option<Ring>,
     seen: bool,
+}
+
+// Foam only shows on water: 1 in it, 0 past its edge
+fn shore(water: &Stream, x: f32) -> f32 {
+    ramp(SHORE, 0.0, (x - water.x).abs() - water.half)
 }
 
 impl Track {
@@ -144,9 +149,8 @@ impl Track {
             for i in 0..wide {
                 let side = i as f32 / (wide - 1) as f32 * 2.0 - 1.0;
                 let x = n.spot.x + side * half;
-                let shore = ramp(SHORE, 0.0, (x - water.x).abs() - water.half);
                 let pos = f.point(x) + f.normal(x) * LIFT;
-                foam.verts.push(FoamVertex::new(FoamKind::Trail, pos, Vec2::new(side, n.mark), n.age, n.strength * shore, seed));
+                foam.verts.push(FoamVertex::new(FoamKind::Trail, pos, Vec2::new(side, n.mark), n.age, n.strength * shore(&water, x), seed));
             }
             let middle = f.point(n.spot.x);
             if last.is_some_and(|l| l.distance_squared(middle) < TORN * TORN) {
@@ -186,19 +190,20 @@ impl Track {
 impl Ring {
     fn draw(&self, course: &Course, seed: f32, foam: &mut Foam) {
         let lane = &course.lanes[self.spot.lane];
-        let f = lane.frame(self.spot.s);
+        let (f, water) = (lane.frame(self.spot.s), lane.stream(self.spot.s));
         let wide = mix(RING_WIDE.0, RING_WIDE.1, 1.0 - (1.0 - self.age) * (1.0 - self.age));
         let high = RING_HIGH * self.strength * (PI * self.age.sqrt()).sin().max(0.0);
         for i in 0..=RING_STEPS {
             let u = i as f32 / RING_STEPS as f32;
             let turn = Vec2::from_angle(u * PI * 2.0);
             let x = self.spot.x + turn.x * wide;
+            let left = (1.0 - self.age * self.age) * shore(&water, x);
             let foot = f.point(x) + f.tangent * turn.y * wide;
             let out = f.across(x) * turn.x + f.tangent * turn.y;
             for row in 0..ROWS {
                 let v = row as f32 / (ROWS - 1) as f32;
                 let pos = foot + f.normal(x) * (LIFT * 0.6 + high * (v * PI * 0.5).sin()) + out * high * v * v;
-                foam.verts.push(FoamVertex::new(FoamKind::Sheet, pos, Vec2::new(u * 4.0, v), 0.0, 1.0 - self.age * self.age, seed));
+                foam.verts.push(FoamVertex::new(FoamKind::Sheet, pos, Vec2::new(u * 4.0, v), 0.0, left, seed));
             }
             if i > 0 {
                 foam.join(ROWS);

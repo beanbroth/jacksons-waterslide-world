@@ -4,11 +4,12 @@ mod coney;
 mod grounds;
 mod new_york;
 mod park;
+mod street;
 
 use super::keepout::Keepout;
 use super::piece::Piece;
 use super::thing::Thing;
-use super::{Scene, Theme};
+use super::{LandMap, Scene, Theme};
 use crate::course::Course;
 use crate::render::{HillMesh, Library};
 
@@ -18,6 +19,8 @@ pub struct Plot<'a> {
     pub theme: &'a Theme,
     pub keepout: &'a Keepout,
     pub library: &'a Library,
+    // The ground, for a world whose theme has land. Water and parks are added to it
+    pub land: &'a mut LandMap,
     pub things: &'a mut Vec<Thing>,
     pub pieces: &'a mut Vec<Piece>,
     pub hills: &'a mut HillMesh,

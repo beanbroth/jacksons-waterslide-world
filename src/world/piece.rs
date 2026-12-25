@@ -6,7 +6,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 // Pieces are drawn out to this many times their own size, and grow into view over the last stretch
 const SIGHT: f32 = 40.0;
-const FARTHEST: f32 = 620.0;
+const FARTHEST: f32 = 520.0;
 const GROW: f32 = 0.85;
 // Cosine of the widest angle from the middle of the view that can be on screen. The renderer culls to the exact view
 const EDGE: f32 = 0.3;

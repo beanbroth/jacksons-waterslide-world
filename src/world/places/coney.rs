@@ -1,13 +1,13 @@
 use super::Plot;
-use super::grounds::{Face, Grounds, JOLLY, PLAIN, Paints, Row};
+use super::grounds::{Face, Grounds, JOLLY, Paints, Row};
 use crate::core::Rgb;
 use crate::world::hills::{Site, Soil};
 use crate::world::piece::{Motion, Piece};
-use crate::world::{Scene, Theme};
+use crate::world::{Ground, Scene, Theme};
 use glam::{Quat, Vec3};
 use std::f32::consts::TAU;
 
-const GAP: f32 = 9.0;
+const GAP: f32 = 6.0;
 // Half the boardwalk's width, under the slide all the way down
 const BOARDWALK: f32 = 12.0;
 // Turns a second of the Wonder Wheel, and the height of its hub in its own metres
@@ -40,6 +40,7 @@ pub fn theme() -> Theme {
         night: 0.0,
         snow: 0.0,
         haze: 0.0022,
+        ground: Ground::Sea,
     }
 }
 
@@ -54,10 +55,9 @@ fn sand(site: &Site) -> Soil {
 }
 
 fn wonder_wheel(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(stand) = grounds.landmark(plot, "wonder_stand", share, scale, 0.0) else { return };
+    let Some(stand) = grounds.landmark(plot, &[("wonder_stand", 0.0), ("wonder_wheel", HUB)], share, scale, 2.0) else { return };
     let hub = Piece { pos: stand.pos + Vec3::Y * HUB * scale, ..stand };
-    let wheel = Piece::new(plot.library, "wonder_wheel", hub.pos, hub.yaw).sized(scale).moving(Motion::Wheel(WHEEL));
-    plot.pieces.push(Piece { sight: stand.sight, ..wheel });
+    plot.pieces.last_mut().expect("the wheel").motion = Motion::Wheel(WHEEL);
     for i in 0..CARS {
         let share = i as f32 / CARS as f32;
         let (a, b) = STRIPES[i % 3];
@@ -67,7 +67,7 @@ fn wonder_wheel(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) 
 }
 
 fn cyclone(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(track) = grounds.landmark(plot, "cyclone", share, scale, 0.0) else { return };
+    let Some(track) = grounds.landmark(plot, &[("cyclone", 0.0)], share, scale, 2.0) else { return };
     for i in 0..TRAIN {
         let (a, b) = JOLLY[i];
         let car = Piece::new(plot.library, "coaster_car", track.pos, track.yaw).sized(scale * 1.3).tint(Rgb::hex(a), Rgb::hex(b));
@@ -76,7 +76,7 @@ fn cyclone(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
 }
 
 fn parachute_jump(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(tower) = grounds.landmark(plot, "parachute_jump", share, scale, 0.0) else { return };
+    let Some(tower) = grounds.landmark(plot, &[("parachute_jump", 0.0)], share, scale, 2.0) else { return };
     for i in 0..CHUTES {
         let way = Quat::from_rotation_y((i as f32 + 0.5) * TAU / CHUTES as f32) * Vec3::Z;
         let (a, b) = STRIPES[i % STRIPES.len()];
@@ -95,15 +95,15 @@ pub fn furnish(plot: &mut Plot) {
     wonder_wheel(plot, g, second, 1.35);
     parachute_jump(plot, g, 0.8, 1.0);
     wonder_wheel(plot, g, 1.0, 1.35);
-    if let Some(carousel) = g.landmark(plot, "carousel", 0.34, 1.3, 0.0) {
+    if let Some(carousel) = g.landmark(plot, &[("carousel", 0.0)], 0.34, 1.3, 9.0) {
         plot.pieces.last_mut().expect("the carousel").motion = Motion::Turn(0.05);
         g.ring(plot, &carousel, &row(&["booth", "umbrella"], 0.0, 1.0, 1.0), 8, 20.0);
     }
 
-    g.row(plot, &Row { out: (0.0, 2.0), ..row(&["booth", "big_top", "booth", "ice_cream"], 0.0, 0.42, 13.0) });
-    g.row(plot, &Row { scale: (1.0, 1.4), ..row(&["hot_dog", "ice_cream", "big_top"], 0.0, 0.7, 47.0) });
-    g.row(plot, &Row { out: (1.0, 5.0), scale: (1.2, 1.7), ..row(&["umbrella", "umbrella", "booth"], 0.4, 0.7, 11.0) });
-    g.row(plot, &Row { out: (0.0, 6.0), scale: (1.3, 2.0), ..row(&["umbrella", "umbrella", "lifeguard_tower", "umbrella", "sandcastle", "umbrella"], 0.68, 1.0, 7.0) });
+    g.row(plot, &Row { out: (0.0, 2.0), scale: (1.3, 1.9), ..row(&["booth", "big_top", "booth", "ice_cream"], 0.0, 0.42, 11.0) });
+    g.row(plot, &Row { scale: (1.5, 2.0), ..row(&["hot_dog", "ice_cream", "big_top"], 0.0, 0.7, 47.0) });
+    g.row(plot, &Row { out: (1.0, 5.0), scale: (1.7, 2.6), ..row(&["umbrella", "umbrella", "booth"], 0.4, 0.7, 11.0) });
+    g.row(plot, &Row { out: (0.0, 6.0), scale: (1.7, 2.6), ..row(&["umbrella", "umbrella", "lifeguard_tower", "umbrella", "sandcastle", "umbrella"], 0.68, 1.0, 7.0) });
     g.wood(plot, &Row { out: (5.0, 0.0), scale: (1.0, 1.7), face: Face::Any, ..row(&["umbrella", "umbrella", "umbrella", "sandcastle"], 0.55, 1.0, 1.0) }, 130, 90.0);
     g.wood(plot, &Row { out: (12.0, 0.0), scale: (1.0, 1.6), face: Face::Any, ..row(&["big_top", "umbrella"], 0.0, 0.5, 1.0) }, 60, 110.0);
 
@@ -111,6 +111,5 @@ pub fn furnish(plot: &mut Plot) {
     g.float(plot, &Row { out: (45.0, 130.0), scale: (1.3, 2.0), face: Face::Any, ..row(&["balloon", "balloon", "blimp"], 0.0, 1.0, 110.0) }, (0.0, 40.0), Motion::Bob);
     g.water(plot, &["swimmer"], 7, (66.0, 130.0), (1.3, 2.4), FLOATS);
     g.water(plot, &["sailboat"], 12, (90.0, 300.0), (1.2, 2.0), STRIPES);
-    let _ = PLAIN;
     *plot.hills = grounds.hills.mesh(sand);
 }
