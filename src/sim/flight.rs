@@ -140,9 +140,8 @@ impl Flight {
         let rise = (vel.y + POP).max(6.0);
         let drop = (pos.y - course.pool.y).max(0.0);
         let length = (rise + (rise * rise + 2.0 * GRAVITY * drop).sqrt()) / GRAVITY;
-        let middle = Vec3::new(course.pool.x, course.pool.y, course.pool.z);
-        let off = flat(pos + vel * length - middle).clamp_length_max(POOL_SPREAD);
-        let to = middle + off;
+        let off = flat(pos + vel * length - course.pool).clamp_length_max(POOL_SPREAD);
+        let to = course.pool + off;
         let gap = flat(to - pos);
         let pace = gap.length() / length;
         let arrive = gap.normalize_or(Vec3::NEG_Z) * (2.0 * pace - vel.xz().length()).clamp(pace * 0.5, pace * 1.3);
@@ -158,7 +157,7 @@ impl Flight {
         let roam = ROAM * left * left;
         let (low, high) = (self.low - roam, self.high + roam);
         self.side_speed = self.side_speed.clamp((low - self.side) * CORRAL, (high - self.side) * CORRAL);
-        self.side = (self.side + self.side_speed * dt + pull).clamp(low.min(self.side), high.max(self.side));
+        self.side = (self.side + pull).clamp(low.min(self.side), high.max(self.side)) + self.side_speed * dt;
         self.middle() + self.right() * self.side
     }
 

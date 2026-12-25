@@ -44,6 +44,9 @@ const LENGTH: f32 = 1.6;
 const WIDTH: f32 = 1.0;
 const RING_WIDTH: f32 = 1.35;
 const PASS: f32 = 2.5;
+// Space each bather likes in the pool, and what they leave the player
+const ROOM: f32 = 3.2;
+const PLAYER_ROOM: f32 = 5.0;
 
 const PUPPETS_FAR: f32 = 120.0;
 const FAR: f32 = 160.0;
@@ -263,6 +266,10 @@ impl Crowd {
         for o in self.others.iter_mut().filter(|o| !o.parked) {
             let r = &mut o.rider;
             let off = r.pos - player.pos;
+            if player.mode == Mode::Pool && r.mode == Mode::Pool {
+                // The view circles the player, so the others keep their distance
+                r.shove(off.normalize_or(Vec3::X) * 8.0 * (1.0 - off.length() / PLAYER_ROOM).max(0.0) * dt);
+            }
             if off.length_squared() > 36.0 || player.mode == Mode::Pool {
                 o.ahead = off.dot(player.along) > 0.0;
                 continue;
@@ -317,12 +324,13 @@ impl Crowd {
             let Some(a) = rest.first_mut().filter(|a| !a.parked) else { continue };
             for b in before.iter_mut().filter(|b| !b.parked) {
                 let off = a.rider.pos - b.rider.pos;
-                let reach = if a.role == Role::Ring || b.role == Role::Ring { 2.0 } else { 1.6 };
+                let bathing = a.rider.mode == Mode::Pool && b.rider.mode == Mode::Pool;
+                let reach = if bathing { ROOM } else if a.role == Role::Ring || b.role == Role::Ring { 2.0 } else { 1.6 };
                 if off.length_squared() > reach * reach {
                     continue;
                 }
-                let side = off.reject_from(a.rider.along).normalize_or(a.rider.across);
-                let push = side * 26.0 * (1.0 - off.length() / reach) * dt;
+                let side = if bathing { off } else { off.reject_from(a.rider.along) }.normalize_or(a.rider.across);
+                let push = side * if bathing { 6.0 } else { 26.0 } * (1.0 - off.length() / reach) * dt;
                 a.rider.shove(push);
                 b.rider.shove(-push);
             }

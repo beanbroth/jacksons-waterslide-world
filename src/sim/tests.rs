@@ -88,6 +88,7 @@ fn run(course: &Course, hand: Hand, fps: f32) -> f32 {
         let (pos, vel, mode) = (rider.pos, rider.vel, rider.mode);
         rider.step(course, input, dt, &mut fx);
         let moved = rider.pos - pos;
+        assert!(rider.seam() < 1.0, "level {} {hand:?}: {:.1} m off its seat at {:?}", course.level, rider.seam(), rider.spot);
         let off = (moved - rider.vel * dt).length().min((moved - vel * dt).length());
         assert!(
             rider.pos.is_finite() && (off < POP || rider.mode != mode),
