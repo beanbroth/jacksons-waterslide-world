@@ -18,6 +18,7 @@ Steps run in order:
   tap:0.5:0.8                 tap at a share of the screen
   eval:<js>                   run JavaScript in the page and print the answer. The game is window.game.app
   fps:3                       measure frame times over that many seconds
+  cost:3                      count draws, triangles, uploads and the milliseconds of work in a frame, over that many seconds
 
 Options:
   --size=1280x720   --dpr=1   --touch   --throttle=4 (CPU slowdown)   --url=http://...`;
@@ -115,6 +116,26 @@ async function tap(x, y) {
   }
 }
 
+// Counts what the game asks of WebGL, on top of what the page asks of the browser
+const COUNT = `(() => {
+  const count = window.count = { draws: 0, triangles: 0, bytes: 0, game: 0, frames: 0 };
+  const watch = (holder, name, tell) => {
+    const old = holder[name];
+    holder[name] = function (...args) { const from = performance.now(), out = old.apply(this, args); tell(args, performance.now() - from); return out; };
+  };
+  const draw = (name, triangles) => watch(WebGL2RenderingContext.prototype, name, args => { count.draws++; count.triangles += triangles(args); });
+  draw('drawElementsInstanced', a => a[1] / 3 * a[4]);
+  draw('drawArraysInstanced', a => (a[2] - 2) * a[3]);
+  draw('drawArrays', a => a[2] / 3);
+  watch(WebGL2RenderingContext.prototype, 'bufferData', a => { count.bytes += a[1].byteLength ?? a[1]; });
+  watch(Object.getPrototypeOf(game.app), 'frame', (_, took) => { count.game += took; count.frames++; });
+})()`;
+
+async function work() {
+  const { metrics } = await send('Performance.getMetrics');
+  return metrics.find(m => m.name === 'TaskDuration').value * 1000;
+}
+
 const ACTIONS = {
   title: () => run('game.show("title")'),
   wardrobe: () => run('game.show("wardrobe")'),
@@ -143,6 +164,16 @@ const ACTIONS = {
         done('frames ' + times.length + ', ms median ' + at(0.5) + ', 95% ' + at(0.95) + ', worst ' + times.at(-1).toFixed(1));
       });
     })`));
+  },
+  async cost(seconds) {
+    if (!(await run('!!window.count'))) await run(COUNT);
+    await send('Performance.enable');
+    await run('Object.keys(count).forEach(k => { count[k] = 0; })');
+    const before = await work();
+    await sleep(Number(seconds));
+    const c = await run('({ ...count })'), each = n => n / c.frames;
+    console.log(`a frame: ${each(c.draws).toFixed(1)} draws, ${Math.round(each(c.triangles))} triangles, ${(each(c.bytes) / 1024).toFixed(1)} KB uploaded, `
+      + `${each(c.game).toFixed(2)} ms in the game, ${(each((await work()) - before)).toFixed(2)} ms on the main thread, ${c.frames} frames`);
   },
 };
 

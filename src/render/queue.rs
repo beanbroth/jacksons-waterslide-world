@@ -33,6 +33,8 @@ pub struct Queue {
     pub sprites: Vec<Sprite>,
     pub foam: Foam,
     pub wake: Wake,
+    // On the title stage, with no slide, land, sea or clouds to draw
+    pub staged: bool,
 }
 
 impl Queue {
@@ -45,6 +47,7 @@ impl Queue {
         self.sprites.clear();
         self.foam.clear();
         self.wake = Wake::default();
+        self.staged = false;
     }
 
     pub fn push(&mut self, mesh: MeshId, at: Affine3A, a: Rgb, b: Rgb) {

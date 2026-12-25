@@ -134,8 +134,10 @@ impl Renderer {
             self.shadow.begin(gl);
             gl.use_program(Some(&programs.toy_depth));
             self.toys.cast(gl);
-            gl.use_program(Some(&programs.slide_depth));
-            self.slide.draw(gl, light, None);
+            if !queue.staged {
+                gl.use_program(Some(&programs.slide_depth));
+                self.slide.draw(gl, light, None);
+            }
             self.shadow.end(gl);
         }
 
@@ -143,13 +145,17 @@ impl Renderer {
         gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
         gl.use_program(Some(&programs.toy));
         self.toys.draw(gl);
-        gl.use_program(Some(&programs.slide));
-        self.slide.draw(gl, &camera.frustum, Some(view.eye));
-        gl.use_program(Some(&programs.hills));
-        self.hills.draw(gl, &camera.frustum);
+        if !queue.staged {
+            gl.use_program(Some(&programs.slide));
+            self.slide.draw(gl, &camera.frustum, Some(view.eye));
+            gl.use_program(Some(&programs.hills));
+            self.hills.draw(gl, &camera.frustum);
+        }
         gl.bind_vertex_array(self.empty.as_ref());
-        gl.use_program(Some(&programs.sea));
-        gl.draw_arrays(Gl::TRIANGLES, 0, SEA_VERTICES);
+        if !queue.staged {
+            gl.use_program(Some(&programs.sea));
+            gl.draw_arrays(Gl::TRIANGLES, 0, SEA_VERTICES);
+        }
         gl.use_program(Some(&programs.sky));
         gl.draw_arrays(Gl::TRIANGLES, 0, 3);
 
@@ -160,8 +166,10 @@ impl Renderer {
             gl.use_program(Some(&programs.stars));
             gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, STARS);
         }
-        gl.use_program(Some(&programs.cloud));
-        gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, CLOUDS);
+        if !queue.staged {
+            gl.use_program(Some(&programs.cloud));
+            gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, CLOUDS);
+        }
         gl.use_program(Some(&programs.foam));
         self.foam.draw(gl, &queue.foam);
         gl.use_program(Some(&programs.sprite));

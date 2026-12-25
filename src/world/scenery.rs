@@ -55,7 +55,7 @@ pub fn dress(kind: Kind, theme: &Theme, rng: &mut Rng) -> (Rgb, Rgb) {
     match kind {
         Kind::Cloud => (theme.cloud, theme.cloud),
         Kind::Lantern => (Rgb::hex([0xff8a3c, 0xff6f91, 0xffb03c][first % 3]), WHITE),
-        Kind::Tree | Kind::SmallIsle | Kind::BeachIsle | Kind::HillIsle | Kind::BeaconIsle | Kind::Rocks | Kind::Crescent => (a, theme.shallows),
+        Kind::SmallIsle | Kind::BeachIsle | Kind::HillIsle | Kind::BeaconIsle | Kind::Rocks | Kind::Crescent => (a, theme.shallows),
         Kind::Duck => (PARTY[[0, 0, 5, 1][first % 4]], b),
         Kind::Flamingo => (Rgb::hex(0xff86bd), Rgb::hex(0xff5fa2)),
         Kind::Unicorn => (WHITE, Rgb::hex(0xffb3dc)),
