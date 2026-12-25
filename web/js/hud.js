@@ -1,13 +1,12 @@
 import { app, hud, PHASE } from './bridge.js';
 import { button, el, iconButton, star, write } from './dom.js';
 import { EVENT, on } from './events.js';
-import { Spring, calm, clamp, enter, enterAll, kick, px } from './feel.js';
+import { Spring, clamp, enter, enterAll, kick, px } from './feel.js';
 import { fly, middle } from './flight.js';
 import { push, top } from './flow.js';
 import { icon } from './icons.js';
 import { keep, save } from './save.js';
 import { BLUE, GREEN, ORANGE, RED, YELLOW } from './sticker.js';
-import { streaks } from './streaks.js';
 import { calls } from './calls.js';
 import { prepare, shout } from './words.js';
 
@@ -17,9 +16,6 @@ const FOLLOW = [5, 0.8];
 const PLUS_POP = [7, 0.4];
 const MOST_FLIGHTS = 12;
 const PLUS_HOLD = 0.7;
-// Metres a second at which streaks begin and are all out
-const FAST = [29, 38];
-const BOOST_SECONDS = 1.1;
 const STEERED = 0.35;
 const FORK_SECONDS = 2.2;
 const NUMBERS = { 3: RED, 2: ORANGE, 1: YELLOW };
@@ -34,11 +30,10 @@ export function hudScreen(air) {
   const plus = el('div', 'plus world big');
   const stop = iconButton('in-top', 'pause', 'Pause', () => push('pause'));
   stop.tabIndex = -1;
-  const name = el('div', 'intro', el('div', 'world title'), el('div', 'world big'));
+  const name = el('div', 'intro', el('div', 'chip', el('b'), el('span')));
   const hint = el('div', 'hint', el('span', 'key', icon('left')), el('div', 'hand', icon('hand')), el('span', 'key right', icon('left')));
   const fork = el('div', 'fork', el('span', 'arrow', icon('left')), el('span', 'world big', 'PICK A PATH!'), el('span', 'arrow right', icon('left')));
-  const lines = streaks();
-  const root = el('section', 'screen', lines.root, el('div', 'hud-left in-top', badge, purse), track, stop, name, hint, fork, plus);
+  const root = el('section', 'screen', el('div', 'hud-left in-top', badge, purse), track, stop, name, hint, fork, plus);
   root.id = 'hud';
   root.hidden = true;
   document.getElementById('ui').prepend(root);
@@ -46,7 +41,7 @@ export function hudScreen(air) {
   const flip = new Spring(FLIP), pop = new Spring(PLUS_POP), plusX = new Spring(FOLLOW), plusY = new Spring(FOLLOW);
   const say = calls(air, () => live && !top());
   let shown = 0, target = 0, flights = 0, home = null, place = 0, turning = false, along = -1;
-  let chain = 0, quiet = 0, boost = 0, steered = 0, forking = 0, live = false;
+  let chain = 0, quiet = 0, steered = 0, forking = 0, live = false;
 
   const flat = () => { home = null; };
   addEventListener('resize', flat);
@@ -86,7 +81,6 @@ export function hudScreen(air) {
     shout(air, 'GO!', { x: 0.5, y: 0.42, size: GO_SIZE, paint: GREEN, hold: 0.7, rise: 120 });
     name.classList.add('gone');
   });
-  on(EVENT.Boost, () => { boost = BOOST_SECONDS; });
   on(EVENT.Fork, () => {
     if (!live) return;
     forking = FORK_SECONDS;
@@ -136,7 +130,7 @@ export function hudScreen(air) {
     open(level) {
       root.hidden = false;
       live = true;
-      shown = target = flights = quiet = boost = steered = forking = 0;
+      shown = target = flights = quiet = steered = forking = 0;
       turning = false;
       along = -1;
       home = null;
@@ -145,8 +139,9 @@ export function hudScreen(air) {
       write(count, '0');
       drawPlace(clamp(hud.place, 1, 6));
       name.classList.remove('gone');
-      name.firstChild.textContent = `LEVEL ${level}`;
-      name.lastChild.textContent = app.theme();
+      const [number, theme] = name.firstChild.children;
+      number.textContent = `LEVEL ${level}`;
+      theme.textContent = app.theme();
       hint.hidden = save.steered;
       hint.classList.remove('gone');
       prepare([...Object.entries(NUMBERS).map(([text, paint]) => [text, NUMBER_SIZE, paint]), ['GO!', GO_SIZE, GREEN], ...say.words]);
@@ -168,12 +163,8 @@ export function hudScreen(air) {
       stepPlace(dt);
       stepPlus(dt);
       say.step(dt);
-      boost -= dt;
-      const running = hud.phase === PHASE.Run;
-      const speed = clamp((hud.speed - FAST[0]) / (FAST[1] - FAST[0]), 0, 1);
-      lines.step(running ? Math.max(speed, boost > 0 ? 1 : 0) : 0, dt);
       if (forking > 0 && (forking -= dt) <= 0) fork.hidden = true;
-      if (save.steered || !running) return;
+      if (save.steered || hud.phase !== PHASE.Run) return;
       if (Math.abs(hud.steer) > 0.2) steered += dt;
       if (steered < STEERED) return;
       save.steered = true;

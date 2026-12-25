@@ -18,14 +18,12 @@
 
 #hud > .icon-btn { position: absolute; top: var(--top); right: var(--right); pointer-events: auto; font-size: 2.4rem; }
 
-.intro { position: absolute; left: 0; right: 0; top: calc(var(--top) + 6rem); display: flex; justify-content: center; align-items: baseline; gap: 1.6rem; transition: opacity 0.25s, transform 0.25s; }
-.intro > .title { font-size: 3.6rem; }
-.intro > .big { color: var(--yellow); font-size: 2.6rem; }
-@media (max-aspect-ratio: 1/1) {
-  .intro { top: 18%; flex-direction: column; align-items: center; gap: 0.8rem; }
-  .intro > .title { font-size: 5rem; }
-}
-@media (max-height: 480px) { .intro { top: calc(var(--top) + 4.2rem); } .intro > .title { font-size: 2.8rem; } .intro > .big { font-size: 2rem; } }
+.intro { position: absolute; left: 0; right: 0; top: calc(var(--top) + 5.2rem); display: flex; justify-content: center; transition: opacity 0.25s, transform 0.25s; }
+.intro > .chip { height: 4.4rem; padding: 0 1.8rem; gap: 1.2rem; font-size: 2.6rem; }
+.intro b { font-weight: 400; }
+.intro span { color: var(--yellow); }
+@media (max-aspect-ratio: 1/1) { .intro { top: 18%; } }
+@media (max-height: 480px) { .intro { top: calc(var(--top) + 4.2rem); } .intro > .chip { height: 3.4rem; font-size: 1.9rem; } }
 .gone { opacity: 0; transform: scale(0.8); }
 
 .plus { position: absolute; left: 0; top: 0; color: var(--yellow); font-size: 2.6rem; }
@@ -47,7 +45,5 @@
 @keyframes beckon { to { transform: translateX(-1rem); } }
 @keyframes beckon-right { to { transform: translateX(1rem); } }
 
-.streaks { position: absolute; left: 50%; top: 50%; display: none; }
-.streaks > i { position: absolute; left: 0; top: -0.3rem; width: 26rem; height: 0.6rem; transform-origin: 0 50%; background: linear-gradient(90deg, transparent, #fff 60%); clip-path: polygon(0 50%, 100% 0, 100% 100%); will-change: transform, opacity; }
 
 @media (prefers-reduced-motion: reduce) { .hint *, .arrow { animation: none; } }
