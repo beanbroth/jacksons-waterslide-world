@@ -1,0 +1,94 @@
+use super::models::{Kind, shape};
+use crate::course::{Course, Frame, STEP};
+use glam::{Vec2, Vec3, Vec3Swizzles};
+
+// Metres kept free beside the slide and over it, and round the path of a flight
+const BESIDE: f32 = 3.0;
+const ABOVE: f32 = 13.0;
+const FLIGHT_HALF: f32 = 9.0;
+const FLIGHT_ABOVE: f32 = 20.0;
+const FLIGHT_BULGE: f32 = 0.18;
+// The rider's camera and how far down the road it has to see
+const EYE_BACK: f32 = 6.5;
+const EYE_UP: f32 = 3.4;
+const ROAD: usize = 60;
+
+struct Mark {
+    pos: Vec3,
+    half: f32,
+    above: f32,
+}
+
+// The space round the slide where nothing may stand
+pub struct Keepout {
+    marks: Vec<Mark>,
+    sights: Vec<(Vec3, Vec3)>,
+}
+
+impl Keepout {
+    pub fn new(course: &Course) -> Self {
+        let mut marks = Vec::new();
+        let mut sights = Vec::new();
+        for lane in &course.lanes {
+            for f in lane.frames.iter().step_by(3).chain(lane.frames.last()) {
+                marks.push(Mark { pos: f.pos, half: f.half_width() + BESIDE, above: ABOVE });
+            }
+            let Some(end) = lane.frames.last() else { continue };
+            if lane.exits.is_empty() {
+                fly(&mut marks, end, course.pool);
+            }
+            for exit in &lane.exits {
+                let next = &course.lanes[exit.lane].frames;
+                if lane.jump {
+                    fly(&mut marks, end, next[0].pos);
+                }
+                let road: Vec<&Frame> = lane.frames.iter().chain(next.iter().take(ROAD)).collect();
+                look(&mut sights, &road);
+            }
+            if lane.exits.is_empty() {
+                look(&mut sights, &lane.frames.iter().collect::<Vec<_>>());
+            }
+        }
+        Self { marks, sights }
+    }
+
+    // Pillars run from the slide down to the sea, so a thing beside the slide is clear of it from its top to the water
+    pub fn hits(&self, kind: Kind, pos: Vec3, scale: f32) -> bool {
+        let body = shape(kind);
+        let (radius, low) = (body.radius * scale, pos.y + body.low * scale);
+        self.marks.iter().any(|m| low < m.pos.y + m.above && m.pos.xz().distance_squared(pos.xz()) < (m.half + radius).powi(2))
+    }
+
+    pub fn hides(&self, kind: Kind, pos: Vec3, scale: f32) -> bool {
+        let body = shape(kind);
+        let radius = body.radius * scale + 1.0;
+        let (low, high) = (pos.y + body.low * scale - 1.0, pos.y + body.high * scale + 1.0);
+        self.sights.iter().any(|(eye, road)| {
+            let (from, along) = (eye.xz(), road.xz() - eye.xz());
+            let t = ((pos.xz() - from).dot(along) / along.length_squared().max(0.01)).clamp(0.0, 1.0);
+            let near: Vec3 = eye.lerp(*road, t);
+            Vec2::distance_squared(near.xz(), pos.xz()) < radius * radius && near.y > low && near.y < high
+        })
+    }
+}
+
+fn fly(marks: &mut Vec<Mark>, end: &Frame, to: Vec3) {
+    let across = end.pos.distance(to);
+    let steps = (across / 4.0).ceil().max(1.0);
+    for i in 0..=steps as usize {
+        let t = i as f32 / steps;
+        let pos = end.pos.lerp(to, t) + Vec3::Y * across * FLIGHT_BULGE * 4.0 * t * (1.0 - t);
+        marks.push(Mark { pos, half: FLIGHT_HALF, above: FLIGHT_ABOVE });
+    }
+}
+
+fn look(sights: &mut Vec<(Vec3, Vec3)>, road: &[&Frame]) {
+    for (i, f) in road.iter().enumerate().step_by(6) {
+        let eye = f.pos - f.tangent * EYE_BACK + Vec3::Y * EYE_UP;
+        for ahead in [20.0, 40.0, 60.0] {
+            if let Some(seen) = road.get(i + (ahead / STEP) as usize) {
+                sights.push((eye, seen.pos + Vec3::Y));
+            }
+        }
+    }
+}
