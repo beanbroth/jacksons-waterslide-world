@@ -261,6 +261,7 @@ impl Game {
             self.cut(spot);
         }
         let view = if self.intro.staged() {
+            self.wings.fold();
             self.stage(real, aspect)
         } else {
             self.race(dt);
@@ -280,6 +281,10 @@ impl Game {
         self.smash.reset(&self.course);
         self.fx.reset();
         self.phase = Phase::Run;
+        self.wings.fold();
+        if self.intro.take == Take::Wings {
+            self.player.soar(&self.course, &mut self.fx);
+        }
         let drive = self.drive();
         self.puppet.place(&drive);
         self.intro.cut(&self.player);
@@ -352,7 +357,7 @@ impl Game {
 
     // Whatever is on the back makes way for the wings
     fn worn(&self) -> Outfit {
-        let mut outfit = self.outfit;
+        let mut outfit = if self.screen == Screen::Intro { self.dash } else { self.outfit };
         if self.wings.out() {
             outfit.items[Wear::Back as usize] = 0;
         }
@@ -432,8 +437,7 @@ impl Game {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         queue.staged = self.staged();
         self.world.draw(view, &self.wardrobe, queue);
-        let outfit = if self.screen == Screen::Intro { &self.dash } else { &self.worn() };
-        self.wardrobe.draw(outfit, self.puppet.parts(), queue);
+        self.wardrobe.draw(&self.worn(), self.puppet.parts(), queue);
         self.wings.draw(self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if !queue.staged {
