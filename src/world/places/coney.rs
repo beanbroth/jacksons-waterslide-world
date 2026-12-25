@@ -1,7 +1,7 @@
 use super::Plot;
 use crate::core::Rgb;
 use crate::world::scenery;
-use crate::world::{Scene, Theme};
+use crate::world::{Ground, Scene, Theme};
 use glam::Vec3;
 
 pub fn theme() -> Theme {
@@ -19,6 +19,7 @@ pub fn theme() -> Theme {
         night: 0.0,
         snow: 0.0,
         haze: 0.0035,
+        ground: Ground::Sea,
     }
 }
 

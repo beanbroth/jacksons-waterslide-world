@@ -25,10 +25,12 @@ layout(std140) uniform Scene {
     highp vec4 uLagoon;
     highp vec4 uRush;
     highp vec4 uSwell;
-    // w: strength
-    highp vec4 uWake;
-    highp vec4 uWakeAhead;
-    highp vec4 uWakeSide;
     // x: size of a shadow texel, y: filter it softly
     highp vec4 uMap;
+    // Land in place of the sea. xy: the corner of its map, z: one over the map's size, w: 1 for land
+    highp vec4 uGround;
+    mediump vec4 uStreet;
+    mediump vec4 uWalk;
+    mediump vec4 uLot;
+    mediump vec4 uGreen;
 };

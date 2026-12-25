@@ -1,3 +1,4 @@
+use super::land::Ground;
 use super::places;
 use crate::core::Rgb;
 use glam::Vec3;
@@ -33,6 +34,7 @@ pub struct Theme {
     pub snow: f32,
     // Fog per metre
     pub haze: f32,
+    pub ground: Ground,
 }
 
 impl Theme {

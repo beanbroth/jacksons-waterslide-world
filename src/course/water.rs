@@ -9,7 +9,7 @@ use glam::Vec3;
 
 // Metres deep, and how much deeper a bend piles it up along the outside bank
 const DEEP: f32 = 0.07;
-const CREST: f32 = 0.13;
+pub const CREST: f32 = 0.13;
 // Metres from the bank that the rounded lip and the piled up crest reach
 const LIP: f32 = 0.3;
 const CREST_WIDE: f32 = 1.5;
@@ -24,6 +24,7 @@ const FALL: f32 = 0.85;
 const FALL_ROWS: usize = 9;
 const FALL_SPEED: f32 = 13.0;
 const FALL_WIDE: f32 = 0.7;
+const OVERLAP: f32 = 0.4;
 // Metres from the bank past which the shader cannot tell how far
 const DEEPEST: f32 = 2.0;
 // Metres it froths for where it starts, as at a landing
@@ -78,7 +79,7 @@ fn bridge(indices: &mut Vec<u16>, first: u16, second: u16, count: usize) {
 const RIBBON: usize = 2 + 2 * BANK.len() + MIDDLE;
 
 // Where the slide's own facets lie at `x`, so the water lies on them and not on the true curve under them
-fn floor(facets: &[(f32, Vec3)], x: f32) -> Vec3 {
+pub fn floor(facets: &[(f32, Vec3)], x: f32) -> Vec3 {
     let i = facets.partition_point(|p| p.0 < x).clamp(1, facets.len() - 1);
     let (a, b) = (facets[i - 1], facets[i]);
     a.1.lerp(b.1, ((x - a.0) / (b.0 - a.0).max(1e-4)).clamp(0.0, 1.0))
@@ -155,13 +156,18 @@ fn across(slide: &Slide, s: f32, f: &Frame) -> Vec<Corner> {
 pub fn chunk(slide: &Slide, from: usize, to: usize) -> SlideChunk {
     let mut sheet = Sheet::default();
     let stretch = Stretch { start: slide.along(from as f32), end: slide.along(to as f32) };
-    for run in slide.rows(from, to) {
+    for (i, run) in slide.rows(from, to).into_iter().enumerate() {
         let mut before = None;
         // The rows a far piece keeps, by the same rule as the slide's own in ../render/thin.rs
         let mut kept: Vec<(u16, i32, f32)> = Vec::new();
-        for (at, f) in run {
-            let along = slide.along(at as f32);
-            let corners = across(slide, at as f32, &f);
+        for (k, (at, f)) in run.into_iter().enumerate() {
+            let mut along = slide.along(at as f32);
+            let mut corners = across(slide, at as f32, &f);
+            if i > 0 && k == 0 {
+                // Runs have their corners in different places, so one starts under the end of the last to leave no crack
+                corners.iter_mut().for_each(|c| c.pos -= f.tangent * OVERLAP);
+                along -= OVERLAP * slide.lane.scale;
+            }
             let row = sheet.row(&corners, along);
             if let Some(before) = before.replace(row) {
                 bridge(&mut sheet.indices, before, row, corners.len());

@@ -1,6 +1,7 @@
 use super::body::{stack, torso_ring};
 use super::catalog::{Item, item};
 use super::kit::{self, LIFT, Ring, Sheet, arc, chip, hoop, loft, plate, round, sides, smooth, star, tube, turned, v};
+use super::prints::{dinosaur, jacket, sunny, surfer};
 use super::sleeves::Sleeve;
 use crate::core::Rgb;
 use crate::core::color::{STEEL, WHITE};
@@ -17,7 +18,7 @@ pub const FOLD: Rgb = Rgb::hex(0xc8c8d0);
 pub const SHADOW: Rgb = Rgb::hex(0xa0a0ac);
 
 pub const THIN: f32 = 0.02;
-const FRONT: f32 = 0.48;
+pub const FRONT: f32 = 0.48;
 const HALF: f32 = 0.98;
 
 // The two colours a piece's mesh takes. Skin meshes paint cloth with A and skin with B
@@ -76,13 +77,17 @@ pub const SHIRTS: &[Shirt] = &[
     loose(shirt(item("TUXEDO", 400, &[0x23232b, 0xe8263b]), tuxedo, Sleeve::Long, MainSkin), 0.03),
     loose(shirt(item("SPACE SUIT", 700, &[0xf4f6fa, 0xff7a1a]), space, Sleeve::Gloved, Both), 0.1),
     loose(shirt(item("KNIGHT", 1000, &[0xaeb9c6, 0x7a2be0]), knight, Sleeve::Plated, Both), 0.07),
+    shirt(item("SHARK SURFER", 0, &[0xe8283a, 0x2456d8]), surfer, Sleeve::Short, AccentSkin),
+    shirt(item("DINO TEE", 0, &[0xffcb2b, 0x3fb54a]), dinosaur, Sleeve::Short, AccentSkin),
+    shirt(item("SUNNY STRIPES", 0, &[0xfff4dc, 0x1fa3a0]), sunny, Sleeve::Striped, Both),
+    loose(shirt(item("NIGHT JACKET", 0, &[0x34353f, 0x1a1a20]), jacket, Sleeve::Long, MainSkin), 0.05),
 ];
 
-fn chest(grow: f32) -> Sheet {
+pub fn chest(grow: f32) -> Sheet {
     Sheet::flat(Affine3A::from_translation(Vec3::Z * (FRONT + grow)), LIFT)
 }
 
-fn spine(grow: f32) -> Sheet {
+pub fn spine(grow: f32) -> Sheet {
     Sheet::flat(turned(0.0, 0.0, -FRONT - grow, Quat::from_rotation_y(PI)), LIFT)
 }
 
@@ -93,12 +98,12 @@ fn flanks(half: f32) -> [Sheet; 2] {
     })
 }
 
-fn collar(b: &mut Builder, paint: Paint, fat: f32) {
+pub fn collar(b: &mut Builder, paint: Paint, fat: f32) {
     let ring = [(-0.1, 0.95), (0.0, 0.97), (fat, 1.02), (fat * 0.6, 1.02 + fat), (-0.12, 1.0 + fat * 0.8)];
     hoop(b, &Ring::oval(1.16, 0.96, 2.4, 14), &[(paint, &ring)]);
 }
 
-fn hem(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
+pub fn hem(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
     hoop(b, &torso_ring(), &[(paint, &[(grow - 0.05, low), (grow, low + 0.02), (grow, high - 0.02), (grow - 0.05, high)])]);
 }
 

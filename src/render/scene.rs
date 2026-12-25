@@ -1,7 +1,8 @@
 use super::{View, shadow::ShadowMap};
-use crate::world::Theme;
+use crate::core::Rgb;
+use crate::world::{Ground, Theme};
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use std::f32::consts::TAU;
 
 // Seconds after which the shaders' clock starts again. Everything they animate by it repeats in this time
@@ -21,14 +22,6 @@ const GREY: Vec3 = Vec3::new(0.25, 0.6, 0.15);
 pub struct Lagoon {
     pub center: Vec3,
     pub radius: f32,
-}
-
-// The rider cutting through the water
-#[derive(Clone, Copy, Default)]
-pub struct Wake {
-    pub at: Vec3,
-    pub up: Vec3,
-    pub velocity: Vec3,
 }
 
 // Mirrored by the Scene block in shaders/scene.glsl
@@ -53,10 +46,12 @@ pub struct Scene {
     lagoon: [f32; 4],
     rush: [f32; 4],
     swell: [f32; 4],
-    wake: [f32; 4],
-    wake_ahead: [f32; 4],
-    wake_side: [f32; 4],
     map: [f32; 4],
+    ground: [f32; 4],
+    street: [f32; 4],
+    walk: [f32; 4],
+    lot: [f32; 4],
+    green: [f32; 4],
 }
 
 impl Scene {
@@ -88,10 +83,12 @@ impl Scene {
             lagoon: [0.0; 4],
             rush: scroll(RUSH),
             swell: scroll(SWELL),
-            wake: [0.0; 4],
-            wake_ahead: [0.0; 4],
-            wake_side: [0.0; 4],
             map: shadow.map_or([0.0; 4], |(map, _)| [map.texel(), map.soft() as u32 as f32, 0.0, 0.0]),
+            ground: [0.0; 4],
+            street: [0.0; 4],
+            walk: [0.0; 4],
+            lot: [0.0; 4],
+            green: [0.0; 4],
         }
     }
 
@@ -106,12 +103,16 @@ impl Scene {
         self
     }
 
-    pub fn wake(mut self, wake: Wake) -> Self {
-        let speed = wake.velocity.length();
-        let ahead = wake.velocity.normalize_or_zero();
-        self.wake = wake.at.extend((speed / 12.0).min(1.0)).to_array();
-        self.wake_ahead = ahead.extend(0.0).to_array();
-        self.wake_side = ahead.cross(wake.up).normalize_or_zero().extend(0.0).to_array();
+    // `corner` and `size` are where the map of the land lies
+    pub fn land(mut self, theme: &Theme, corner: Vec2, size: f32) -> Self {
+        if let Ground::Land(land) = theme.ground {
+            let color = |c: Rgb, w: f32| Vec3::from(c.linear()).extend(w).to_array();
+            self.ground = [corner.x, corner.y, 1.0 / size.max(1.0), 1.0];
+            self.street = color(land.street, land.lines);
+            self.walk = color(land.walk, land.grid);
+            self.lot = color(land.lot, land.roofs);
+            self.green = color(land.green, 0.0);
+        }
         self
     }
 }

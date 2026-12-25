@@ -35,6 +35,8 @@ const DUCK: f32 = 18.0;
 const DUCK_HIGH: f32 = 4.5;
 const DUCK_WIDE: f32 = 0.45;
 const RUSH: f32 = 0.012;
+// Share the view widens by at top speed
+const WIDEN: f32 = 0.12;
 const ROLL: f32 = 0.09;
 
 const ANCHOR: Tune = Tune::new(1.7, 1.0);
@@ -175,7 +177,7 @@ impl Camera {
 
         let (offset, look) = match rider.mode {
             Mode::Slide | Mode::Rim => {
-                let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.2));
+                let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.12));
                 let slope = rider.along.y.clamp(-0.6, 0.1);
                 let road = level(Self::road(course, rider) - target).normalize_or(ahead);
                 // Back along the bend, not straight back over its rim
@@ -216,7 +218,7 @@ impl Camera {
         }
         self.was = rider.mode;
         let thump = self.thump.step(0.0, THUMP, dt);
-        let tall = self.fov.step(tall * (1.0 + (rush * RUSH).clamp(-0.05, 0.16)), ZOOM, dt);
+        let tall = self.fov.step(tall * (1.0 + WIDEN * shake.rush()), ZOOM, dt);
         let turn = (rider.bend * rider.speed * rider.speed * 0.005).clamp(-ROLL, ROLL);
         let roll = self.roll.step(turn, TILT, dt);
 

@@ -1,6 +1,7 @@
 // Files in web/models, written by tools/pack.sh
 const PACKS = [
   'basics',
+  'city',
   'stage',
   'props',
 ];
