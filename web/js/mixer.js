@@ -60,7 +60,6 @@ const aim = (param, value, seconds, at = ctx.currentTime) => param.setTargetAtTi
 
 function chain(...nodes) {
   nodes.reduce((from, to) => from.connect(to));
-  return nodes[0];
 }
 
 function build() {
@@ -101,13 +100,12 @@ function onset(buffer) {
 export async function load() {
   // An offline context decodes before the player's first touch, when a live one would be refused
   const decoder = new OfflineAudioContext(1, 1, RATE);
-  const files = [];
+  const files = [{ name: 'menu', file: 'menu' }];
   for (const [name, { clips: count = 0 }] of Object.entries(SOUNDS)) {
     clips.set(name, []);
     if (!count) files.push({ name, file: name });
     for (let i = 1; i <= count; i++) files.push({ name, file: name + i });
   }
-  files.splice(9, 0, { name: 'menu', file: 'menu' });
   for (const name of [...Object.keys(FLOWS), 'race']) files.push({ name, file: name });
 
   const work = async () => {
