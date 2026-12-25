@@ -1,0 +1,233 @@
+use super::*;
+use crate::core::Rng;
+use crate::course::{Course, Exit, Flavor, Frame, Lane, Spot, generate};
+use crate::events::Event;
+use crate::fx::Fx;
+use crate::game::SUBSTEP;
+use crate::render::Meshes;
+use glam::Vec3;
+
+const RADIUS: f32 = 3.4;
+const FLAT: f32 = 0.8;
+const POP: f32 = 0.15;
+
+// Frames along a path given as metres right of a straight line heading down -z
+fn lane(from: Vec3, count: usize, right: impl Fn(f32) -> f32, shape: impl Fn(f32) -> (f32, u8, f32, f32)) -> Vec<Frame> {
+    let mut y = from.y;
+    let mut frames = Vec::new();
+    for i in 0..=count {
+        let s = i as f32;
+        let (flat, lanes, ridge, pitch) = shape(s);
+        let run = Vec3::new(right(s + 0.5) - right(s - 0.5), pitch, -1.0).normalize();
+        let side = run.cross(Vec3::Y).normalize();
+        frames.push(Frame { pos: Vec3::new(from.x + right(s), y, from.z - s), tangent: run, up: side.cross(run), right: side, flat, radius: RADIUS, lanes, ridge });
+        y += pitch;
+    }
+    frames
+}
+
+// A trunk that splits in two, the branches bowing apart and meeting again, then a ramp, a stretch and the last ramp
+fn forked() -> Course {
+    use crate::core::ramp;
+    let half = FLAT + RADIUS * 0.94;
+    let wide = 2.0 * half - RADIUS * 0.94;
+    let lift = |s: f32, end: f32| -0.13 + 0.52 * ramp(end - 24.0, end, s);
+    let trunk = lane(Vec3::new(0.0, 150.0, 0.0), 160, |_| 0.0, |s| {
+        (FLAT + (wide - FLAT) * ramp(90.0, 135.0, s), if s > 100.0 { 2 } else { 1 }, ramp(130.0, 160.0, s), -0.13)
+    });
+    let end = trunk[160].pos;
+    let bow = |s: f32| 6.0 * ramp(0.0, 60.0, s) * ramp(120.0, 60.0, s);
+    let left = lane(end, 120, |s| -half - bow(s), |_| (FLAT, 1, 0.0, -0.13));
+    let right = lane(end, 120, |s| half + bow(s), |_| (FLAT, 1, 0.0, -0.13));
+    let meet = Vec3::new(0.0, left[120].pos.y, left[120].pos.z);
+    let after = lane(meet, 160, |_| 0.0, |s| {
+        (wide - (wide - FLAT) * ramp(30.0, 80.0, s), if s < 60.0 { 2 } else { 1 }, ramp(30.0, 0.0, s), lift(s, 160.0))
+    });
+    let last = lane(after[160].pos + Vec3::new(3.0, -9.0, -28.0), 160, |s| 8.0 * ramp(20.0, 100.0, s), |s| (FLAT, 1, 0.0, lift(s, 160.0)));
+    let foot = last[160].pos;
+    let lanes: Vec<Lane> = [
+        (trunk, vec![Exit { lane: 1, offset: -half }, Exit { lane: 2, offset: half }], 0.0, false),
+        (left, vec![Exit { lane: 3, offset: half }], 160.0, false),
+        (right, vec![Exit { lane: 3, offset: -half }], 160.0, false),
+        (after, vec![Exit { lane: 4, offset: 0.0 }], 280.0, true),
+        (last, vec![], 440.0, true),
+    ]
+    .into_iter()
+    .map(|(frames, exits, start, jump)| Lane { frames, exits, flavor: Flavor::Trunk, start, scale: 1.0, jump })
+    .collect();
+    let boosts = vec![Spot { lane: 1, s: 40.0, x: 0.0 }];
+    Course { level: 0, lanes, length: 600.0, pool: Vec3::new(foot.x, 0.0, foot.z - 30.0), stars: vec![], props: vec![], boosts }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Hand {
+    Still,
+    Left,
+    Right,
+    Wild,
+    Finger,
+}
+
+const HANDS: [Hand; 5] = [Hand::Still, Hand::Left, Hand::Right, Hand::Wild, Hand::Finger];
+
+// Seconds to the pool. Fails on any jump the rider's speed does not explain
+fn run(course: &Course, hand: Hand, fps: f32) -> f32 {
+    let mut rider = Rider::new(course, Spot { lane: 0, s: 4.0, x: 0.0 });
+    rider.player = true;
+    let (mut fx, mut rng) = (Fx::default(), Rng::new(course.level as u64 + fps as u64));
+    // As the game splits a frame
+    let dt = 1.0 / fps / (1.0 / fps / SUBSTEP).ceil();
+    let (mut time, mut turn, mut input) = (0.0, 0.0, Input::default());
+    while rider.mode != Mode::Pool {
+        turn -= dt;
+        if turn <= 0.0 {
+            turn = rng.range(0.1, 0.8);
+            input.axis = [0.0, -1.0, 1.0, rng.below(3) as f32 - 1.0, 0.0][hand as usize];
+            input.drag = if matches!(hand, Hand::Finger) { rng.signed() * 25.0 * dt } else { 0.0 };
+        }
+        let (pos, vel, mode) = (rider.pos, rider.vel, rider.mode);
+        rider.step(course, input, dt, &mut fx);
+        let moved = rider.pos - pos;
+        assert!(rider.seam() < 1.0, "level {} {hand:?}: {:.1} m off its seat at {:?}", course.level, rider.seam(), rider.spot);
+        let off = (moved - rider.vel * dt).length().min((moved - vel * dt).length());
+        assert!(
+            rider.pos.is_finite() && off < if rider.mode == mode { POP } else { 0.3 },
+            "level {} {hand:?} {fps} fps: popped {off:.2} m at {time:.2} s, {:?} {:?}",
+            course.level, rider.spot, rider.mode
+        );
+        assert!(moved.length() < 70.0 * dt, "level {} {hand:?}: {:.1} m/s at {:?} {:?}", course.level, moved.length() / dt, rider.spot, rider.mode);
+        if rider.mode == Mode::Slide {
+            let edge = course.frame(rider.spot).half_width();
+            assert!(rider.spot.x.abs() < edge, "level {} {hand:?}: over the rim at {:?}", course.level, rider.spot);
+        }
+        time += dt;
+        assert!(time < 120.0, "level {} {hand:?} {fps} fps: stuck at {:?} {:?}", course.level, rider.spot, rider.mode);
+    }
+    time
+}
+
+#[test]
+fn every_hand_reaches_the_pool() {
+    let courses = std::iter::once(forked()).chain((1..=12).chain([20, 30, 40]).map(generate::generate));
+    for course in courses {
+        for hand in HANDS {
+            let times = [30.0, 120.0].map(|fps| run(&course, hand, fps));
+            for time in times {
+                // The test course is a short one
+                let least = if course.level > 0 { 45.0 } else { 20.0 };
+                assert!((least..85.0).contains(&time), "level {} {hand:?} took {time:.1} s over {:.0} m", course.level, course.length);
+            }
+        }
+    }
+}
+
+#[test]
+fn jumps_hang_and_land() {
+    let course = forked();
+    for x in [-3.0, 0.0, 3.0] {
+        for (speed, axis) in [(16.0, 0.0), (26.0, 1.0), (26.0, -1.0), (38.0, 1.0)] {
+            let mut rider = Rider::new(&course, Spot { lane: 3, s: 140.0, x });
+            (rider.player, rider.speed) = (true, speed);
+            let mut fx = Fx::default();
+            let mut air = 0.0;
+            for _ in 0..600 {
+                rider.step(&course, Input { axis, drag: 0.0 }, 1.0 / 120.0, &mut fx);
+                air += if rider.mode == Mode::Fly { 1.0 / 120.0 } else { 0.0 };
+                if rider.spot.lane == 4 {
+                    break;
+                }
+            }
+            let landed = fx.events.floats.chunks(crate::events::EVENT_FLOATS).any(|e| e[0] == Event::Land as u32 as f32);
+            let edge = course.frame(rider.spot).half_width();
+            assert!(landed && (1.15..2.0).contains(&air), "x {x} speed {speed}: {air:.2} s in the air");
+            assert!(rider.spot.x.abs() < edge * 0.85, "x {x} speed {speed}: landed at {:.1} of {edge:.1}", rider.spot.x);
+        }
+    }
+}
+
+#[test]
+fn steering_crosses_the_slide_quickly() {
+    let course = forked();
+    let mut rider = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
+    let mut fx = Fx::default();
+    let steer = |rider: &mut Rider, axis: f32, seconds: f32, fx: &mut Fx| {
+        for _ in 0..(seconds * 120.0) as usize {
+            rider.step(&course, Input { axis, drag: 0.0 }, 1.0 / 120.0, fx);
+        }
+    };
+    steer(&mut rider, -1.0, 1.0, &mut fx);
+    let left = rider.spot.x;
+    assert!(left < -3.2, "held left only reached {left:.2}");
+    let mut time = 0.0;
+    while rider.spot.x < -left * 0.92 {
+        steer(&mut rider, 1.0, 1.01 / 120.0, &mut fx);
+        time += 1.0 / 120.0;
+    }
+    assert!((0.38..0.52).contains(&time), "full width took {time:.2} s");
+    let peak = rider.spot.x;
+    steer(&mut rider, 0.0, 0.25, &mut fx);
+    assert!(rider.spot.x < peak + 0.1, "kept going after letting go");
+}
+
+#[test]
+fn both_paths_are_taken() {
+    let course = forked();
+    for (hand, lane) in [(-1.0, 1), (1.0, 2)] {
+        let mut rider = Rider::new(&course, Spot { lane: 0, s: 60.0, x: 0.0 });
+        let mut fx = Fx::default();
+        while rider.spot.lane == 0 {
+            rider.step(&course, Input { axis: hand, drag: 0.0 }, 1.0 / 60.0, &mut fx);
+        }
+        assert_eq!(rider.spot.lane, lane);
+    }
+}
+
+// The whole crowd over a race with an AI player: no pops, a fair place and a camera that stays out of the slide
+#[test]
+fn the_crowd_races() {
+    let mut meshes = Meshes::default();
+    let wardrobe = crate::character::Wardrobe::new(&mut meshes);
+    let mut crowd = Crowd::new(&mut meshes);
+    for course in std::iter::once(forked()).chain([1, 2, 7].map(generate::generate)) {
+        crowd.reset(&course, &wardrobe);
+        let mut player = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
+        player.player = true;
+        let mut camera = Camera::default();
+        camera.cut(&player);
+        let mut fx = Fx::default();
+        let dt = SUBSTEP;
+        let mut last: Vec<(Vec3, Vec3)> = Vec::new();
+        let (mut time, mut eye, mut flying) = (0.0, None, 0);
+        while player.mode != Mode::Pool && time < 120.0 {
+            let input = crowd.autopilot(&course, &player, dt);
+            player.step(&course, input, dt, &mut fx);
+            crowd.step(&course, &mut player, dt, &mut fx);
+            fx.step(dt);
+            last.resize(crowd.riders().count(), (Vec3::ZERO, Vec3::ZERO));
+            for ((rider, parked), last) in crowd.riders().zip(&mut last) {
+                let fresh = parked || rider.pos.distance(last.0) > 60.0;
+                let off = (rider.pos - last.0 - rider.vel * dt).length().min((rider.pos - last.0 - last.1 * dt).length());
+                assert!(off < POP || fresh, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
+                *last = (rider.pos, rider.vel);
+            }
+            flying = flying.max(crowd.riders().filter(|(r, parked)| !parked && r.mode == Mode::Fly && r.pos.distance(player.pos) < 25.0).count());
+            let view = camera.follow(&course, &player, 1.78, time, &Default::default(), dt);
+            if let Some(last) = eye {
+                let step = view.eye.distance(last);
+                assert!(step < 60.0 * dt, "level {}: the camera jumped {step:.2} m at {time:.2} s", course.level);
+            }
+            eye = Some(view.eye);
+            for (i, f) in course.lanes.iter().enumerate().flat_map(|(i, l)| l.frames.iter().map(move |f| (i, f))) {
+                let off = view.eye - f.pos;
+                if off.dot(f.tangent).abs() < 0.6 && off.dot(f.right).abs() < f.half_width() + 0.5 {
+                    let height = (view.eye - f.point(off.dot(f.right))).dot(f.up);
+                    assert!(!(-3.0..1.0).contains(&height), "level {}: camera {height:.1} m over lane {i} at {time:.2} s", course.level);
+                }
+            }
+            time += dt;
+        }
+        assert!(player.mode == Mode::Pool);
+        assert!(crowd.place() <= 3, "level {}: place {}", course.level, crowd.place());
+        assert!(flying > 3, "level {}: only {flying} flew together", course.level);
+    }
+}

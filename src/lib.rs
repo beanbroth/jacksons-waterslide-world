@@ -97,6 +97,11 @@ impl App {
         self.game.steering.drag += across;
     }
 
+    // An AI hand steers the player, for tests and demos
+    pub fn autopilot(&mut self, on: bool) {
+        self.game.autopilot = on;
+    }
+
     // Turns the stage's character, in radians
     pub fn turn(&mut self, by: f32) {
         self.game.turn += by;
