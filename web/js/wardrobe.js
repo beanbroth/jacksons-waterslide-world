@@ -97,6 +97,7 @@ export function wardrobe(air) {
     put(slot, item);
     app.admire();
     draw();
+    cards[item].root.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     if (trying !== null) enter(buy);
   }
 
@@ -239,7 +240,7 @@ function rainbow(act) {
 function card(slot, item, index, act) {
   const canvas = el('canvas'), locked = !owned(slot, index);
   const tag = locked ? el('span', 'tag', star(), String(item.price)) : null, lock = locked ? icon('lock') : null;
-  const root = button('card', act, canvas, tag, lock);
+  const root = button(locked ? 'card locked' : 'card', act, canvas, tag, lock);
   root.setAttribute('aria-label', item.name);
   const draw = () => {
     const [a, b = a] = paintsOf(slot, index);
@@ -251,6 +252,7 @@ function card(slot, item, index, act) {
     unlock() {
       tag?.remove();
       lock?.remove();
+      root.classList.remove('locked');
     },
   };
 }

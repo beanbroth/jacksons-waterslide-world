@@ -80,7 +80,7 @@ function ring(size) {
 // A water drop for the apostrophe
 function drop(size) {
   const r = size * 0.105, path = new Path2D(`M0 ${-r * 1.9}C${r * 0.35} ${-r * 0.9} ${r} ${-r * 0.35} ${r} ${r * 0.35}A${r} ${r} 0 0 1 ${-r} ${r * 0.35}C${-r} ${-r * 0.35} ${-r * 0.35} ${-r * 0.9} 0 ${-r * 1.9}Z`);
-  return { size, width: r * 2, height: r * 3.2, lit: [[0.3, 0.1, 0.07]], paint: BLUE, fill: pen => pen.fill(path), line: pen => pen.stroke(path) };
+  return { size, width: r * 2, height: r * 3.2, lit: [[r * 0.6, r * 0.3, size * 0.07]], paint: BLUE, fill: pen => pen.fill(path), line: pen => pen.stroke(path) };
 }
 
 // The splash WORLD lands in
@@ -131,8 +131,7 @@ function lay() {
   const groups = [[{ shape: splash(), x: MIDDLE, y: 556, turn: 0 }]];
   for (const { text, size, first, foot, sag, paint } of LINES) {
     const shapes = [...text].map((glyph, i) => {
-      const shape = glyph === "'" ? drop(size) : text === 'WORLD' && glyph === 'O' ? ring(size) : letter(glyph, i ? size : size * first);
-      shape.paint ??= paint;
+      const shape = glyph === "'" ? drop(size) : text === 'WORLD' && glyph === 'O' ? ring(size) : letter(glyph, i ? size : size * first, paint);
       shape.across = glyph === "'" ? size * 0.2 : shape.draw ? shape.width + size * 0.03 : advance(glyph, shape.size);
       return shape;
     });
@@ -157,12 +156,12 @@ function paint(pen, groups) {
       for (const p of group) {
         const size = p.wait > 0 ? 0 : Math.max(0, 1 + p.grow.value);
         if (!size) continue;
-        const sheet = p.sheets[layer], reach = sheet.width / p.scale;
+        const sheet = p.sheets[layer], wide = sheet.width / p.scale, high = sheet.height / p.scale;
         pen.save();
         pen.translate(p.x + p.dx.value, p.y + p.dy.value);
         pen.rotate(p.lean.value / TURN);
         pen.scale(size, size);
-        pen.drawImage(sheet, -reach / 2, -reach / 2, reach, reach);
+        pen.drawImage(sheet, -wide / 2, -high / 2, wide, high);
         pen.restore();
       }
 }
@@ -200,10 +199,9 @@ export function drawIcon(pen, size, full) {
     pen.lineTo(0, 512);
     pen.fill();
   }
-  const shape = letter('J', full ? 430 : 560);
-  shape.paint = RED;
-  const scale = size / 512, sheets = cut(shape, scale, -0.08), reach = sheets[0].width / scale;
-  for (const sheet of sheets) pen.drawImage(sheet, 256 - reach / 2 + (full ? 0 : 8), 250 - reach / 2, reach, reach);
+  const shape = letter('J', full ? 430 : 560, RED);
+  const scale = size / 512, sheets = cut(shape, scale, -0.08), wide = sheets[0].width / scale, high = sheets[0].height / scale;
+  for (const sheet of sheets) pen.drawImage(sheet, 256 - wide / 2 + (full ? 0 : 8), 250 - high / 2, wide, high);
   pen.restore();
 }
 

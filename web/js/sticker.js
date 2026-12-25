@@ -9,6 +9,12 @@ export const BLUE = { face: '#2fb4ff', rim: '#1273c9', side: '#123058', shine: '
 export const GREEN = { face: '#4fd35c', rim: '#1f9a43', side: '#12402a', shine: '#c0f5b4' };
 export const PINK = { face: '#ff6fb5', rim: '#d23585', side: '#5c1a40', shine: '#ffc4e1' };
 
+// How far the letters of a word step up and down and lean, and the room that takes
+const TRACK = 0.02;
+const WAVE = 0.045;
+const TILT = 0.05;
+const TALL = 0.86;
+
 const CAP = 0.704;
 const SIDE = [-0.034, 0.026];
 const RIM = 0.018;
@@ -17,14 +23,22 @@ const EDGE = 0.036;
 const DROP = 0.052;
 const SHINE_IN = 0.05;
 const SHINE = 0.022;
-const STEPS = 6;
+// Real pixels between the copies that make a side
+const STEP = 1.5;
 export const LAYERS = 3;
 
-// Where the light catches: centre from the middle of the letter as shares of its width and height, then a radius
+// Where the light catches: centre from the middle of the letter as shares of its width and height, then a radius as
+// one of its size
 const LIT = { J: [[0.42, -0.5, 0.2]], A: [[0.28, -0.5, 0.2]], L: [[-0.05, -0.5, 0.2], [0.45, 0.2, 0.16]], '!': [[0.4, -0.5, 0.2]], '1': [[0.35, -0.5, 0.2]] };
 const LIT_CORNER = [[0.44, -0.44, 0.24]];
 
-const ruler = document.createElement('canvas').getContext('2d');
+function pencil(width, height) {
+  // A worker has no document. A canvas read from often is kept off the GPU, where so many small ones are slow
+  const canvas = globalThis.document ? Object.assign(document.createElement('canvas'), { width, height }) : new OffscreenCanvas(width, height);
+  return canvas.getContext('2d', { willReadFrequently: true });
+}
+
+const ruler = pencil(1, 1);
 
 export function advance(text, size) {
   ruler.font = `${size}px ${FONT}`;
@@ -32,7 +46,7 @@ export function advance(text, size) {
 }
 
 // A thing to cut out: `fill` and `line` draw it round its middle, for a letter the middle of its capital height
-export function letter(text, size) {
+export function letter(text, size, paint) {
   const width = advance(text, size), top = size * CAP / 2;
   const write = (pen, method) => {
     pen.font = `${size}px ${FONT}`;
@@ -40,89 +54,122 @@ export function letter(text, size) {
     pen[method](text, 0, top);
   };
   return {
-    size, width, height: size * CAP, lit: LIT[text] ?? LIT_CORNER,
+    size, paint, width, height: size * CAP, lit: (LIT[text] ?? LIT_CORNER).map(([x, y, r]) => [x * width, y * size * CAP, r * size]),
     fill: pen => write(pen, 'fillText'),
     line: pen => write(pen, 'strokeText'),
   };
 }
 
-function sheet(shape, scale, turn) {
-  const canvas = document.createElement('canvas');
-  const reach = Math.hypot(shape.width, shape.height) / 2 + shape.size * (BACKING + EDGE + DROP + 0.05);
-  canvas.width = canvas.height = Math.ceil(reach * scale) * 2;
-  const pen = canvas.getContext('2d');
-  pen.lineJoin = pen.lineCap = 'round';
-  pen.translate(canvas.width / 2, canvas.height / 2);
+const blank = ({ width, height }) => pencil(width, height);
+
+// Units from the middle of the canvas, leaning with the shape
+function aim(pen, scale, turn) {
+  pen.translate(pen.canvas.width / 2, pen.canvas.height / 2);
+  pen.rotate(turn);
   pen.scale(scale, scale);
-  // The drop and the side fall the same way however the letter leans
-  const at = (x, y, draw) => {
-    pen.save();
-    pen.translate(x, y);
-    pen.rotate(turn);
-    draw();
-    pen.restore();
-  };
-  return { canvas, pen, at };
+  pen.lineJoin = pen.lineCap = 'round';
 }
 
-function solid(shape, on, x, y, grow, color) {
-  on.pen.fillStyle = on.pen.strokeStyle = color;
-  on.pen.lineWidth = grow * 2;
-  on.at(x, y, () => {
-    shape.line(on.pen);
-    shape.fill(on.pen);
-  });
+function sheet(shape, scale, turn) {
+  const room = shape.size * (BACKING + EDGE + DROP + 0.05) * 2, { width, height } = shape;
+  const pen = pencil(
+    Math.ceil((width * Math.cos(turn) + height * Math.abs(Math.sin(turn)) + room) * scale / 2) * 2,
+    Math.ceil((height * Math.cos(turn) + width * Math.abs(Math.sin(turn)) + room) * scale / 2) * 2);
+  aim(pen, scale, turn);
+  return { canvas: pen.canvas, pen };
 }
 
-// The shape less `by` all round
-function shrunk(shape, scale, turn, by, color) {
-  const on = sheet(shape, scale, turn);
-  on.pen.fillStyle = color;
-  on.pen.lineWidth = by * 2;
-  on.at(0, 0, () => {
-    shape.fill(on.pen);
-    on.pen.globalCompositeOperation = 'destination-out';
-    shape.line(on.pen);
-  });
+// The shape in one colour, `grow` fatter all round
+function fat(shape, scale, turn, grow, color) {
+  const on = sheet(shape, scale, turn), { pen } = on;
+  pen.fillStyle = pen.strokeStyle = color;
+  pen.lineWidth = grow * 2;
+  shape.line(pen);
+  shape.fill(pen);
+  pen.resetTransform();
   return on;
 }
 
-function stamp(on, canvas, x = 0, y = 0) {
-  on.pen.save();
-  on.pen.resetTransform();
-  on.pen.drawImage(canvas, x, y);
-  on.pen.restore();
+// Three canvases of one size, to draw one over the other: ink, backing, face. `scale` is real pixels per unit.
+// Lines are slow and copies are quick, so each line is drawn once and then copied about
+export function cut(shape, scale, turn = 0) {
+  const { size, paint } = shape, unit = size * scale;
+  const [sideX, sideY] = SIDE.map(share => share * unit), drop = DROP * unit;
+
+  const white = fat(shape, scale, turn, BACKING * size, '#fff'), dark = fat(shape, scale, turn, (BACKING + EDGE) * size, INK);
+  const backing = blank(white.canvas), ink = blank(white.canvas);
+  // Lines this thick hide the gaps between a few copies
+  for (const t of [0, 0.5, 1]) {
+    backing.drawImage(white.canvas, sideX * t, sideY * t);
+    ink.drawImage(dark.canvas, sideX * t, sideY * t + drop * t);
+  }
+  ink.drawImage(dark.canvas, 0, drop);
+
+  const face = blank(white.canvas);
+  if (shape.draw) {
+    aim(face, scale, turn);
+    shape.draw(face);
+    return [ink.canvas, backing.canvas, face.canvas];
+  }
+  const rim = fat(shape, scale, turn, RIM * size, paint.side), steps = Math.max(2, Math.ceil(Math.hypot(sideX, sideY) / STEP));
+  for (let i = steps; i > 0; i--) face.drawImage(rim.canvas, sideX * i / steps, sideY * i / steps);
+  rim.pen.globalCompositeOperation = 'source-in';
+  rim.pen.fillStyle = paint.rim;
+  rim.pen.fillRect(0, 0, rim.canvas.width, rim.canvas.height);
+  face.drawImage(rim.canvas, 0, 0);
+  aim(face, scale, turn);
+  face.fillStyle = paint.face;
+  shape.fill(face);
+  face.resetTransform();
+  face.drawImage(shine(shape, scale, turn), 0, 0);
+  return [ink.canvas, backing.canvas, face.canvas];
 }
 
-// Three canvases of one size, to draw one over the other: ink, backing, face. `scale` is real pixels per unit
-export function cut(shape, scale, turn = 0) {
-  const { size, paint } = shape;
-  const ink = sheet(shape, scale, turn), backing = sheet(shape, scale, turn), face = sheet(shape, scale, turn);
-  for (let i = 0; i <= STEPS; i++) {
-    const t = i / STEPS, x = SIDE[0] * size * t, y = SIDE[1] * size * t;
-    solid(shape, backing, x, y, BACKING * size, '#fff');
-    solid(shape, ink, x, y + DROP * size * t, (BACKING + EDGE) * size, INK);
-    solid(shape, ink, 0, DROP * size * t, (BACKING + EDGE) * size, INK);
+// A line of light just inside the edges that face up and to the right, where the shape is lit
+function shine(shape, scale, turn) {
+  const { canvas, pen } = sheet(shape, scale, turn), shift = SHINE * shape.size * scale;
+  pen.fillStyle = shape.paint.shine;
+  pen.lineWidth = SHINE_IN * shape.size * 2;
+  shape.fill(pen);
+  pen.globalCompositeOperation = 'destination-out';
+  shape.line(pen);
+  const lit = blank(canvas);
+  aim(lit, scale, turn);
+  lit.beginPath();
+  for (const [x, y, r] of shape.lit) {
+    lit.moveTo(x, y);
+    lit.arc(x, y, r, 0, Math.PI * 2);
   }
-  if (shape.draw) face.at(0, 0, () => shape.draw(face.pen));
-  else {
-    for (let i = STEPS * 2; i > 0; i--)
-      solid(shape, face, SIDE[0] * size * i / STEPS / 2, SIDE[1] * size * i / STEPS / 2, RIM * size, paint.side);
-    solid(shape, face, 0, 0, RIM * size, paint.rim);
-    stamp(face, shrunk(shape, scale, turn, 0.004 * size, paint.face).canvas);
-    const shine = shrunk(shape, scale, turn, SHINE_IN * size, paint.shine);
-    shine.pen.globalCompositeOperation = 'destination-out';
-    stamp(shine, shrunk(shape, scale, turn, SHINE_IN * size, '#000').canvas, -SHINE * size * scale, SHINE * size * scale);
-    shine.pen.globalCompositeOperation = 'destination-in';
-    shine.at(0, 0, () => {
-      shine.pen.beginPath();
-      for (const [x, y, r] of shape.lit) {
-        shine.pen.moveTo(x * shape.width, y * shape.height);
-        shine.pen.arc(x * shape.width, y * shape.height, r * size, 0, Math.PI * 2);
-      }
-      shine.pen.fill();
-    });
-    stamp(face, shine.canvas);
-  }
-  return [ink.canvas, backing.canvas, face.canvas];
+  lit.fill();
+  lit.resetTransform();
+  lit.globalCompositeOperation = 'source-in';
+  lit.drawImage(canvas, 0, 0);
+  lit.globalCompositeOperation = 'destination-out';
+  lit.drawImage(canvas, -shift, shift);
+  return lit.canvas;
+}
+
+// A word as one flat canvas, its letters a little out of line
+export function flat(text, size, paint, scale) {
+  let x = 0;
+  const letters = [...text].map((glyph, i) => {
+    const across = advance(glyph, size), side = i % 2 ? 1 : -1;
+    const spot = { shape: letter(glyph, size, paint), x: x + across / 2, y: text.length > 1 ? side * WAVE * size : 0, turn: side * TILT };
+    x += across + TRACK * size;
+    return spot;
+  });
+  for (const spot of letters) spot.x -= x / 2;
+  const each = method => pen => {
+    for (const { shape, x, y, turn } of letters) {
+      pen.save();
+      pen.translate(x, y);
+      pen.rotate(turn);
+      shape[method](pen);
+      pen.restore();
+    }
+  };
+  const lit = letters.flatMap(({ shape, x, y }) => shape.lit.map(([dx, dy, r]) => [x + dx, y + dy, r]));
+  const [ink, ...over] = cut({ size, paint, width: x, height: size * TALL, lit, fill: each('fill'), line: each('line') }, scale);
+  for (const layer of over) ink.getContext('2d').drawImage(layer, 0, 0);
+  return ink;
 }

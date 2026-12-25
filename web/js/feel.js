@@ -82,7 +82,12 @@ export function wake(step) {
 }
 
 export function tick(dt) {
-  for (const step of awake) if (step(dt)) awake.delete(step);
+  // What a step wakes waits for the next frame
+  let left = awake.size;
+  for (const step of awake) {
+    if (!left--) break;
+    if (step(dt)) awake.delete(step);
+  }
 }
 
 let unit = 1;

@@ -27,7 +27,7 @@
 
 .lower { display: grid; width: 100%; }
 .lower > * { grid-area: 1 / 1; }
-.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem 1.4rem; align-content: center; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem 1.4rem; grid-auto-rows: 1fr; }
 .btn.answer { --drop: 0.6rem; --thick: 0.3rem; min-height: 6.6rem; font-size: 3.8rem; padding: 0; transition: opacity 0.2s; }
 .btn.answer:disabled { cursor: default; }
 .btn.answer.right { --fg: var(--white); --face: var(--green); --lip: var(--green-lip); }
@@ -80,7 +80,8 @@
   .quiz h2 { font-size: 2.6rem; }
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
-  .banner > .sticker { width: 20rem !important; }
+  .banner { margin-right: 5rem; }
+  .banner > .sticker { width: 19rem !important; }
   .side { gap: 0.4rem; }
   .work { min-height: 0; padding: 1.2rem 1.4rem 1.8rem; }
   .quiz { gap: 1rem; }

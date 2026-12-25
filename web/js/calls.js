@@ -21,12 +21,12 @@ const LAND = ['SPLAT!', 'WHUMP!'];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
 // The words that pop up where things happen. One kind waits its turn, and so do they all
-export function calls(air) {
+export function calls(air, open) {
   let clock = 0, next = 0;
   const after = {};
 
   function call(kind, text, { x, y }, paint, size = SIZE, wait = AGAIN) {
-    if (clock < next || clock < (after[kind] ?? 0)) return;
+    if (!open() || clock < next || clock < (after[kind] ?? 0)) return;
     next = clock + GAP;
     after[kind] = clock + wait;
     shout(air, text, { x, y: y - 0.1, size, paint });

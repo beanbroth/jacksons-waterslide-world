@@ -1,57 +1,59 @@
 import { Spring, calm, clamp, px, wake } from './feel.js';
-import { BLUE, GREEN, LAYERS, ORANGE, PINK, RED, YELLOW, advance, cut, letter } from './sticker.js';
+import { YELLOW, flat } from './sticker.js';
 
 const POP = [4.5, 0.42];
 const LEAN = 9;
 const RISE = 70;
 const FADE = 0.16;
-const TRACK = 0.02;
-const WAVE = 0.045;
-const TILT = 0.05;
-const PAD = 0.24;
-
-const SETS = [YELLOW, ORANGE, RED, BLUE, GREEN, PINK];
 const cache = new Map();
-let cached = 0;
+let cached = 0, cutter = null;
 
-// The word as one flat sticker, `size` design pixels high, its letters a little out of line
-export function sticker(text, size, paint) {
-  const ratio = Math.min(devicePixelRatio || 1, 2) * px(), key = `${text} ${size} ${SETS.indexOf(paint)}`;
-  if (ratio !== cached) cache.clear();
-  cached = ratio;
-  if (cache.has(key)) return cache.get(key);
-  const canvas = document.createElement('canvas');
-  const shapes = [...text].map(glyph => Object.assign(letter(glyph, size), { paint, across: advance(glyph, size), blank: glyph === ' ' }));
-  const width = shapes.reduce((sum, s) => sum + s.across + TRACK * size, 0) + PAD * 2 * size, height = size * (0.72 + PAD * 2);
-  canvas.width = Math.ceil(width * ratio);
-  canvas.height = Math.ceil(height * ratio);
-  canvas.style.width = width / 10 + 'rem';
+const ratio = () => Math.min(devicePixelRatio || 1, 2) * px();
+const name = (text, size, paint) => `${text} ${size} ${paint.face}`;
+
+function store(key, canvas, scale) {
   canvas.className = 'sticker';
-  const pen = canvas.getContext('2d');
-  let x = PAD * size;
-  const placed = shapes.map((shape, i) => {
-    const spot = { x: x + shape.across / 2, y: height / 2 + (i % 2 ? 1 : -1) * WAVE * size * (shapes.length > 1), shape };
-    x += shape.across + TRACK * size;
-    spot.sheets = shape.blank ? null : cut(shape, ratio, (i % 2 ? 1 : -1) * TILT);
-    return spot;
-  });
-  for (let layer = 0; layer < LAYERS; layer++)
-    for (const { x, y, sheets } of placed)
-      if (sheets) pen.drawImage(sheets[layer], Math.round(x * ratio - sheets[layer].width / 2), Math.round(y * ratio - sheets[layer].height / 2));
-  canvas.wide = width;
-  canvas.high = height;
+  canvas.wide = canvas.width / scale;
+  canvas.high = canvas.height / scale;
+  canvas.style.width = canvas.wide / 10 + 'rem';
   cache.set(key, canvas);
   return canvas;
 }
 
-// Drawing a word takes milliseconds, so the ones a race will want are cut one a frame beforehand
+function freshen() {
+  if (ratio() !== cached) cache.clear();
+  cached = ratio();
+}
+
+// A word as a sticker, `size` design pixels high
+export function sticker(text, size, paint) {
+  freshen();
+  const key = name(text, size, paint);
+  return cache.get(key) ?? store(key, flat(text, size, paint, cached), cached);
+}
+
+// Cutting a word takes a few frames of a slow phone, so a worker cuts the ones a race will want beforehand
 export function prepare(list) {
-  const waiting = [...list];
-  wake(() => {
-    const next = waiting.shift();
-    if (next) sticker(...next);
-    return !waiting.length;
-  });
+  freshen();
+  const words = list.filter(word => !cache.has(name(...word)));
+  if (!words.length || !globalThis.OffscreenCanvas) return;
+  cutter ??= start();
+  cutter.postMessage({ words, scale: cached });
+}
+
+function start() {
+  const worker = new Worker(new URL('./cutter.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data: { word, scale, bitmap } }) => {
+    if (scale !== cached || cache.has(name(...word))) return bitmap.close();
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
+    store(name(...word), canvas, scale);
+  };
+  // An old browser cuts each word as it is first shouted instead
+  worker.onerror = event => event.preventDefault();
+  return worker;
 }
 
 // Pops `text` up in `layer` at a share of the screen, holds it, then lets it float off. Returns a function that ends it

@@ -44,7 +44,7 @@ export function hudScreen(air) {
   document.getElementById('ui').prepend(root);
 
   const flip = new Spring(FLIP), pop = new Spring(PLUS_POP), plusX = new Spring(FOLLOW), plusY = new Spring(FOLLOW);
-  const say = calls(air);
+  const say = calls(air, () => live && !top());
   let shown = 0, target = 0, flights = 0, home = null, place = 0, turning = false, along = -1;
   let chain = 0, quiet = 0, boost = 0, steered = 0, forking = 0, live = false;
 
@@ -57,7 +57,7 @@ export function hudScreen(air) {
   }
 
   on(EVENT.Star, ({ a, b, x, y }) => {
-    if (!live) return;
+    if (!live || top()) return;
     target = a;
     chain = quiet > 0 ? chain + 1 : 1;
     if (quiet <= 0) {
