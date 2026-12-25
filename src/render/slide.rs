@@ -7,7 +7,7 @@ use std::ops::Range;
 use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
 
 // Pieces with this many metres between them and the eye are drawn thin
-const FAR: f32 = 70.0;
+const FAR: f32 = 60.0;
 
 struct Piece {
     bounds: Ball,

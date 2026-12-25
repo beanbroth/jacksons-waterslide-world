@@ -4,19 +4,20 @@ use glam::{IVec3, Vec3};
 use std::collections::HashMap;
 
 // Cells across a model that its corners snap together in, the finest that is worth it
-const CELLS: [f32; 3] = [12.0, 8.0, 6.0];
+const CELLS: [f32; 4] = [16.0, 12.0, 8.0, 6.0];
 // A simpler model has at most this share of the triangles to be worth a second draw
 const WORTH: f32 = 0.5;
 const SMALL: usize = 240;
 
-// A rougher copy for far away: corners that share a cell become one, and triangles that flattens go. None when the
-// model is simple already
-pub fn simplify(mesh: &MeshData, bounds: Ball) -> Option<MeshData> {
+// A rougher copy for far away and the size of its cells: corners that share a cell become one, and triangles that
+// flattens go. None when the model is simple already
+pub fn simplify(mesh: &MeshData, bounds: Ball) -> Option<(MeshData, f32)> {
     if mesh.indices.len() < SMALL {
         return None;
     }
     let most = (mesh.indices.len() as f32 * WORTH) as usize;
-    CELLS.iter().map(|&cells| snap(mesh, bounds, cells)).find(|m| (1..=most).contains(&m.indices.len()))
+    let mut copies = CELLS.iter().map(|&cells| (snap(mesh, bounds, cells), bounds.reach * 2.0 / cells));
+    copies.find(|(m, _)| (1..=most).contains(&m.indices.len()))
 }
 
 fn snap(mesh: &MeshData, bounds: Ball, cells: f32) -> MeshData {
@@ -68,7 +69,7 @@ mod tests {
         b.ellipsoid(Vec3::new(2.0, 1.0, 1.0), 40);
         let mesh = b.done();
         let bounds = Ball::round(mesh.verts.iter().map(|v| Vec3::from(v.pos)));
-        let simple = simplify(&mesh, bounds).expect("a fine ball simplifies");
+        let (simple, _) = simplify(&mesh, bounds).expect("a fine ball simplifies");
         assert!(simple.indices.len() * 2 < mesh.indices.len());
         let after = Ball::round(simple.verts.iter().map(|v| Vec3::from(v.pos)));
         assert!((after.reach - bounds.reach).abs() < 0.1 * bounds.reach);

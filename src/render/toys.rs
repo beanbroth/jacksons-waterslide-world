@@ -6,8 +6,9 @@ use glam::{Mat4, Vec3, Vec4};
 use std::ops::Range;
 use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
 
-// Things that look smaller than this, as a share of their distance, are drawn from the rough copy
-const FAR: f32 = 0.04;
+// A rough copy is drawn once its cells look smaller than this, as a share of their distance. Shadows show less
+const FINE: f32 = 0.004;
+const FINE_SHADOW: f32 = 0.02;
 
 // Smaller things than this many metres from middle to edge cast no shadow
 const SHADELESS: f32 = 0.3;
@@ -24,12 +25,12 @@ struct Kept<'a> {
     instance: &'a Instance,
     casts: bool,
     shown: bool,
-    far: bool,
 }
 
 struct Toy {
     fine: Model,
-    rough: Option<Model>,
+    // With the size of its cells
+    rough: Option<(Model, f32)>,
     bounds: Ball,
 }
 
@@ -52,7 +53,7 @@ impl Toys {
     pub fn new(gl: &Gl, meshes: &Meshes) -> Self {
         let toys = meshes.0.iter().map(|mesh| {
             let bounds = Ball::round(mesh.verts.iter().map(|v| Vec3::from(v.pos)));
-            Toy { fine: Model::new(gl, mesh), rough: simplify(mesh, bounds).map(|m| Model::new(gl, &m)), bounds }
+            Toy { fine: Model::new(gl, mesh), rough: simplify(mesh, bounds).map(|(m, cell)| (Model::new(gl, &m), cell)), bounds }
         });
         Self { toys: toys.collect(), instances: gl.create_buffer(), staging: Vec::new() }
     }
@@ -62,20 +63,21 @@ impl Toys {
         self.staging.clear();
         for (toy, bucket) in self.toys.iter_mut().zip(&queue.buckets) {
             let bounds = toy.bounds;
-            let kept = bucket.iter().map(|instance| {
+            let kept = |copy: Option<bool>, cell: f32| bucket.iter().map(move |instance| {
                 let ball = instance.ball(bounds);
+                let grain = camera.map_or(1.0, |c| c.size(ball)) * cell / bounds.reach;
+                let drawn = |fine: f32| copy.is_none_or(|rough| rough == (grain < fine));
                 Kept {
                     instance,
-                    casts: ball.reach > SHADELESS && light.is_some_and(|l| l.sees(ball)),
-                    shown: camera.is_none_or(|c| c.sees(ball)),
-                    far: camera.is_some_and(|c| c.size(ball) < FAR),
+                    casts: drawn(FINE_SHADOW) && ball.reach > SHADELESS && light.is_some_and(|l| l.sees(ball)),
+                    shown: drawn(FINE) && camera.is_none_or(|c| c.sees(ball)),
                 }
             });
-            if let Some(rough) = &mut toy.rough {
-                rough.stage(&mut self.staging, kept.clone().filter(|k| k.far));
-                toy.fine.stage(&mut self.staging, kept.filter(|k| !k.far));
+            if let Some((rough, cell)) = &mut toy.rough {
+                rough.stage(&mut self.staging, kept(Some(true), *cell));
+                toy.fine.stage(&mut self.staging, kept(Some(false), *cell));
             } else {
-                toy.fine.stage(&mut self.staging, kept);
+                toy.fine.stage(&mut self.staging, kept(None, 0.0));
             }
         }
         gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
@@ -93,7 +95,7 @@ impl Toys {
 
     fn each(&self, gl: &Gl, which: impl Fn(&Model) -> &Range<usize>) {
         gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
-        for model in self.toys.iter().flat_map(|t| std::iter::once(&t.fine).chain(&t.rough)) {
+        for model in self.toys.iter().flat_map(|t| std::iter::once(&t.fine).chain(t.rough.as_ref().map(|r| &r.0))) {
             model.draw(gl, which(model));
         }
     }
