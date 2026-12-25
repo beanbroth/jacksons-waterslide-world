@@ -1,49 +1,260 @@
-use super::{Course, Frame};
-use crate::core::color::{SLIDE_RED, WHITE};
-use crate::render::{SlideChunk, SlideVertex};
+use super::section::{THICK, TRIM, inside, outside, section};
+use super::sheet::{Point, Sheet};
+use super::{Course, Frame, Lane};
+use crate::core::color::{SLIDE_RED, STAR_GOLD, STEEL};
+use crate::render::SlideChunk;
 use glam::Vec3;
+use std::f32::consts::PI;
 
-const ACROSS: usize = 16;
-const THICK: f32 = 0.25;
 const CHUNK: usize = 40;
+// Rows are at most this far apart, in metres, and nearer where the slide turns, twists or changes shape
+const LONGEST_ROW: usize = 4;
+const TURN_EACH_ROW: f32 = 0.055;
+// Metres between the joints of the moulded panels, and from a lane's ends to its nearest one
+const PANEL: usize = 12;
+const PANEL_END: usize = 5;
 
 pub fn build(course: &Course) -> Vec<SlideChunk> {
     let mut chunks = Vec::new();
-    for lane in &course.lanes {
+    let shifts = shifts(course);
+    for (i, lane) in course.lanes.iter().enumerate() {
+        let fed = |by_jump: bool| course.lanes.iter().any(|l| l.jump == by_jump && l.exits.iter().any(|e| e.lane == i));
+        let slide = Slide { lane, shift: shifts[i], open: !fed(false) };
         let mut from = 0;
         while from + 1 < lane.frames.len() {
-            let to = (from + CHUNK).min(lane.frames.len() - 1);
-            chunks.push(chunk(&lane.frames[from..=to], from as f32));
+            // A last piece too short for its own chunk joins the one before
+            let left = lane.frames.len() - 1 - from;
+            let to = if left < CHUNK * 3 / 2 { from + left } else { from + CHUNK };
+            chunks.push(slide.chunk(from, to));
             from = to;
         }
     }
     chunks
 }
 
-fn chunk(frames: &[Frame], start: f32) -> SlideChunk {
-    let mut verts = Vec::new();
-    let mut indices = Vec::new();
-    for (i, f) in frames.iter().enumerate() {
-        for wet in [255u8, 0] {
-            for k in 0..=ACROSS {
-                let x = (k as f32 / ACROSS as f32 * 2.0 - 1.0) * f.half_width();
-                let n = f.normal(x);
-                let side = if wet > 0 { n } else { -n };
-                let pos = f.point(x) - if wet > 0 { Vec3::ZERO } else { n * THICK };
-                let color = if k < 1 || k >= ACROSS { WHITE } else { SLIDE_RED };
-                verts.push(SlideVertex::new(pos, side, x, start + i as f32, color, wet));
+// How far each lane sits across from the trunk it left, so the water's pattern runs on through forks and joins
+fn shifts(course: &Course) -> Vec<f32> {
+    let mut shifts = vec![0.0; course.lanes.len()];
+    for (i, lane) in course.lanes.iter().enumerate() {
+        for exit in &lane.exits {
+            shifts[exit.lane] = shifts[i] + exit.offset;
+        }
+    }
+    shifts
+}
+
+struct Slide<'a> {
+    lane: &'a Lane,
+    shift: f32,
+    // Nothing leads into its start
+    open: bool,
+}
+
+impl Slide<'_> {
+    fn chunk(&self, from: usize, to: usize) -> SlideChunk {
+        let mut sheet = Sheet::default();
+        self.skin(&mut sheet, from, to);
+        let last = self.lane.frames.len() - 1;
+        for i in from..to {
+            if i % PANEL == PANEL / 2 && i >= PANEL_END && i + PANEL_END <= last {
+                self.joint(&mut sheet, i as f32);
+            }
+        }
+        if from == 0 {
+            if self.open { self.lip(&mut sheet, 0, -1.0) } else { self.wedges(&mut sheet, 0, -1.0) }
+        }
+        if to == last {
+            if self.lane.exits.is_empty() || self.lane.jump {
+                self.lip(&mut sheet, last, 1.0);
+                for i in 0..3 {
+                    self.chevron(&mut sheet, last as f32 - 9.5 + 3.0 * i as f32);
+                }
+            } else {
+                self.wedges(&mut sheet, last, 1.0);
+            }
+        }
+        sheet.chunk()
+    }
+
+    fn row(&self, sheet: &mut Sheet, mut points: Vec<Point>, s: f32) -> u16 {
+        self.shifted(&mut points);
+        sheet.row(&points, self.along(s))
+    }
+
+    fn shifted(&self, points: &mut [Point]) {
+        points.iter_mut().for_each(|p| p.x += self.shift);
+    }
+
+    fn along(&self, s: f32) -> f32 {
+        self.lane.start + s * self.lane.scale
+    }
+
+    fn skin(&self, sheet: &mut Sheet, from: usize, to: usize) {
+        let frames = &self.lane.frames;
+        let (mut at, mut before) = (from, None);
+        loop {
+            let f = frames[at];
+            let points = section(&f);
+            let row = self.row(sheet, points.clone(), at as f32);
+            if let Some(before) = before {
+                sheet.bridge(before, row, &points);
+            }
+            if at == to {
+                break;
+            }
+            let mut next = at + 1;
+            let lanes = frames[next].lanes;
+            before = if lanes == f.lanes {
+                while next < to && next - at < LONGEST_ROW && frames[next + 1].lanes == lanes && near(&f, &frames[next + 1]) {
+                    next += 1;
+                }
+                Some(row)
+            } else if lanes > f.lanes {
+                // Dividers start or stop where the floor is still flat, so one row is made again with the other layout
+                Some(self.row(sheet, section(&Frame { lanes, ridge: 0.0, ..f }), at as f32))
+            } else {
+                let end = self.row(sheet, section(&Frame { lanes: f.lanes, ridge: 0.0, ..frames[next] }), next as f32);
+                sheet.bridge(row, end, &points);
+                None
+            };
+            at = next;
+        }
+    }
+
+    // A thin line where two panels meet inside, and a bolted flange round the outside
+    fn joint(&self, sheet: &mut Sheet, s: f32) {
+        let line = [s - 0.05, s + 0.05].map(|s| inside(&self.lane.frame(s), 0.012, SLIDE_RED.scale(0.72)));
+        self.strip(sheet, line, [s - 0.05, s + 0.05]);
+
+        let [near, far] = [s - 0.14, s + 0.14].map(|s| self.lane.frame(s));
+        let shade = SLIDE_RED.scale(0.7);
+        let flat = |f: &Frame, depth: f32, normal: Vec3| {
+            let mut points = outside(f, depth, shade);
+            points.iter_mut().for_each(|p| p.normal = normal);
+            points
+        };
+        let (low, high) = (THICK - 0.02, THICK + 0.13);
+        self.strip(sheet, [flat(&near, low, -near.tangent), flat(&near, high, -near.tangent)], [s, s]);
+        self.strip(sheet, [outside(&near, high, shade), outside(&far, high, shade)], [s, s]);
+        self.strip(sheet, [flat(&far, high, far.tangent), flat(&far, low, far.tangent)], [s, s]);
+        let f = self.lane.frame(s);
+        for p in outside(&f, high, STEEL) {
+            let side = f.tangent.cross(p.normal) * 0.07;
+            let along = f.tangent * 0.07;
+            let top = p.pos + p.normal * 0.07;
+            let ring = [side + along, along - side, -side - along, side - along].map(|c| p.pos + c);
+            for i in 0..4 {
+                sheet.triangle([ring[i], ring[(i + 1) % 4], top], STEEL.scale(0.8));
             }
         }
     }
-    let row = (ACROSS + 1) as u16;
-    for i in 0..(frames.len() - 1) as u16 {
-        for k in 0..ACROSS as u16 {
-            let a = i * row * 2 + k;
-            let b = a + row * 2;
-            indices.extend_from_slice(&[a, a + 1, b, b, a + 1, b + 1]);
-            let (a, b) = (a + row, b + row);
-            indices.extend_from_slice(&[a, b, a + 1, b, b + 1, a + 1]);
+
+    fn strip(&self, sheet: &mut Sheet, [mut near, mut far]: [Vec<Point>; 2], s: [f32; 2]) {
+        self.shifted(&mut near);
+        self.shifted(&mut far);
+        sheet.strip(&near, &far, s.map(|s| self.along(s)));
+    }
+
+    // The rounded edge of an open end, facing along the slide or back up it
+    fn lip(&self, sheet: &mut Sheet, at: usize, facing: f32) {
+        const STEPS: usize = 4;
+        let f = self.lane.frames[at];
+        let shell = Frame { lanes: 1, ridge: 0.0, ..f };
+        let round = THICK * 0.5 + 0.05;
+        let row = |step: usize| -> Vec<Point> {
+            let (sin, cos) = (PI * step as f32 / STEPS as f32).sin_cos();
+            let mut points = inside(&shell, 0.0, TRIM);
+            for p in &mut points {
+                let normal = p.normal * cos + f.tangent * facing * sin;
+                p.pos += normal * round - p.normal * THICK * 0.5;
+                p.normal = normal;
+                p.wet = 0;
+            }
+            points
+        };
+        for step in 0..STEPS {
+            let (a, b) = if facing > 0.0 { (step, step + 1) } else { (step + 1, step) };
+            self.strip(sheet, [row(a), row(b)], [at as f32; 2]);
         }
     }
-    SlideChunk::new(verts, indices)
+
+    // Closes the hollow under each divider where the branches' own walls take over
+    fn wedges(&self, sheet: &mut Sheet, at: usize, facing: f32) {
+        let f = self.lane.frames[at];
+        if f.lanes < 2 {
+            return;
+        }
+        let mut top = inside(&f, 0.0, SLIDE_RED.scale(0.8));
+        for p in &mut top {
+            p.normal = f.tangent * facing;
+            p.wet = 0;
+            p.cut = false;
+        }
+        let mut bottom = top.clone();
+        for p in &mut bottom {
+            p.pos = f.pos + f.right * p.x - f.up * THICK;
+        }
+        let half = f.half_width() - f.radius;
+        let keep = |points: Vec<Point>| points.into_iter().filter(|p| p.x.abs() < half).collect::<Vec<_>>();
+        let (top, bottom) = (keep(top), keep(bottom));
+        self.strip(sheet, if facing > 0.0 { [top, bottom] } else { [bottom, top] }, [at as f32; 2]);
+    }
+
+    // A painted arrow head across a ramp, its tip `s` metres along
+    fn chevron(&self, sheet: &mut Sheet, s: f32) {
+        const HALF: usize = 5;
+        const WIDE: f32 = 1.1;
+        let edge = |back: f32| -> Vec<Point> {
+            (0..=HALF * 2)
+                .map(|i| {
+                    let x = (i as f32 / HALF as f32 - 1.0) * 2.6;
+                    let f = self.lane.frame(s - x.abs() * 0.75 - back);
+                    let normal = f.normal(x);
+                    Point { pos: f.point(x) + normal * 0.03, normal, x, color: STAR_GOLD, wet: 90, cut: false }
+                })
+                .collect()
+        };
+        self.strip(sheet, [edge(WIDE), edge(0.0)], [s - WIDE, s]);
+    }
+}
+
+fn near(a: &Frame, b: &Frame) -> bool {
+    a.tangent.dot(b.tangent) > TURN_EACH_ROW.cos()
+        && a.right.dot(b.right) > TURN_EACH_ROW.cos()
+        && (a.flat - b.flat).abs() < 0.3
+        && (a.ridge - b.ridge).abs() < 0.12
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::generate::generate;
+    use super::*;
+
+    #[test]
+    fn triangles_face_their_normals_and_stay_thrifty() {
+        for level in [1, 2, 3, 14, 28] {
+            let course = generate(level);
+            let chunks = build(&course);
+            for c in &chunks {
+                for t in c.indices.chunks(3) {
+                    let v = |i: usize| &c.verts[t[i] as usize];
+                    let p = |i: usize| Vec3::from(v(i).pos);
+                    let n = |i: usize| Vec3::from([0, 1, 2].map(|a| v(i).normal[a] as f32 / 127.0));
+                    let face = (p(1) - p(0)).cross(p(2) - p(0));
+                    let toward = face.normalize_or_zero().dot(n(0) + n(1) + n(2));
+                    assert!(face.length() < 1e-3 || toward > 0.0, "level {level}: {:?} {:?} faces {face}", v(0).flow, p(0));
+                }
+            }
+            let most = (0..course.length as usize)
+                .step_by(20)
+                .map(|at| {
+                    let seen = |c: &&SlideChunk| c.verts.iter().any(|v| (at as f32..at as f32 + 250.0).contains(&v.flow[1]) && v.color[3] > 0);
+                    chunks.iter().filter(seen).map(|c| c.indices.len() / 3).sum::<usize>()
+                })
+                .max();
+            let all: usize = chunks.iter().map(|c| c.indices.len() / 3).sum();
+            println!("level {level}: {} chunks, {all} triangles, at most {most:?} ahead", chunks.len());
+            assert!(most < Some(40_000));
+        }
+    }
 }

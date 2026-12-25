@@ -1,0 +1,159 @@
+use super::flight::{Flight, GRAVITY, SPEED};
+use super::generate::generate;
+use super::{Course, Lane, STEP};
+use glam::Vec3;
+
+const LEVELS: std::ops::RangeInclusive<u32> = 1..=40;
+
+fn ends(lane: &Lane) -> (super::Frame, super::Frame) {
+    (lane.frames[0], lane.frames[lane.frames.len() - 1])
+}
+
+// Rim to rim points of a slice, as the physics sees them
+fn joins(course: &Course) -> impl Iterator<Item = (usize, usize, f32)> + '_ {
+    course.lanes.iter().enumerate().filter(|(_, l)| !l.jump).flat_map(|(i, l)| l.exits.iter().map(move |e| (i, e.lane, e.offset)))
+}
+
+#[test]
+fn surfaces_meet_at_every_join() {
+    for level in LEVELS {
+        let course = generate(level);
+        for (from, to, offset) in joins(&course) {
+            let (a, b) = (ends(&course.lanes[from]).1, ends(&course.lanes[to]).0);
+            let narrow = a.half_width().min(b.half_width());
+            let middle = if a.half_width() > b.half_width() { 0.0 } else { -offset };
+            assert!(a.tangent.dot(b.tangent) > 0.99999, "level {level} lane {from} to {to} kinks {} {}", a.tangent, b.tangent);
+            for i in 0..=40 {
+                let x = (i as f32 / 20.0 - 1.0) * (narrow - 0.02);
+                let (xa, xb) = if middle == 0.0 { (x + offset, x) } else { (x, x + middle) };
+                let gap = a.point(xa).distance(b.point(xb));
+                assert!(gap < 0.03, "level {level} lane {from} to {to} is {gap} m apart at {x}");
+            }
+        }
+    }
+}
+
+#[test]
+fn passes_keep_clear_of_each_other() {
+    for level in LEVELS {
+        let course = generate(level);
+        let mut slices = Vec::new();
+        for lane in &course.lanes {
+            for (i, f) in lane.frames.iter().enumerate().step_by(3) {
+                let rims = [f.point(-9.0), f.point(9.0)];
+                let (low, high) = (f.pos.y - 0.6, rims[0].y.max(rims[1].y));
+                slices.push((f.pos, f.half_width(), low, high, lane.start + i as f32 * lane.scale));
+            }
+        }
+        for (i, a) in slices.iter().enumerate() {
+            for b in &slices[..i] {
+                let plan = (a.0 - b.0).with_y(0.0).length();
+                if (a.4 - b.4).abs() < 60.0 || plan > a.1 + b.1 {
+                    continue;
+                }
+                let between = (a.2 - b.3).max(b.2 - a.3);
+                assert!(between > 9.0, "level {level} passes itself {between} m apart at {} and {}", a.4, b.4);
+            }
+        }
+    }
+}
+
+#[test]
+fn branches_do_not_touch() {
+    for level in LEVELS {
+        let course = generate(level);
+        for trunk in course.lanes.iter().filter(|l| l.exits.len() > 1) {
+            let paths: Vec<Vec<_>> = trunk
+                .exits
+                .iter()
+                .map(|e| {
+                    let mut frames = course.lanes[e.lane].frames.clone();
+                    if course.lanes[e.lane].jump {
+                        frames.extend(&course.lanes[course.lanes[e.lane].exits[0].lane].frames);
+                    }
+                    frames
+                })
+                .collect();
+            for pair in paths.windows(2) {
+                for a in &pair[0][30..pair[0].len() - 30] {
+                    for b in &pair[1][30..pair[1].len() - 30] {
+                        let apart = (a.pos - b.pos).with_y(0.0).length() - a.half_width() - b.half_width();
+                        assert!(apart > 0.5, "level {level} branches are {apart} m apart");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn bends_are_smooth_and_wide() {
+    for level in LEVELS {
+        let course = generate(level);
+        for (n, lane) in course.lanes.iter().enumerate() {
+            let turns: Vec<Vec3> = lane.frames.windows(2).map(|p| (p[1].tangent - p[0].tangent) / STEP).collect();
+            for (i, t) in turns.iter().enumerate() {
+                assert!(1.0 / t.length().max(1e-5) > 26.0, "level {level} lane {n} bends to {} m at {i}", 1.0 / t.length());
+            }
+            for (i, p) in turns.windows(2).enumerate() {
+                assert!(p[0].distance(p[1]) < 0.009, "level {level} lane {n} kinks at {i} of {} by {}", turns.len(), p[0].distance(p[1]));
+            }
+            for (i, p) in lane.frames.windows(2).enumerate() {
+                assert!(p[0].right.dot(p[1].right) > 0.9955, "level {level} lane {n} twists at {i}");
+                assert!((p[0].pos.distance(p[1].pos) - STEP).abs() < 0.01, "level {level} lane {n} has uneven steps at {i}");
+            }
+        }
+    }
+}
+
+#[test]
+fn riders_land_on_the_next_lane() {
+    for level in LEVELS {
+        let course = generate(level);
+        for (n, lane) in course.lanes.iter().enumerate().filter(|(_, l)| l.jump) {
+            let lip = ends(lane).1;
+            let pitch = lip.tangent.y.asin().to_degrees();
+            assert!((19.0..=28.5).contains(&pitch), "level {level} lane {n} ramp is {pitch} degrees");
+            let mut pos = lip.pos + lip.up * 0.45;
+            let mut vel = lip.tangent * SPEED;
+            let Some(exit) = lane.exits.first() else {
+                while pos.y > 0.0 {
+                    vel.y -= GRAVITY * 0.01;
+                    pos += vel * 0.01;
+                }
+                assert!((14.0..=20.0).contains(&lip.pos.y), "level {level} ends {} m up", lip.pos.y);
+                assert!(pos.distance(course.pool) < 1.0, "level {level} misses its pool by {}", pos.distance(course.pool));
+                continue;
+            };
+            let next = &course.lanes[exit.lane];
+            let gap = (next.frames[0].pos - lip.pos).with_y(0.0).length();
+            assert!((25.0..=45.0).contains(&gap) && next.frames[0].pos.y < lip.pos.y - 0.5, "level {level} gap {gap}");
+            let landed = (0..400).find_map(|_| {
+                vel.y -= GRAVITY * 0.01;
+                pos += vel * 0.01;
+                let (spot, height) = course.over(exit.lane, pos, 0.0);
+                (height < 0.45 && spot.s >= 0.0).then_some(spot)
+            });
+            let spot = landed.expect("a rider misses the next lane");
+            assert!((6.0..=15.0).contains(&spot.s) && spot.x.abs() < 0.5, "level {level} lands at {spot:?}");
+        }
+    }
+}
+
+#[test]
+fn levels_are_the_right_size() {
+    for level in LEVELS {
+        let course = generate(level);
+        let (jumps, forks) = (course.lanes.iter().filter(|l| l.jump).count(), course.lanes.iter().filter(|l| l.exits.len() > 1).count());
+        println!(
+            "{level}: {:.0} m, {} jumps, {forks} forks, top {:.0}, {} stars, {} props, {} boosts",
+            course.length, jumps, course.lanes[0].frames[0].pos.y, course.stars.len(), course.props.len(), course.boosts.len()
+        );
+        assert!((1250.0..=1950.0).contains(&course.length), "level {level} is {} m", course.length);
+        assert!((1..=3).contains(&forks));
+        let lowest = course.lanes.iter().flat_map(|l| &l.frames).map(|f| f.pos.y).fold(f32::MAX, f32::min);
+        assert!(lowest > 7.0, "level {level} dips to {lowest}");
+        let end = Flight::off(course.lanes.last().unwrap()).at(0.0);
+        assert!(course.lanes[0].frames[0].pos.y > end.y + 60.0);
+    }
+}

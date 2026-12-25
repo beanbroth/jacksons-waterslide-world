@@ -1,6 +1,12 @@
+mod flight;
+mod fork;
 mod frame;
 pub mod generate;
 pub mod mesh;
+mod pen;
+mod scatter;
+mod section;
+mod sheet;
 
 pub use frame::Frame;
 use glam::Vec3;
@@ -153,3 +159,6 @@ impl Course {
         (Spot { lane, s, x }, height)
     }
 }
+
+#[cfg(test)]
+mod tests;
