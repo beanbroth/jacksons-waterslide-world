@@ -6,12 +6,12 @@ use crate::fx::Fx;
 use crate::hud::Hud;
 use crate::props::{Smash, Stars};
 use crate::render::{Meshes, Queue, SlideChunk, View};
-use crate::sim::{Camera, Crowd, Input, Mode, Rider, aim};
+use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World};
 use glam::{Affine3A, Vec3};
 
 const LONGEST_FRAME: f32 = 0.05;
-const SUBSTEP: f32 = 1.0 / 90.0;
+pub const SUBSTEP: f32 = 1.0 / 90.0;
 const COUNT_SECONDS: f32 = 2.4;
 const FINISH_WAIT: f32 = 2.2;
 const TURN: Tune = Tune::new(1.4, 0.6);
@@ -43,6 +43,7 @@ pub struct Game {
     pub wardrobe: Wardrobe,
     pub steering: Input,
     pub paused: bool,
+    pub autopilot: bool,
     // Radians the wardrobe's character is turned by a finger
     pub turn: f32,
     course: Course,
@@ -78,6 +79,7 @@ impl Game {
             wardrobe: Wardrobe::new(meshes),
             steering: Input::default(),
             paused: false,
+            autopilot: false,
             turn: 0.0,
             course,
             player,
@@ -107,11 +109,12 @@ impl Game {
         self.course = generate::generate(level);
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
+        self.player.player = true;
         self.crowd.reset(&self.course, &self.wardrobe);
         self.stars.reset(&self.course);
         self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
-        self.world.build(&self.course, &self.theme);
+        self.world.build(&self.course, &self.theme, &self.wardrobe);
         self.fx.reset();
         self.camera.cut(&self.player);
         let drive = self.drive();
@@ -135,7 +138,7 @@ impl Game {
         let real = if self.paused { 0.0 } else { real.clamp(0.0, LONGEST_FRAME) };
         self.clock += real;
         let dt = self.fx.step(real);
-        self.world.step(dt);
+        self.world.step(self.player.pos, dt);
         let view = if self.screen == Screen::Race { self.race(dt, real, aspect) } else { self.stage(real, aspect) };
         self.fx.looking = view.target - view.eye;
         view
@@ -157,17 +160,23 @@ impl Game {
             self.run(dt);
         }
         let drive = self.drive();
+        let knock = std::mem::take(&mut self.player.knock);
+        if knock != Vec3::ZERO {
+            self.puppet.hit(knock);
+        }
         self.puppet.step(&drive, dt);
+        self.crowd.pose(self.player.pos, dt);
         self.fill_hud();
-        self.camera.follow(&self.player, aspect, self.clock, &self.fx.shake, real)
+        self.camera.follow(&self.course, &self.player, aspect, self.clock, &self.fx.shake, real)
     }
 
     fn run(&mut self, dt: f32) {
         let steps = (dt / SUBSTEP).ceil().max(1.0);
-        let input = Input { axis: self.steering.axis, drag: self.steering.drag / steps };
+        let input = Input { axis: self.steering.axis, drag: self.steering.drag * self.camera.span / steps };
         self.steering.drag = 0.0;
         for _ in 0..steps as usize {
             let dt = dt / steps;
+            let input = if self.autopilot { self.crowd.autopilot(&self.course, &self.player, dt) } else { input };
             self.player.step(&self.course, input, dt, &mut self.fx);
             self.crowd.step(&self.course, &mut self.player, dt, &mut self.fx);
         }
@@ -212,10 +221,10 @@ impl Game {
 
         // The menu's column takes the left of a wide screen and the bottom of a tall one
         let middle = STAGE + Vec3::Y * 1.0;
-        let (side, drop, back) = if aspect > 1.0 { (-1.1, 0.0, 4.4) } else { (0.0, -0.9, 6.2) };
+        let (side, drop, back, lift) = if aspect > 1.0 { (-1.1, 0.0, 4.4, 0.7) } else { (0.0, -0.9, 6.8, 1.4) };
         let drift = Vec3::new(0.12 * wave(self.clock * 0.05), 0.06 * wave(self.clock * 0.08), 0.0);
         let target = middle + Vec3::new(side, drop, 0.0);
-        aim(target + Vec3::new(0.0, 0.5, back) + drift, target, 0.75, STAGE, self.clock, &self.fx.shake)
+        aim(target + Vec3::new(0.0, lift, back) + drift, target, 0.75, STAGE, self.clock, &self.fx.shake)
     }
 
     fn drive(&self) -> Drive {
@@ -235,13 +244,14 @@ impl Game {
         h.speed = self.player.vel.length();
         h.stars = self.stars.count as f32;
         h.place = self.crowd.place() as f32;
+        h.racers = RACERS as f32;
         h.airborne = (self.player.mode == Mode::Fly) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
     }
 
     pub fn draw(&self, view: &View, queue: &mut Queue) {
-        self.world.draw(view.eye, queue);
+        self.world.draw(view, &self.wardrobe, queue);
         self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if self.screen == Screen::Race {

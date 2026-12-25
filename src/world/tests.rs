@@ -1,0 +1,134 @@
+use super::keepout::Keepout;
+use super::lagoon::Lagoon;
+use super::models::{Kind, shape};
+use super::thing::Thing;
+use super::{Theme, World, scenery};
+use crate::character::Wardrobe;
+use crate::course::{Course, Frame, generate::generate};
+use crate::render::{Instance, MeshData, Meshes, Queue, View};
+use glam::{Vec3, Vec3Swizzles, Vec4};
+use std::f32::consts::TAU;
+
+const BESIDE: f32 = 2.5;
+const ABOVE: f32 = 12.0;
+const FLIGHT_ROOM: f32 = 4.0;
+const MOST_TRIANGLES: usize = 40_000;
+const MOST_MODELS: usize = 35;
+
+fn park(course: &Course, theme: &Theme) -> Vec<Thing> {
+    let wardrobe = Wardrobe::new(&mut Meshes::default());
+    let keepout = Keepout::new(course);
+    let mut things = Vec::new();
+    Lagoon::default().build(course, theme, &wardrobe, &keepout, &mut things);
+    scenery::scatter(course, theme, &keepout, &mut things);
+    // The slide's end hangs over the open side of the pool, inside the island's circle but not over its land
+    things.retain(|t| !matches!(t.kind, Kind::Crescent | Kind::Ropes));
+    things
+}
+
+#[test]
+fn nothing_stands_in_the_slide() {
+    for level in 1..=12 {
+        let course = generate(level);
+        let things = park(&course, &Theme::of(level));
+        assert!(things.len() > 100, "level {level} has only {} things", things.len());
+        for thing in &things {
+            let body = shape(thing.kind);
+            let (radius, low) = (body.radius * thing.scale, thing.pos.y + body.low * thing.scale);
+            for f in course.lanes.iter().flat_map(|l| &l.frames) {
+                let far = f.pos.xz().distance(thing.pos.xz()) - radius - f.half_width();
+                assert!(far > BESIDE || low > f.pos.y + ABOVE, "level {level}: {:?} at {} is {far} m from the slide", thing.kind, thing.pos);
+            }
+        }
+    }
+}
+
+#[test]
+fn nothing_hangs_in_a_flight() {
+    for level in 1..=12 {
+        let course = generate(level);
+        // The arch is wide but thin, and well past where a flight can end
+        let things: Vec<Thing> = park(&course, &Theme::of(level)).into_iter().filter(|t| t.kind != Kind::Arch).collect();
+        for lane in course.lanes.iter().filter(|l| l.jump) {
+            let lip = lane.frame(f32::MAX);
+            let floor = lane.exits.first().map_or(course.pool.y, |e| course.lanes[e.lane].frames[0].pos.y);
+            for speed in [20.0, 26.0, 32.0] {
+                let mut pos = lip.pos;
+                let mut velocity = lip.tangent * speed;
+                while pos.y > floor || velocity.y > 0.0 {
+                    velocity.y -= 16.0 * 0.05;
+                    pos += velocity * 0.05;
+                    for thing in &things {
+                        let body = shape(thing.kind);
+                        let (low, high) = (thing.pos.y + body.low * thing.scale, thing.pos.y + body.high * thing.scale);
+                        let out = pos.xz().distance(thing.pos.xz()) - body.radius * thing.scale;
+                        let over = (low - pos.y).max(pos.y - high);
+                        assert!(out.max(over) > FLIGHT_ROOM, "level {level}: {:?} at {} is in a flight at {pos}", thing.kind, thing.pos);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Triangles and models that reach a wide screen, culled as the renderer does it
+fn drawn(queue: &Queue, meshes: &Meshes, view: &View) -> Vec<(usize, usize, usize)> {
+    let matrix = view.matrix(16.0 / 9.0);
+    let planes = [0, 1].map(|i| [matrix.row(3) + matrix.row(i), matrix.row(3) - matrix.row(i)]);
+    let bounds = |m: &MeshData| {
+        let points = || m.verts.iter().map(|v| Vec3::from(v.pos));
+        let center = points().fold(Vec3::INFINITY, Vec3::min).midpoint(points().fold(Vec3::NEG_INFINITY, Vec3::max));
+        (center, points().map(|p| p.distance(center)).fold(0.0, f32::max))
+    };
+    let mut out = Vec::new();
+    for (id, (bucket, mesh)) in queue.buckets.iter().zip(&meshes.0).enumerate() {
+        if bucket.is_empty() {
+            continue;
+        }
+        let (center, reach) = bounds(mesh);
+        let seen = |i: &&Instance| {
+            let [x, y, z] = i.rows.map(Vec4::from);
+            let at = Vec3::new(x.dot(center.extend(1.0)), y.dot(center.extend(1.0)), z.dot(center.extend(1.0)));
+            let reach = reach * x.truncate().length().max(y.truncate().length()).max(z.truncate().length());
+            planes.iter().flatten().all(|p| p.dot(at.extend(1.0)) > -reach * p.truncate().length())
+        };
+        let count = bucket.iter().filter(seen).count();
+        if count > 0 {
+            out.push((id, count, mesh.indices.len() / 3));
+        }
+    }
+    out
+}
+
+fn riding(f: &Frame) -> View {
+    look(f.pos - f.tangent * 6.5 + Vec3::Y * 3.4, f.pos + f.tangent * 6.0)
+}
+
+fn look(eye: Vec3, target: Vec3) -> View {
+    View { eye, target, up: Vec3::Y, fov: 1.1, focus: target, time: 0.0 }
+}
+
+// Down every lane, then round someone floating in the pool. The crowd counts too
+#[test]
+fn the_view_stays_in_budget() {
+    let mut meshes = Meshes::default();
+    let mut world = World::new(&mut meshes);
+    let wardrobe = Wardrobe::new(&mut meshes);
+    let mut queue = Queue::new(meshes.0.len());
+    for level in 1..=12 {
+        let course = generate(level);
+        world.build(&course, &Theme::of(level), &wardrobe);
+        let ride = course.lanes.iter().flat_map(|l| l.frames.iter().step_by(20)).map(riding);
+        let swim = (0..48).map(|i| {
+            let (turn, spot) = (i as f32 * TAU / 16.0, course.pool + Vec3::X * (i / 16) as f32 * 5.0);
+            look(spot + Vec3::new(turn.sin() * 6.0, 3.0, turn.cos() * 6.0), spot)
+        });
+        for view in ride.chain(swim) {
+            queue.clear();
+            world.draw(&view, &wardrobe, &mut queue);
+            let models = drawn(&queue, &meshes, &view);
+            let triangles: usize = models.iter().map(|(_, count, size)| count * size).sum();
+            assert!(triangles < MOST_TRIANGLES && models.len() <= MOST_MODELS, "level {level} from {}: {triangles} triangles in {} models", view.eye, models.len());
+        }
+    }
+}
