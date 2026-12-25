@@ -7,7 +7,7 @@ use super::places::{Plot, furnish};
 use super::{Theme, World};
 use crate::character::Wardrobe;
 use crate::course::{Course, Frame, generate::generate};
-use crate::render::{Instance, Library, MeshData, Meshes, Queue, View};
+use crate::render::{Instance, HillMesh, Library, MeshData, Meshes, Queue, View};
 use glam::{Vec3, Vec3Swizzles, Vec4};
 use std::f32::consts::TAU;
 
@@ -23,7 +23,7 @@ fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     let keepout = Keepout::new(course);
     let (mut things, mut pieces) = (Vec::new(), Vec::new());
     Lagoon::default().build(course, theme, &wardrobe, &keepout, &mut things);
-    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, things: &mut things, pieces: &mut pieces });
+    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, things: &mut things, pieces: &mut pieces, hills: &mut HillMesh::default() });
     // The slide's end hangs over the open side of the pool, inside the island's circle but not over its land
     things.retain(|t| !matches!(t.kind, Kind::Crescent | Kind::Ropes));
     (things, pieces)

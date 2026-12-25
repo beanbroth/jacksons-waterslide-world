@@ -317,7 +317,7 @@ impl Crowd {
                 fx.shake.add(0.25 + 0.25 * strength);
                 fx.stop(0.05);
                 fx.wallop(at, player.vel, strength);
-                fx.spray(at, player.vel * 0.8 + player.up * 5.0, strength);
+                fx.spray(at, player.vel, player.up * 4.0, strength * player.wet);
             } else if gap < 1.0 && o.rest < REST - 0.4 {
                 let push = player.across * right * 30.0 * (1.0 - gap) * dt;
                 r.shove(push);

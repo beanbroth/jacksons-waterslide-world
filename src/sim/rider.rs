@@ -279,7 +279,7 @@ impl Rider {
             self.lift = (self.lift + self.rise * dt).min(HOP_MOST);
             if self.lift <= 0.0 {
                 if self.rise < -4.0 {
-                    fx.spray(self.ground, self.vel * 0.7 + self.up * 2.0, 0.3);
+                    fx.crown(course, self.spot, self.speed, self.drift, 0.2 * self.wet);
                 }
                 (self.lift, self.rise) = (0.0, 0.0);
             }
@@ -309,7 +309,7 @@ impl Rider {
                 if self.player {
                     fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
                 } else {
-                    fx.spray(self.ground, self.vel * 0.7 + Vec3::Y * 3.0, 0.7);
+                    fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
                 }
             }
         }
@@ -405,6 +405,7 @@ impl Rider {
         self.drift = self.vel.dot(seat.across) * 0.5;
         (self.lift, self.rise) = (0.0, (fall * BOUNCE).clamp(0.0, BOUNCE_MOST));
         self.spot = spot;
+        self.wet = course.lanes[spot.lane].wet(spot.s, spot.x);
         self.mode = Mode::Slide;
         self.flight = None;
         self.seam = SpringVec3 { value: self.pos - (seat.ground + seat.up * BALL), speed: Vec3::ZERO };
@@ -412,9 +413,9 @@ impl Rider {
         (self.up, self.across, self.along, self.ground) = (seat.up, seat.across, f.tangent, self.pos - seat.up * BALL);
         if self.player {
             fx.say(Event::Land, self.pos, self.impact, 0.0, 0.0);
-            fx.shake.add(0.2 + 0.4 * self.impact);
+            fx.shake.add((0.2 + 0.4 * self.impact) * weight);
         } else {
-            fx.spray(self.ground, self.vel * 0.7 + seat.up * 4.0, 1.0);
+            fx.crown(course, spot, self.speed, self.drift, 0.4 * self.wet);
         }
     }
 

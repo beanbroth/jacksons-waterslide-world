@@ -88,8 +88,9 @@ impl Rider {
         self.mode = Mode::Rim;
         if self.player {
             fx.say(Event::Rim, self.pos, self.speed, 0.0, 0.0);
+        } else {
+            fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
         }
-        fx.spray(self.ground, self.vel * 0.7 + self.up * 2.0 + Vec3::Y * 3.0, 0.8);
     }
 
     pub(super) fn over_rim(&mut self, course: &Course, dt: f32, fx: &mut Fx) {
