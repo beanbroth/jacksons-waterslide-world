@@ -12,7 +12,7 @@ void main() {
     float i = float(gl_InstanceID);
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     float high = float(gl_InstanceID % 3 == 2);
-    float turn = (i + hash(i + 3.0) * 0.8) / 18.0 * 6.2831853 + uSwell.w * 0.0;
+    float turn = ((i + hash(i + 3.0) * 0.8) / 18.0 + uRush.w) * 6.2831853;
     float lift = mix(0.05 + 0.1 * hash(i + 7.0), 0.28 + 0.3 * hash(i + 11.0), high);
     float wide = mix(0.17, 0.12, high) * (0.7 + 0.7 * hash(i + 17.0));
     vec3 middle = normalize(vec3(cos(turn), lift, sin(turn)));
