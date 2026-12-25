@@ -1,5 +1,6 @@
 use super::puppet::Act;
 use super::rig::PARTS;
+use super::{dances, emotes, moves};
 use crate::core::Tune;
 use glam::{Quat, Vec3};
 
@@ -26,7 +27,6 @@ impl Floor {
     }
 }
 
-// How springy the body and limbs are
 #[derive(Clone, Copy)]
 pub struct Feel {
     pub floor: Floor,
@@ -93,12 +93,11 @@ impl Stance {
     }
 }
 
-// What an act knows when it picks a stance
 #[derive(Clone, Copy)]
 pub struct Cue {
     // Runs on through every act, and starts somewhere else for each puppet
     pub clock: f32,
-    // Which of the act's variations is on, for how long it has been and how long it lasts
+    // The variation on now, seconds into it and how long it lasts
     pub pick: usize,
     pub t: f32,
     pub length: f32,
@@ -120,16 +119,16 @@ impl Cue {
 // How many variations an act has and the shortest and longest each one plays
 pub fn variety(act: Act) -> (usize, f32, f32) {
     match act {
-        Act::Idle => (super::emotes::FIDGETS.len(), 4.0, 8.0),
-        Act::Belly => (5, 1.6, 3.6),
-        Act::Ring => (4, 2.4, 5.0),
-        Act::Fly => (4, 0.7, 1.3),
-        Act::Tumble => (3, 9.0, 9.0),
-        Act::Float => (3, 2.0, 4.0),
-        Act::Wave => (3, 2.5, 3.4),
-        Act::Cheer => (3, 2.4, 3.4),
-        Act::Dance => (super::dances::DANCES, 4.0, 4.0),
-        Act::Admire => (3, 2.8, 2.8),
+        Act::Idle => (emotes::FIDGETS.len(), 4.0, 8.0),
+        Act::Belly => (moves::GLIDES.len(), 1.6, 3.6),
+        Act::Ring => (moves::LOUNGES.len(), 2.4, 5.0),
+        Act::Fly => (moves::FLAILS.len(), 0.7, 1.3),
+        Act::Tumble => (moves::TUMBLES.len(), 9.0, 9.0),
+        Act::Float => (moves::SWIMS.len(), 2.0, 4.0),
+        Act::Wave => (emotes::GREETINGS.len(), 2.5, 3.4),
+        Act::Cheer => (emotes::JOYS.len(), 2.4, 3.4),
+        Act::Dance => (dances::DANCES.len(), 4.0, 4.0),
+        Act::Admire => (emotes::POSES.len(), 2.8, 2.8),
     }
 }
 

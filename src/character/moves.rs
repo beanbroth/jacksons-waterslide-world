@@ -41,7 +41,49 @@ const TUMBLING: Feel = Feel {
 };
 const FLOATING: Feel = Feel { floor: Floor::Air, body: Tune::new(1.2, 0.4), limbs: Tune::new(2.0, 0.35), ..SITTING };
 
-// Head first on the stomach like a toy superhero
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Glide {
+    Hero,
+    Fist,
+    Plane,
+    Crawl,
+}
+
+// Mostly the superhero
+pub const GLIDES: [Glide; 5] = [Glide::Hero, Glide::Fist, Glide::Hero, Glide::Plane, Glide::Crawl];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Lounge {
+    Look,
+    Kick,
+    Doze,
+    Wave,
+}
+
+pub const LOUNGES: [Lounge; 4] = [Lounge::Look, Lounge::Kick, Lounge::Doze, Lounge::Wave];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Flail {
+    Flap,
+    Windmill,
+    Panic,
+    Swim,
+}
+
+pub const FLAILS: [Flail; 4] = [Flail::Flap, Flail::Windmill, Flail::Panic, Flail::Swim];
+
+// Whole turns like a top and rolls like a log
+pub const TUMBLES: [(f32, f32); 3] = [(2.0, 0.0), (0.0, 2.0), (1.0, 1.0)];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Swim {
+    Paddle,
+    Wave,
+    Splash,
+}
+
+pub const SWIMS: [Swim; 3] = [Swim::Paddle, Swim::Wave, Swim::Splash];
+
 pub fn belly(cue: &Cue) -> Stance {
     let mut s = Stance::new(LYING);
     let c = cue.clock;
@@ -56,27 +98,23 @@ pub fn belly(cue: &Cue) -> Stance {
     s.legs = [1.0, -1.0].map(|side| Vec3::new(-0.2 - 0.05 * fast + (0.16 + 0.1 * fast) * side * kick, 0.14 + 0.08 * fast, 0.0));
 
     let (hand, other) = cue.hands();
-    match cue.pick {
-        // One fist first
-        1 => s.arms[other] = Vec3::new(-0.12 + 0.1 * kick, 0.32, 0.0),
-        // Arms out like a plane
-        2 => {
+    match GLIDES[cue.pick % GLIDES.len()] {
+        Glide::Hero => {}
+        Glide::Fist => s.arms[other] = Vec3::new(-0.12 + 0.1 * kick, 0.32, 0.0),
+        Glide::Plane => {
             let tip = 0.22 * wave(c * 0.9);
             s.arms[RIGHT] = Vec3::new(0.18, 1.75 + tip, 0.0);
             s.arms[LEFT] = Vec3::new(0.18, 1.75 - tip, 0.0);
         }
-        // A burst of front crawl
-        3 => {
+        Glide::Crawl => {
             let stroke = cue.t * 1.6;
             s.arms[hand].x += 0.5 * wave(stroke).max(0.0);
             s.arms[other].x += 0.5 * wave(stroke + 0.5).max(0.0);
             s.arms[hand].y -= 0.5 * wave(stroke + 0.25).max(0.0);
             s.arms[other].y -= 0.5 * wave(stroke + 0.75).max(0.0);
         }
-        _ => {}
     }
 
-    // Flat as a starfish where it landed
     if cue.splat > 0.0 {
         s.feel = SPLAT;
         s.shift.y = 0.0;
@@ -88,7 +126,6 @@ pub fn belly(cue: &Cue) -> Stance {
     s
 }
 
-// Lounging in a rubber ring with everything hung over the edge
 pub fn ring(cue: &Cue) -> Stance {
     let mut s = Stance::new(SITTING);
     let c = cue.clock;
@@ -99,15 +136,14 @@ pub fn ring(cue: &Cue) -> Stance {
     s.legs = [0.0, 0.4].map(|phase| Vec3::new(1.2 + 0.1 * wave(c * 0.5 + phase), 0.32, 0.0));
 
     let (hand, _) = cue.hands();
-    match cue.pick {
-        0 => s.head.y = if cue.t < cue.length * 0.5 { 0.85 } else { -0.85 } * cue.side,
-        1 => {
+    match LOUNGES[cue.pick % LOUNGES.len()] {
+        Lounge::Look => s.head.y = if cue.t < cue.length * 0.5 { 0.85 } else { -0.85 } * cue.side,
+        Lounge::Kick => {
             s.legs[RIGHT].x += 0.35 * wave(c * 1.7);
             s.legs[LEFT].x -= 0.35 * wave(c * 1.7);
         }
-        // Too comfy to hold its head up
-        2 => s.head = Vec3::new(-0.45, 0.2 * cue.side, 0.3 * cue.side),
-        _ => {
+        Lounge::Doze => s.head = Vec3::new(-0.45, 0.2 * cue.side, 0.3 * cue.side),
+        Lounge::Wave => {
             if cue.t < 1.6 {
                 s.arms[hand] = Vec3::new(0.2, 2.5 + 0.4 * wave(cue.t * 2.4), 0.0);
             }
@@ -117,7 +153,6 @@ pub fn ring(cue: &Cue) -> Stance {
     s
 }
 
-// Off a ramp with every limb having its own idea
 pub fn fly(cue: &Cue) -> Stance {
     let mut s = Stance::new(FLYING);
     let (c, t) = (cue.clock, cue.t);
@@ -128,26 +163,21 @@ pub fn fly(cue: &Cue) -> Stance {
     s.legs = [0.0, 0.5].map(|phase| Vec3::new(1.15 * wave(run + phase), 0.5 + 0.45 * wave(run + phase + 0.25), 0.0));
 
     let beat = c * 2.3;
-    s.arms = match cue.pick {
-        // A very hopeful bird
-        0 => [0.0, 0.04].map(|late| Vec3::new(0.2, 1.6 + 1.2 * wave(beat - late), 0.0)),
-        // Windmills
-        1 => [0.0, 0.5].map(|half| Vec3::new((t * 1.8 + half) * TAU * cue.side, 0.45, 0.0)),
-        // Panic
-        2 => [0.0, 0.37].map(|late| Vec3::new(0.9 * wave(beat * 0.8 - late), 1.5 + 1.15 * wave(beat * 1.2 - late), 0.0)),
-        // Swimming through the air
-        _ => [0.0, 0.5].map(|half| Vec3::new(1.6 + 1.5 * wave(beat * 0.8 + half), 0.5 + 0.4 * wave(beat * 0.8 + half + 0.25), 0.0)),
+    s.arms = match FLAILS[cue.pick % FLAILS.len()] {
+        Flail::Flap => [0.0, 0.04].map(|late| Vec3::new(0.2, 1.6 + 1.2 * wave(beat - late), 0.0)),
+        Flail::Windmill => [0.0, 0.5].map(|half| Vec3::new((t * 1.8 + half) * TAU * cue.side, 0.45, 0.0)),
+        Flail::Panic => [0.0, 0.37].map(|late| Vec3::new(0.9 * wave(beat * 0.8 - late), 1.5 + 1.15 * wave(beat * 1.2 - late), 0.0)),
+        Flail::Swim => [0.0, 0.5].map(|half| Vec3::new(1.6 + 1.5 * wave(beat * 0.8 + half), 0.5 + 0.4 * wave(beat * 0.8 + half + 0.25), 0.0)),
     };
     s
 }
 
-// Knocked over: spinning like a top, rolling like a log or both, slowing on to its stomach again
 pub fn tumble(cue: &Cue) -> Stance {
     let mut s = Stance::new(TUMBLING);
     let c = cue.clock;
     let left = 1.0 - (cue.t / TUMBLE_SECONDS).clamp(0.0, 1.0);
     let round = (1.0 - left * left) * TAU * cue.side;
-    let (turns, rolls) = [(2.0, 0.0), (0.0, 2.0), (1.0, 1.0)][cue.pick.min(2)];
+    let (turns, rolls) = TUMBLES[cue.pick % TUMBLES.len()];
     s.body = Vec3::new(FRAC_PI_2 + 0.3 * left * wave(c * 1.7), turns * round, rolls * round);
     s.shift.y = hop(cue.t, 0.0, 0.5, 1.2);
     s.head = Vec3::new(-0.2, 0.5 * wave(c * 1.9), 0.0);
@@ -157,7 +187,6 @@ pub fn tumble(cue: &Cue) -> Stance {
     s
 }
 
-// Upright in the lagoon, chest at the water
 pub fn float(cue: &Cue) -> Stance {
     let mut s = Stance::new(FLOATING);
     let c = cue.clock;
@@ -168,19 +197,19 @@ pub fn float(cue: &Cue) -> Stance {
     s.legs = [0.0, 0.5].map(|phase| Vec3::new(0.5 * wave(c * 0.9 + phase), 0.15, 0.0));
 
     let (hand, _) = cue.hands();
-    match cue.pick {
-        1 => {
+    match SWIMS[cue.pick % SWIMS.len()] {
+        Swim::Paddle => {}
+        Swim::Wave => {
             s.arms[hand] = Vec3::new(0.1, 2.45 + 0.45 * wave(cue.t * 2.4), 0.0);
             s.body.z -= 0.14 * cue.side;
             s.head.z = -0.15 * cue.side;
         }
-        2 => {
+        Swim::Splash => {
             let up = ramp(0.0, 0.3, cue.t) * wave(cue.t * 1.8);
             s.arms = [Vec3::new(0.1, 2.3 + 0.35 * up, 0.0); 2];
             s.shift.y += 0.3 * up;
             s.head.x = -0.3;
         }
-        _ => {}
     }
     s
 }

@@ -105,8 +105,7 @@ impl Limb {
         }
     }
 
-    // Swings up off a floor `height` studs below the torso's middle, as far as its joint lets it. `up` is in the
-    // torso's space
+    // Swings up off a floor `height` studs under the torso's middle. `up` is in the torso's space
     pub fn rest(&mut self, part: usize, height: f32, up: Vec3, trunk: Trunk) {
         let along = HINGE[part].1.normalize_or_zero();
         let mut spin = trunk.turn.conjugate() * (self.spin - trunk.spin);

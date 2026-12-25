@@ -263,7 +263,7 @@ impl Puppet {
         let up = if matches!(self.floor, Floor::Slide | Floor::Ring) { drive.up } else { frame * Vec3::Y };
         let inner = trunk.turn.conjugate() * up;
         let below = |part: usize, limbs: &[Limb; PARTS]| reach(part, limbs[part].turn, inner);
-        // Studs from the floor to the root
+        // Studs, floor to root
         let over = if self.floor == Floor::Feet { STAND / STUD } else { (self.root - drive.ground).dot(up) / STUD };
         let mut aside = Vec3::new(shift.x, 0.0, shift.z);
         let mut rise = shift.y;

@@ -18,9 +18,35 @@ pub enum Fidget {
 pub const FIDGETS: [Fidget; 8] =
     [Fidget::Look, Fidget::Scratch, Fidget::Stretch, Fidget::Hop, Fidget::Hands, Fidget::Rock, Fidget::Tap, Fidget::Kick];
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Greeting {
+    OneHand,
+    BothHands,
+}
+
+pub const GREETINGS: [Greeting; 3] = [Greeting::OneHand, Greeting::BothHands, Greeting::OneHand];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Joy {
+    StarJumps,
+    Fist,
+    Pumps,
+}
+
+pub const JOYS: [Joy; 3] = [Joy::StarJumps, Joy::Fist, Joy::Pumps];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pose {
+    TaDa,
+    Hero,
+    Archer,
+}
+
+pub const POSES: [Pose; 3] = [Pose::TaDa, Pose::Hero, Pose::Archer];
+
+// An idle ends with one
 const FIDGET_SECONDS: f32 = 2.4;
 
-// Stiff arms swaying a tenth of a radian, a slow breath and its weight on one leg then the other
 pub fn stand(cue: &Cue) -> Stance {
     let mut s = Stance::new(STAGE);
     let c = cue.clock;
@@ -35,7 +61,6 @@ pub fn stand(cue: &Cue) -> Stance {
     s
 }
 
-// Every idle ends with something to do
 pub fn idle(cue: &Cue) -> Stance {
     let mut s = stand(cue);
     let t = cue.t - (cue.length - FIDGET_SECONDS);
@@ -126,7 +151,7 @@ pub fn greet(cue: &Cue) -> Stance {
         s.shift.y = hop(t, 0.14, 0.34, 0.6);
         s.body.z = lean;
         s.head = Vec3::new(-0.08, 0.1 * side, -0.16 * side);
-        if cue.pick == 1 {
+        if GREETINGS[cue.pick % GREETINGS.len()] == Greeting::BothHands {
             s.arms[other] = Vec3::new(0.12, shake, 0.0);
             s.shift = Vec3::new(0.25 * wave(t * 1.25), hop(t % 0.8, 0.14, 0.34, 0.5), 0.0);
             s.body.z = -0.1 * wave(t * 1.25);
@@ -139,9 +164,8 @@ pub fn cheer(cue: &Cue) -> Stance {
     let mut s = stand(cue);
     let (t, side) = (cue.t, cue.side);
     let (hand, other) = cue.hands();
-    match cue.pick {
-        // Star jumps, then holding it
-        0 => {
+    match JOYS[cue.pick % JOYS.len()] {
+        Joy::StarJumps => {
             let u = if t < 1.6 { t % 0.8 } else { 0.8 };
             if u < 0.16 {
                 s.arms = [Vec3::new(-0.7, 0.35, 0.0); 2];
@@ -157,8 +181,7 @@ pub fn cheer(cue: &Cue) -> Stance {
                 s.squash = 1.0 + 0.05 * up;
             }
         }
-        // One fist to the sky
-        1 => {
+        Joy::Fist => {
             let pump = wave(t * 2.0);
             s.arms[hand] = if t < 0.16 { Vec3::new(-0.6, 0.1, 0.0) } else { Vec3::new(2.75 + 0.45 * pump, 0.1, 0.0) };
             s.arms[other] = Vec3::new(-0.2 * pump, 0.55, 0.0);
@@ -167,8 +190,7 @@ pub fn cheer(cue: &Cue) -> Stance {
             s.body = Vec3::new(-0.06, -0.3 * side, -0.08 * side);
             s.head = Vec3::new(-0.28, 0.25 * side, 0.0);
         }
-        // Both arms pumping in turn
-        _ => {
+        Joy::Pumps => {
             let pump = wave(t * 1.8);
             s.arms[hand] = Vec3::new(0.1, 2.45 + 0.4 * pump, 0.0);
             s.arms[other] = Vec3::new(0.1, 2.45 - 0.4 * pump, 0.0);
@@ -181,7 +203,6 @@ pub fn cheer(cue: &Cue) -> Stance {
     s
 }
 
-// Looks its new outfit over, twirls and strikes a pose
 pub fn admire(cue: &Cue) -> Stance {
     let mut s = stand(cue);
     let (t, side) = (cue.t, cue.side);
@@ -201,24 +222,21 @@ pub fn admire(cue: &Cue) -> Stance {
         return s;
     }
     let hold = 0.03 * wave(t * 1.1);
-    match cue.pick {
-        // Ta-da
-        0 => {
+    match POSES[cue.pick % POSES.len()] {
+        Pose::TaDa => {
             s.arms = [Vec3::new(0.2, 2.15 + hold, 0.0); 2];
             s.body.x = -0.12;
             s.head.x = -0.15;
             s.legs[other] = Vec3::new(0.35, 0.2, 0.0);
         }
-        // Up, up and away
-        1 => {
+        Pose::Hero => {
             s.arms[hand] = Vec3::new(2.95 + hold, 0.05, 0.0);
             s.arms[other] = Vec3::new(-0.1, 0.6, 0.0);
             s.legs = [Vec3::new(0.0, 0.24, 0.0); 2];
             s.body = Vec3::new(-0.06, -0.35 * side, 0.0);
             s.head = Vec3::new(-0.3, 0.35 * side, 0.0);
         }
-        // Drawing a bow
-        _ => {
+        Pose::Archer => {
             s.arms[hand] = Vec3::new(0.0, 2.2 + hold, 0.0);
             s.arms[other] = Vec3::new(0.0, 1.0 - hold, 0.0);
             s.shift.x = -0.35 * side;
