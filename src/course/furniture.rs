@@ -1,25 +1,30 @@
-use super::models::{ARCH_HALF, DISC_HEIGHT, GATE_HALF, Models};
 use super::pillars::Pillars;
 use super::stream::SURFACE;
 use super::{Course, Flavor, Frame, Lane};
-use crate::core::color::{INK, STEEL, WHITE};
+use crate::core::color::{INK, WHITE};
 use crate::core::{Rgb, wave};
-use crate::render::{MeshId, Meshes, Queue};
+use crate::render::{Library, MeshId, Meshes, Queue};
+use crate::world::{Scene, Theme, WORLDS};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use std::f32::consts::PI;
 
 const FAR: f32 = 260.0;
 const SMALL_FAR: f32 = 150.0;
 const PAD_CHEVRONS: usize = 3;
-const PAD_BLUE: Rgb = Rgb::hex(0x0b2f8a);
 const PAD_DIM: Rgb = Rgb::hex(0x1a7dff);
 const PAD_BRIGHT: Rgb = Rgb::hex(0x7dfcff);
-const GATE_BLUE: Rgb = Rgb::hex(0x1f7bff);
-const MARKER_YELLOW: Rgb = Rgb::hex(0xffd22e);
+const SIGN_YELLOW: Rgb = Rgb::hex(0xffc81c);
+const PENNANT: Rgb = Rgb::hex(0x1f7bff);
 const MARKERS: usize = 3;
 const MARKERS_APART: f32 = 5.0;
 const BOARDS_APART: f32 = 13.0;
 const SHARP_BEND: f32 = 0.02;
+// The height of a rim that gates and arches stand on
+const RIM: f32 = 2.1;
+// Half the width between an arch's legs as it is modelled
+const ARCH_HALF: f32 = 3.8;
+const SIGN_HEIGHT: f32 = 8.9;
+const BANNER_HEIGHT: f32 = 7.7;
 
 #[derive(Clone, Copy)]
 pub struct Part {
@@ -41,15 +46,51 @@ impl Part {
 
 struct Sign {
     at: Affine3A,
-    symbol: MeshId,
-    color: Rgb,
+    mark: MeshId,
     disc: Rgb,
-    ink: Rgb,
+    // Turns in front of the mark
+    shown: Option<MeshId>,
+}
+
+// From web/models/props.bin, all facing the riders: x to their right, y up, z back at them
+struct Models {
+    tower: MeshId,
+    girder: MeshId,
+    start: MeshId,
+    finish: MeshId,
+    arch: MeshId,
+    sign: MeshId,
+    star: MeshId,
+    arrow: MeshId,
+    chevrons: MeshId,
+    burst: MeshId,
+    // Points along x on both of its faces
+    board: MeshId,
+    boost: MeshId,
+    boost_chevron: MeshId,
+    marker: MeshId,
+    flag: MeshId,
+    deck: MeshId,
+    // What the stacks of each world are made of
+    stacked: [MeshId; WORLDS.len()],
+}
+
+// What a world paints its gates and rails, and the globes on top
+fn paints(scene: Scene) -> [Rgb; 2] {
+    match scene {
+        Scene::NewYork => [Rgb::hex(0x14724a), Rgb::hex(0x2fd06c)],
+        Scene::Christmas => [Rgb::hex(0xd8242f), Rgb::hex(0x2fd06c)],
+        Scene::Coney => [Rgb::hex(0x1f7bff), Rgb::hex(0xffd22e)],
+        Scene::Broadway => [Rgb::hex(0x6a35e0), Rgb::hex(0xffb52e)],
+        Scene::Park => [Rgb::hex(0x2c7a3f), Rgb::hex(0xff9a2e)],
+    }
 }
 
 pub struct Furniture {
     models: Models,
     pillars: Pillars,
+    paints: [Rgb; 2],
+    scene: Scene,
     still: Vec<Part>,
     signs: Vec<Sign>,
     pads: Vec<Affine3A>,
@@ -62,10 +103,39 @@ fn standing(f: &Frame) -> Mat3 {
 }
 
 impl Furniture {
-    pub fn new(meshes: &mut Meshes) -> Self {
+    pub fn new(meshes: &mut Meshes, library: &Library) -> Self {
+        let get = |name: &str| library.get(name).mesh;
         Self {
-            models: Models::new(meshes),
-            pillars: Pillars::default(),
+            models: Models {
+                tower: get("gate_tower"),
+                girder: get("gate_girder"),
+                start: get("gate_start"),
+                finish: get("gate_finish"),
+                arch: get("fork_arch"),
+                sign: get("fork_sign"),
+                star: get("mark_star"),
+                arrow: get("mark_arrow"),
+                chevrons: get("mark_chevron"),
+                burst: get("mark_burst"),
+                board: get("board"),
+                boost: get("boost"),
+                boost_chevron: get("boost_chevron"),
+                marker: get("marker"),
+                flag: get("pennant"),
+                deck: get("deck"),
+                stacked: WORLDS.map(|scene| {
+                    get(match scene {
+                        Scene::NewYork => "prop_taxi_barrel",
+                        Scene::Christmas => "prop_present",
+                        Scene::Coney => "prop_popcorn",
+                        Scene::Broadway => "prop_drum",
+                        Scene::Park => "prop_barrel",
+                    })
+                }),
+            },
+            pillars: Pillars::new(meshes, library),
+            paints: paints(Scene::NewYork),
+            scene: Scene::NewYork,
             still: Vec::new(),
             signs: Vec::new(),
             pads: Vec::new(),
@@ -75,7 +145,9 @@ impl Furniture {
     }
 
     pub fn reset(&mut self, course: &Course) {
-        self.pillars.reset(course, &self.models);
+        self.pillars.reset(course);
+        self.scene = Theme::of(course.level).scene;
+        self.paints = paints(self.scene);
         self.still.clear();
         self.signs.clear();
         self.flags.clear();
@@ -89,8 +161,8 @@ impl Furniture {
 
         let top = course.lanes[0].frames[0];
         let at = Affine3A::from_mat3_translation(standing(&top), top.pos);
-        self.still.push(Part { mesh: self.models.deck, at, a: GATE_BLUE, b: STEEL, far: FAR });
-        self.gate(&course.lanes[0].frame(16.0));
+        self.still.push(Part { mesh: self.models.deck, at, a: self.paints[1], b: self.paints[0], far: FAR });
+        self.gate(&course.lanes[0].frame(16.0), self.models.start);
         for (n, lane) in course.lanes.iter().enumerate() {
             if lane.exits.len() > 1 {
                 for exit in &lane.exits {
@@ -103,29 +175,37 @@ impl Furniture {
                 self.markers(lane.len(), |s| lane.frame(s));
             }
             if lane.exits.is_empty() {
-                self.gate(&lane.frame(lane.len() - 1.0));
+                self.gate(&lane.frame(lane.len() - 1.0), self.models.finish);
             }
         }
     }
 
-    fn gate(&mut self, f: &Frame) {
-        let fit = Mat3::from_diagonal(Vec3::new((f.half_width() + 0.1) / GATE_HALF, 1.0, 1.0));
-        let at = Affine3A::from_mat3_translation(standing(f) * fit, f.pos);
-        self.still.push(Part { mesh: self.models.gate, at, a: GATE_BLUE, b: WHITE, far: FAR });
+    fn gate(&mut self, f: &Frame, banner: MeshId) {
+        let [a, b] = self.paints;
+        let at = Affine3A::from_mat3_translation(standing(f), f.pos);
+        let half = f.half_width() + 0.1;
+        let mut add = |mesh, on: Affine3A| self.still.push(Part { mesh, at: at * on, a, b, far: FAR });
+        for x in [-half, half] {
+            add(self.models.tower, Affine3A::from_translation(Vec3::new(x, RIM, 0.0)));
+        }
+        let up = Vec3::Y * BANNER_HEIGHT;
+        add(self.models.girder, Affine3A::from_scale_rotation_translation(Vec3::new(half, 1.0, 1.0), Quat::IDENTITY, up));
+        add(banner, Affine3A::from_translation(up + Vec3::Z * 0.5));
     }
 
     fn arch(&mut self, f: &Frame, flavor: Flavor) {
         let m = &self.models;
-        let (symbol, color, disc, ink) = match flavor {
-            Flavor::Trunk | Flavor::Stars => (m.star, Rgb::hex(0xffc21a), Rgb::hex(0x5a2bd6), Rgb::hex(0xffd22e)),
-            Flavor::Boosts => (m.chevron, Rgb::hex(0x12a8ff), Rgb::hex(0x0a3c9e), PAD_BRIGHT),
-            Flavor::Jumps => (m.arrow, Rgb::hex(0x2fc957), Rgb::hex(0x0d7436), WHITE),
-            Flavor::Smash => (m.crate_, Rgb::hex(0xff7d1f), Rgb::hex(0xfff1da), Rgb::hex(0xc9833f)),
+        let (mark, color, disc) = match flavor {
+            Flavor::Trunk | Flavor::Stars => (m.star, Rgb::hex(0xffb81a), Rgb::hex(0x5a2bd6)),
+            Flavor::Boosts => (m.chevrons, Rgb::hex(0x12a8ff), Rgb::hex(0x0f55e0)),
+            Flavor::Jumps => (m.arrow, Rgb::hex(0x2fc957), Rgb::hex(0x0f9142)),
+            Flavor::Smash => (m.burst, Rgb::hex(0xff7d1f), Rgb::hex(0xe8361c)),
         };
         let at = Affine3A::from_mat3_translation(standing(f), f.pos);
         let fit = Affine3A::from_scale(Vec3::new((f.half_width() - 0.3) / ARCH_HALF, 1.0, 1.0));
         self.still.push(Part { mesh: m.arch, at: at * fit, a: color, b: WHITE, far: FAR });
-        self.signs.push(Sign { at, symbol, color, disc, ink });
+        let shown = (flavor == Flavor::Smash).then(|| m.stacked[self.scene as usize]);
+        self.signs.push(Sign { at, mark, disc, shown });
     }
 
     fn boards(&mut self, lane: &Lane, leapt: impl Fn(f32) -> bool) {
@@ -138,7 +218,7 @@ impl Furniture {
                 let facing = Mat3::from_rotation_y(-out * 0.4 + if out > 0.0 { PI } else { 0.0 }) * 0.85;
                 let foot = f.point(out * f.half_width()) + f.right * out * 0.3;
                 let at = Affine3A::from_mat3_translation(standing(&f) * facing, foot);
-                self.still.push(Part { mesh: self.models.board, at, a: WHITE, b: GATE_BLUE, far: SMALL_FAR });
+                self.still.push(Part { mesh: self.models.board, at, a: SIGN_YELLOW, b: WHITE, far: SMALL_FAR });
             }
             s += BOARDS_APART;
         }
@@ -151,8 +231,8 @@ impl Furniture {
                 let foot = f.point(side * f.half_width()) + f.right * side * 0.12;
                 let lean = Mat3::from_rotation_z(-side * 0.18);
                 let at = Affine3A::from_mat3_translation(standing(&f) * lean, foot);
-                self.still.push(Part { mesh: self.models.pole, at, a: MARKER_YELLOW, b: INK, far: SMALL_FAR });
-                self.flags.push((at, if i % 2 == 0 { MARKER_YELLOW } else { GATE_BLUE }));
+                self.still.push(Part { mesh: self.models.marker, at, a: SIGN_YELLOW, b: INK, far: SMALL_FAR });
+                self.flags.push((at, if i % 2 == 0 { SIGN_YELLOW } else { PENNANT }));
             }
         }
     }
@@ -173,35 +253,29 @@ impl Furniture {
             self.sign(sign, i as f32 * 0.37, queue);
         }
         for pad in self.pads.iter().filter(|p| near(p, SMALL_FAR)) {
-            queue.push(self.models.plate, *pad, PAD_BLUE, WHITE);
+            let beat = |i: usize| (wave(self.clock * 1.5 - i as f32 * 0.2) * 0.5 + 0.5).powi(2);
+            queue.push(self.models.boost, *pad, WHITE, PAD_DIM.mix(PAD_BRIGHT, beat(0)));
             for i in 0..PAD_CHEVRONS {
-                let beat = (wave(self.clock * 1.5 - i as f32 * 0.2) * 0.5 + 0.5).powi(2);
-                let at = Vec3::new(0.0, 0.08, 1.1 - 1.15 * i as f32);
-                let turn = Quat::from_rotation_x(-PI * 0.5);
-                let color = PAD_DIM.mix(PAD_BRIGHT, beat);
-                queue.push(self.models.chevron, *pad * Affine3A::from_rotation_translation(turn, at), color, color);
+                let color = PAD_DIM.mix(PAD_BRIGHT, beat(i));
+                let at = Affine3A::from_translation(Vec3::new(0.0, 0.1, 1.3 - 1.25 * i as f32));
+                queue.push(self.models.boost_chevron, *pad * at, color, color);
             }
         }
     }
 
+    // On its neck above the arch, turning a little from side to side as if on a spring
     fn sign(&self, sign: &Sign, phase: f32, queue: &mut Queue) {
         let beat = |speed: f32| wave(self.clock * speed + phase);
-        let sway = Quat::from_rotation_y(0.22 * beat(0.35)) * Quat::from_rotation_z(0.06 * beat(0.5));
-        let hub = sign.at * Affine3A::from_rotation_translation(sway, Vec3::Y * (DISC_HEIGHT + 0.12 * beat(0.6)));
-        queue.push(self.models.disc, hub, sign.disc, sign.color);
-        let swell = 1.0 + 0.07 * beat(1.4);
-        let mut symbol = |x: f32, y: f32, z: f32, size: Vec3, turn: Quat| {
-            let at = Affine3A::from_scale_rotation_translation(size * swell, turn, Vec3::new(x, y, z));
-            queue.push(sign.symbol, hub * at, sign.ink, sign.ink.scale(0.6));
-        };
-        if sign.symbol == self.models.chevron {
-            for y in [-0.65, 0.4] {
-                symbol(0.0, y, 0.32, Vec3::new(1.45, 1.6, 1.8), Quat::IDENTITY);
-            }
-        } else if sign.symbol == self.models.crate_ {
-            symbol(0.0, 0.0, 0.2, Vec3::splat(1.3), Quat::from_rotation_y(0.35));
-        } else {
-            symbol(0.0, 0.0, 0.3, Vec3::splat(1.3), Quat::IDENTITY);
+        let sway = Quat::from_rotation_y(0.2 * beat(0.35));
+        let hub = sign.at * Affine3A::from_rotation_translation(sway, Vec3::Y * SIGN_HEIGHT);
+        queue.push(self.models.sign, hub, sign.disc, WHITE);
+        let swell = Vec3::splat(1.0 + 0.06 * beat(1.4));
+        let mark = Affine3A::from_scale_rotation_translation(swell, Quat::IDENTITY, Vec3::Z * 0.36);
+        queue.push(sign.mark, hub * mark, WHITE, WHITE);
+        if let Some(mesh) = sign.shown {
+            let turn = Quat::from_rotation_x(0.2) * Quat::from_rotation_y(self.clock * 0.9);
+            let at = Affine3A::from_scale_rotation_translation(swell * 1.45, turn, Vec3::Z * 1.0);
+            queue.push(mesh, hub * at, PENNANT, SIGN_YELLOW);
         }
     }
 }

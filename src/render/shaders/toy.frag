@@ -44,7 +44,7 @@ Wall facade(vec3 wall) {
         vec3 sheen = mix(vec3(0.02, 0.07, 0.12), uSky.rgb * 0.5, 0.25 + 0.45 * pick);
         float lit = mix(step(0.42, hash(cell * 1.7 + seed)), 0.55, calm) * night;
         vec3 lamp = mix(vec3(1.0, 0.62, 0.2), vec3(0.75, 0.85, 1.0), step(0.8, pick));
-        float glass, trim;
+        float glass, trim, shimmer = 0.0;
         if (vFacade == 1) {
             glass = pane(in_cell, vec2(0.24, 0.22), vec2(0.76, 0.8), pixel);
             trim = pane(in_cell, vec2(0.18, 0.12), vec2(0.82, 0.22), pixel) + pane(in_cell, vec2(0.18, 0.8), vec2(0.82, 0.88), pixel) * 0.7;
@@ -53,14 +53,17 @@ Wall facade(vec3 wall) {
             glass *= 1.0 - bar * 0.7;
         } else if (vFacade == 2) {
             glass = pane(in_cell, vec2(0.05, 0.0), vec2(0.95, 0.74), pixel);
-            sheen = mix(sheen, wall, 0.45);
-            wall *= 0.8;
+            // Light frames, and the sky slanting across the panes
+            float streak = smoothstep(0.55, 0.6, fract((vWall.x + vWall.y * 0.6) * 0.021 + seed)) * 0.22;
+            sheen = mix(uSky.rgb, wall, 0.55) * (0.62 + 0.24 * pick + streak);
+            wall = mix(wall, vec3(1.0), 0.45);
+            shimmer = 0.22;
         } else {
             float channel = pane(vec2(in_cell.x, 0.5), vec2(0.28, 0.0), vec2(0.72, 1.0), vec2(pixel.x, 0.01));
             glass = pane(in_cell, vec2(0.28, 0.26), vec2(0.72, 0.9), pixel);
             wall = mix(wall, wall * 0.62, channel);
         }
-        return Wall(mix(wall, mix(sheen, lamp * 0.5, lit), glass), glass, glass * lit * 0.9);
+        return Wall(mix(wall, mix(sheen, lamp * 0.5, lit), glass), glass, glass * max(lit * 0.9, shimmer * (1.0 - night)));
     }
     // A clock that repeats, so everything turns a whole number of times in it
     highp float beat = uEye.w / 6.2831853;
@@ -75,11 +78,15 @@ Wall facade(vec3 wall) {
         else if (show == 1) k = mod(floor(p.x * 0.42 + t * 4.0) + floor(p.y * 0.42), 2.0);
         else if (show == 2) k = step(0.5, fract(length(p) * 0.2 - t * 3.0));
         else k = step(0.5, fract(p.y * 0.14 + 0.25 * sin(p.x * 0.5 + t * 6.2831853)));
-        vec3 hue = 0.5 + 0.5 * cos(6.2831853 * (seed * 3.0 + float(show) * 0.21 + vec3(0.0, 0.33, 0.67)));
-        vec3 ink = mix(hue * hue * 0.35, vec3(1.0, 0.95, 0.85), 0.05), shine = mix(hue, vec3(1.0), 0.25);
+        // Two clear colours well apart on the wheel
+        highp float wheel = seed * 3.0 + float(show) * 0.21;
+        vec3 shine = clamp(abs(fract(wheel + vec3(1.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        vec3 ink = clamp(abs(fract(wheel + 0.42 + vec3(1.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        shine = shine * 0.85 + 0.15;
+        ink = ink * ink * 0.4 + 0.03;
         vec2 lamp = fract(vWall.xy / 0.4) - 0.5;
         float round_lamp = mix(1.0 - 0.55 * smoothstep(0.1, 0.24, dot(lamp, lamp)), 0.8, clamp(wide.x * 4.0, 0.0, 1.0));
-        return Wall(mix(ink, shine, k) * round_lamp, 0.0, 0.75);
+        return Wall(mix(ink, shine, k) * round_lamp, 0.0, 0.95);
     }
     if (vFacade == 5) {
         // Bulbs that chase one another along a sign

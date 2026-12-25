@@ -55,7 +55,7 @@ impl Pilot {
         self.clock += dt;
         self.wait -= dt;
         match rider.mode {
-            Mode::Pool => return Input::default(),
+            Mode::Pool | Mode::Fall | Mode::Floor => return Input::default(),
             Mode::Fly => return Input { axis: self.hardest * wave(self.clock * 0.3), drag: 0.0 },
             Mode::Rim => return Input::default(),
             Mode::Slide | Mode::Soar => {}

@@ -47,9 +47,21 @@ const SMASHES = [
   [['dodge', 1.2], ['pop', 0.8]],
   [['wood', 1.2]],
 ];
+// What each BumpKind in src/course/hole.rs sounds like, as sound and pitch
+const BONKS = [
+  [['bump', 0.85]],
+  [['wood', 0.75]],
+  [['boing', 1.15]],
+  [['boing', 0.85]],
+  [['plastic', 0.8]],
+  [['pins', 0.6]],
+  [['wood', 1.1]],
+  [['plastic', 0.55], ['wood', 0.6]],
+];
+const HURT = 0.25;
 
 let racing = false, frames = 0, refreshed = 0;
-let clock = 0, aloft = 0, muffled = false, woahed = false;
+let clock = 0, aloft = 0, muffled = false, woahed = false, fell = false;
 let place = 0, placed = 0, flapped = 0;
 
 export function music(name) {
@@ -106,6 +118,20 @@ on(EVENT.Finish, ({ a }) => {
   play('fanfare');
   play('cheer', { wait: 0.6, volume: a <= 3 ? 1 : 0.6 });
 });
+on(EVENT.Ouch, ({ a, b, c, x }) => {
+  const volume = (0.5 + a * 0.5) * (c ? 0.45 : 1);
+  for (const [name, pitch] of BONKS[b] ?? BONKS[0]) play(name, { volume, pitch, x });
+  if (a > HURT) play('ouch', { volume, x, wait: 0.05 });
+});
+on(EVENT.Thud, ({ a, c, x }) => {
+  const volume = (0.6 + a * 0.4) * (c ? 0.4 : 1);
+  play('bump', { volume, pitch: 0.6, x });
+  play('groan', { volume, x, wait: 0.5 });
+  if (c) return;
+  play('land', { volume, pitch: 0.7, x });
+  play('daze', { wait: 0.8 });
+  play('cheer', { wait: 1.6, volume: 0.6 });
+});
 on(EVENT.Poke, ({ x }) => play('squeak', { x }));
 
 function follow(now) {
@@ -125,17 +151,24 @@ function follow(now) {
     play('woah');
     woahed = true;
   }
+  const falling = live && hud.phase === PHASE.Fall;
+  if (falling && !fell) {
+    play('whistle');
+    play('woah', { pitch: 0.9, wait: 0.2 });
+  }
+  fell = falling;
   const muffling = flying && now - aloft > MUFFLE_AFTER;
   if (muffling !== muffled) muffle(muffled = muffling);
 
   const pace = Math.min(hud.speed / FAST, 1);
-  const rush = live ? (flying || soaring ? 0.12 : 0.18 + 0.5 * pace * pace) : 0;
+  const rush = live && !falling && hud.phase !== PHASE.Ground ? (flying || soaring ? 0.12 : 0.18 + 0.5 * pace * pace) : 0;
   flow('water', rush, 0.8 + 0.45 * pace, flying ? 400 : 700 + 9000 * pace, hud.steer * 0.25);
   const gale = live ? (soaring ? 0.7 : flying ? 0.35 + 0.25 * pace : 0.3 * Math.max(0, pace * 2.5 - 1.5)) : 0;
   flow('wind', gale, 0.8 + 0.6 * pace, 9000, 0);
   const swimming = hud.phase === PHASE.Pool || hud.phase === PHASE.Done;
+  const deep = hud.phase === PHASE.Fall || hud.phase === PHASE.Ground;
   const near = swimming ? 1 : Math.max(0, (hud.progress - NEAR_END) / (1 - NEAR_END));
-  flow('crowd', live ? near * near * (swimming ? 0.45 : 0.3) : 0, 1, 800 + 11000 * near, 0);
+  flow('crowd', live ? near * near * (swimming ? 0.45 : deep ? 0.15 : 0.3) : 0, 1, 800 + 11000 * near, 0);
 }
 
 requestAnimationFrame(function listen(now) {

@@ -20,6 +20,7 @@ art/models/<set>/recipe.json + the source files  ->  bash tools/pack.sh <set>  -
 | `height`, `length` or `scale` | Its size in metres. `length` is the longer level side |
 | `origin` | `base` (default), `middle` or `keep` |
 | `turn` | Degrees about the up axis, so that it faces +z in the game |
+| `tilt` | Degrees about the sideways axis before that, for a model that lies down |
 | `triangles` | The most it may have, 2000 unless set. Thinned by Blender |
 | `smooth` | Edges sharper than this many degrees stay hard, 35 unless set |
 | `puffy` | `true` for a model with bevels: its big faces stay flat and its bevels round. Set `smooth` to 60 with it |
