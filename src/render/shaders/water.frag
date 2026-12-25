@@ -31,6 +31,9 @@ void main() {
     vec4 net = texture(uNoise, vec2(bent.x * 0.16, bent.y * 0.034 - uRush.y));
     vec4 fast = texture(uNoise, vec2(bent.x * 0.5, bent.y * 0.042 - uRush.z));
     vec4 bubbles = texture(uNoise, vec2(bent.x * 0.34, vFlow.y * 0.11 - uRush.y * 3.0));
+    // The net is brightest along lines thinner than a pixel, which would come out dotted
+    net.a = min(net.a, 0.75);
+    bubbles.a = min(bubbles.a, 0.8);
     float calm = 1.0 - smoothstep(30.0, 140.0, far);
 
     float shore = vState.x + (bubbles.x - 0.5) * 0.3 + (hills.x - 0.5) * 0.3;
@@ -54,14 +57,14 @@ void main() {
     // white streaks
     float reach = 0.5 + crest * 0.9;
     float bank = cut(0.5, 1.1 - shore / reach + (bubbles.a - 0.6) * 0.7 * smoothstep(0.05, 0.3, shore), 0.03);
-    float run = fast.x * 0.62 + net.a * 0.3 + crest * 0.1 + fall * 0.35;
+    float run = fast.x * 0.62 + net.a * 0.32 + crest * 0.1 + fall * 0.35;
     float streak = cut(0.75, run, 0.025) * (0.45 + 0.55 * calm);
     float splash = cut(0.72, froth * 1.3 + (bubbles.a - 0.4) * 0.75, 0.03);
     float foam = max(max(bank, streak), splash);
     vec3 white = uAmbientUp.rgb * 0.95 + uSunColor.rgb * (0.25 + 0.4 * shadow);
     white = mix(vec3(dot(white, vec3(0.2, 0.6, 0.2))), white, 0.4) * mix(vec3(0.62, 0.86, 1.1), vec3(1.0), shadow);
     // Two flat tones, as a cartoon paints it
-    white *= mix(vec3(0.6, 0.82, 0.97), vec3(1.0), cut(0.47, bubbles.x + shore * 0.05, 0.03));
+    white *= mix(vec3(0.5, 0.79, 0.98), vec3(1.0), cut(0.47, bubbles.x + shore * 0.05, 0.03));
     c = mix(c, white, foam * 0.95);
 
     // Sky on it at a glance, and the sun in hard little sparks
@@ -80,7 +83,7 @@ void main() {
     float seen = water * mix(0.8, 0.97, max(smoothstep(0.1, 0.6, shore), foam));
     seen *= 1.0 - cut(1.08 - fall * 1.1, fast.x * 0.5 + net.x * 0.3 + hills.x * 0.3, 0.05);
     // Beside it the plastic is damp: a dark gloss that fades out
-    float damp = smoothstep(-0.45, -0.05, vState.x) * (1.0 - water) * (1.0 - fall) * 0.3 * calm;
+    float damp = smoothstep(-0.45, -0.05, vState.x) * (1.0 - water) * max(1.0 - fall * 40.0, 0.0) * 0.3 * calm;
     color = finish(c, vFog);
     color = vec4(color.rgb * seen, seen + damp * (1.0 - seen));
 }

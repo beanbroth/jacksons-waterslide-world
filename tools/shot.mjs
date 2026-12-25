@@ -184,6 +184,8 @@ try {
   const target = targetInfos.find(t => t.type === 'page');
   session = (await send('Target.attachToTarget', { targetId: target.targetId, flatten: true })).sessionId;
   await Promise.all([send('Page.enable'), send('Runtime.enable'), send('Network.enable')]);
+  // A headless page calls itself hidden after some 20 seconds, which pauses the race
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: 'touch' in options });
   if ('touch' in options) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   if (options.throttle) await send('Emulation.setCPUThrottlingRate', { rate: Number(options.throttle) });

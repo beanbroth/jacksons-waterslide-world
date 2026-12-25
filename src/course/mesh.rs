@@ -1,6 +1,7 @@
-use super::section::{Rims, THICK, TRIM, WHOLE, inside, outside, section};
+use super::section::{Rims, THICK, TRIM, WHOLE, facets, inside, outside, section};
 use super::sheet::{Point, Sheet};
-use super::stream::SURFACE;
+use super::stream::{SURFACE, thrown};
+use super::water::{CREST, floor};
 use super::{Course, Flavor, Frame, Lane, water};
 use crate::core::ramp;
 use crate::core::color::{SLIDE_RED, STAR_GOLD, STEEL};
@@ -93,7 +94,7 @@ impl<'a> Slide<'a> {
         self.skin(&mut sheet, from, to);
         let last = self.lane.frames.len() - 1;
         for i in from..to {
-            if i % PANEL == PANEL / 2 && i >= PANEL_END && i + PANEL_END <= last {
+            if self.jointed(i) {
                 self.joint(&mut sheet, i as f32);
             }
         }
@@ -126,6 +127,10 @@ impl<'a> Slide<'a> {
         self.lane.start + s * self.lane.scale
     }
 
+    fn jointed(&self, at: usize) -> bool {
+        at % PANEL == PANEL / 2 && at >= PANEL_END && at + PANEL_END < self.lane.frames.len()
+    }
+
     // Runs of cross sections with the same number of troughs, for the water too so that it lies on the same facets.
     // Dividers start and stop where the floor is still flat, so one frame is in both runs there
     pub fn rows(&self, from: usize, to: usize) -> Vec<Vec<(usize, Frame)>> {
@@ -145,8 +150,10 @@ impl<'a> Slide<'a> {
                 }
                 runs.push(Vec::new());
             } else {
+                // A joint's thin line would sink into a facet that spans it
                 while next < to
                     && next - at < LONGEST_ROW
+                    && !self.jointed(next)
                     && frames[next + 1].lanes == lanes
                     && near(f, &frames[next + 1])
                     && !parting(next + 1)
@@ -257,9 +264,11 @@ impl<'a> Slide<'a> {
             (0..=HALF * 2)
                 .map(|i| {
                     let x = (i as f32 / HALF as f32 - 1.0) * 2.6;
-                    let f = self.lane.frame(s - x.abs() * 0.75 - back);
+                    let at = s - x.abs() * 0.75 - back;
+                    let f = self.lane.frame(at);
                     let normal = f.normal(x);
-                    Point { pos: f.point(x) + normal * SURFACE, normal, x, color: STAR_GOLD, cut: false }
+                    let lift = SURFACE + CREST * thrown(&f, self.lane.stream(at)).abs();
+                    Point { pos: floor(&facets(&f), x) + normal * lift, normal, x, color: STAR_GOLD, cut: false }
                 })
                 .collect()
         };

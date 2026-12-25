@@ -1,7 +1,9 @@
 // Files in web/models, written by tools/pack.sh
 const PACKS = [
   'basics',
+  'city',
   'stage',
+  'props',
 ];
 
 // Every pack end to end, as Library::read in src/render/library.rs takes them

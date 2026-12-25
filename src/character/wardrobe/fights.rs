@@ -48,6 +48,10 @@ impl Closet {
         ] {
             call(models, kind);
         }
+        for (i, (mane, lock)) in w.tresses.iter().enumerate().filter_map(|(i, t)| Some((i, t.as_ref()?))) {
+            names[mane.mesh.0 as usize] = format!("mane {i}");
+            lock.iter().for_each(|l| names[l.mesh.0 as usize] = format!("lock {i}"));
+        }
         Self { meshes, wardrobe, names }
     }
 
@@ -194,6 +198,10 @@ fn nothing_worn_together_fights_for_the_same_depth() {
     for shirt in 0..shirts::SHIRTS.len() {
         outfits.extend((0..pants::PANTS.len()).map(|p| wearing(&[(Wear::Shirt, shirt), (Wear::Pants, p)])));
         outfits.extend(strapped.iter().map(|b| wearing(&[(Wear::Shirt, shirt), (Wear::Back, *b)])));
+    }
+    for hair in (0..hair::HAIR.len()).filter(|h| hair::HAIR[*h].2.tress().is_some()) {
+        outfits.extend((0..shirts::SHIRTS.len()).map(|s| wearing(&[(Wear::Hair, hair), (Wear::Shirt, s)])));
+        outfits.extend((0..backs::BACKS.len()).map(|b| wearing(&[(Wear::Hair, hair), (Wear::Back, b)])));
     }
     for hat in 0..hats::HATS.len() {
         outfits.extend((0..hair::HAIR.len()).map(|h| wearing(&[(Wear::Hat, hat), (Wear::Hair, h)])));

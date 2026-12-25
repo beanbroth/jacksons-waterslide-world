@@ -17,7 +17,7 @@ def paint(name, color, gloss=0.2, glow=0.0, slot="fixed"):
     return bpy.data.materials[name]
 
 
-SNOW = paint("snow", "#fbfcff", 0.25)
+SNOW = paint("snow", "#f3f7ff", 0.25)
 RED = paint("red", "#e4262f", 0.7)
 WHITE = paint("white", "#ffffff", 0.6)
 GOLD = paint("gold", "#ffc93c", 0.9, 0.15)
@@ -102,7 +102,7 @@ def present(at, size, paper, ribbon):
 
 
 def tree():
-    leaves = [paint("leaf", "#1f8f55", 0.25), paint("leaf2", "#27a262", 0.25)]
+    leaves = [paint("leaf", "#1c9a55", 0.3), paint("leaf2", "#26b062", 0.3)]
     baubles = [RED, GOLD, paint("blue", "#3aa0ff", 0.95), paint("pink", "#ff6fae", 0.95), paint("silver", "#eef2ff", 0.95)]
     tiers, tips, spine = 7, 11, []
     lathe([(0.17, 0), (0.15, 0.6)], 7, WOOD)
@@ -130,7 +130,7 @@ def tree():
         faces += [(2 * n + i, 2 * n + (i + 1) % n, 3 * n) for i in range(n)]
         mesh(points, faces, leaves[t % 2])
         # Snow lies along the tips of the boughs
-        edge, inner = ring(1.02, 0.045, 0.21), ring(0.6, tall * 0.33 + 0.06, 0.4)
+        edge, inner = ring(1.02, 0.045, 0.21), ring(0.8, tall * 0.17 + 0.05, 0.34)
         under = [(x * 0.97, y * 0.97, z - 0.07) for x, y, z in edge]
         points = under + edge + inner
         faces = [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in range(2) for i in range(n)]
@@ -139,7 +139,7 @@ def tree():
             angle = TAU * (i + 0.5) / count + turn
             if math.sin(angle) < 0.55:
                 far = wide * 0.86
-                ball((math.cos(angle) * far, math.sin(angle) * far, low - 0.08), 0.105 - 0.03 * u, baubles[(i * 2 + t) % 5], 8, 5)
+                ball((math.cos(angle) * far, math.sin(angle) * far, low - 0.08), 0.105 - 0.03 * u, baubles[(i * 2 + t) % 5], 8, 4)
         spine.append((wide, low, tall))
     # A string of lights wound up it, on the side that shows
     wound = 40
@@ -179,10 +179,8 @@ def snowman(at):
     lathe([(0.192, 1.3), (0.2, 1.36), (0.18, 1.365)], 14, RED, at)
     lathe([(0.045, 0), (0, 0.24)], 6, orange, at @ Matrix.Translation((0, -0.2, 1.11)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
     for x, z, y in ((-0.08, 1.18, -0.185), (0.08, 1.18, -0.185), (0, 0.84, -0.265), (0, 0.7, -0.275)):
-        ball((x, y, z), 0.028, BLACK, 6, 4, at)
-    for i in range(5):
-        a = (i - 2) * 0.3
-        ball((math.sin(a) * 0.12, -0.2, 1.075 - math.cos(a) * 0.055), 0.015, BLACK, 5, 3, at)
+        ball((x, y, z), 0.032, BLACK, 7, 5, at)
+    tube([(math.sin(a) * 0.12, -0.2 + 0.03 * a * a, 1.085 - math.cos(a) * 0.075) for a in ((i / 6 - 0.5) * 2.4 for i in range(7))], 0.011, 4, BLACK, at)
     for side, lift in ((-1, 0.45), (1, 0.12)):
         tip = (side * 0.62, -0.06, 0.82 + lift)
         tube([(side * 0.22, -0.05, 0.8), tip], 0.02, 5, WOOD, at)
@@ -200,32 +198,38 @@ def curve(knots, steps):
     return out + [knots[-2]]
 
 
-# The game's own slide on its way past: a red half pipe with a stream down it, on grey steel
+# The game's own slide on its way past: a red half pipe on grey steel, banked in its bend so that the water shows
 def slide():
-    water, rim = paint("water", "#37b6ff", 0.95, 0.12), paint("rim", "#ff4a50", 0.8)
-    path = curve([(13, 2, 5.6), (9.5, 5.2, 4.3), (6.6, 7.6, 3.1), (2.6, 8.6, 1.9), (-1.6, 8.4, 0.95), (-5.6, 9.6, 0.1), (-8.2, 13, -0.9), (-7, 18, -2.2), (0, 20, -3.6), (8, 21, -5)], 6)
-    wide, arc = 1.15, 9
-    inner, outer, stream = [], [], []
+    water, light, foam = paint("water", "#2f9dff", 0.95, 0.15), paint("water2", "#7fd0ff", 0.95, 0.2), paint("foam", "#ffffff", 0.4, 0.15)
+    path = curve([(17, 1, 5.2), (13, 6.5, 3.9), (8.5, 9.8, 2.65), (3.5, 11.3, 1.65), (-1.5, 11.4, 0.85), (-6.5, 10, 0.2), (-10.5, 6.8, -0.5), (-13, 2, -1.2), (-13.5, -4, -2)], 7)
+    wide, arc = 1.25, 7
+    inner, outer, wet = [], [], []
     for i, p in enumerate(path):
         along = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
-        right = along.cross(Vector((0, 0, 1))).normalized()
-        up = right.cross(along)
-        for ring, r, lift in ((inner, wide, 0), (outer, wide + 0.1, 0)):
-            ring += [p + (right * math.sin(a) - up * math.cos(a)) * r + up * wide for a in ((k / (arc - 1) - 0.5) * 2.7 for k in range(arc))]
-        stream += [p + right * x + up * h for x, h in ((-0.62, 0.21), (-0.2, 0.1), (0.2, 0.1), (0.62, 0.21))]
-    def strip(points, across, material, flip=False):
-        faces = [(i * across + k, i * across + k + 1, (i + 1) * across + k + 1, (i + 1) * across + k) for i in range(len(path) - 1) for k in range(across - 1)]
+        level = along.cross(Vector((0, 0, 1))).normalized()
+        bank = math.radians(34)
+        out = level * math.cos(bank) + Vector((0, 0, 1)) * math.sin(bank)
+        up = Vector((0, 0, 1)) * math.cos(bank) - level * math.sin(bank)
+        point = lambda a, r: p + (out * math.sin(a) - up * math.cos(a)) * r + up * wide
+        angles = [(k / (arc - 1) - 0.5) * 2.7 for k in range(arc)]
+        inner += [point(a, wide) for a in angles]
+        outer += [point(a, wide + 0.12) for a in angles]
+        low, high, swirl = 0.05 * math.sin(i * 1.3), 0.05 * math.sin(i * 1.1 + 1), 0.12 * math.sin(i * 0.7)
+        wet += [point(a, wide - lift) for a, lift in ((-0.62 + low, 0.02), (-0.52 + low * 1.5, 0.07), (0.02 + swirl, 0.09), (0.16 + swirl * 0.6, 0.09), (0.66 + high * 1.5, 0.07), (0.78 + high, 0.02))]
+
+    def strip(points, across, material, low, high, flip=False):
+        faces = [(i * across + k, i * across + k + 1, (i + 1) * across + k + 1, (i + 1) * across + k) for i in range(len(path) - 1) for k in range(low, high)]
         mesh(points, [f[::-1] for f in faces] if flip else faces, material)
-    strip(inner, arc, RED)
-    strip(outer, arc, RED, True)
-    strip(stream, 4, water)
-    lip = lambda k: [q for i in range(len(path)) for q in (inner[i * arc + k], outer[i * arc + k])]
-    strip(lip(0), 2, rim, True)
-    strip(lip(arc - 1), 2, rim)
+    strip(inner, arc, RED, 0, arc - 1)
+    strip(outer, arc, RED, 0, arc - 1, True)
+    for k, material in enumerate((foam, water, light, water, foam)):
+        strip(wet, 6, material, k, k + 1)
+    for k, flip in ((0, True), (arc - 1, False)):
+        strip([q for i in range(len(path)) for q in (inner[i * arc + k], outer[i * arc + k])], 2, WHITE, 0, 1, flip)
     for i in (10, 20, 30, 40):
         x, y, z = path[i]
-        tube([(x, y, z - 0.05), (x, y, -14)], 0.14, 8, STEEL)
-        lathe([(0.3, z - 0.3), (0.34, z - 0.06), (0.2, z)], 10, STEEL, move(x, y))
+        tube([(x, y, z + 0.1), (x, y, -14)], 0.14, 8, STEEL)
+        lathe([(0.24, z - 0.5), (0.34, z - 0.12), (0.2, z)], 10, STEEL, move(x, y))
 
 
 def deck():
@@ -239,9 +243,9 @@ def deck():
     lathe([(0.84, 0.006), (0, 0.006)], 32, SNOW)
     for i in range(18):
         a = TAU * i / 18
-        ball((math.cos(a) * 1.23, math.sin(a) * 1.23, -0.1), 0.045, LIGHTS[1] if i % 2 else LIGHTS[5], 6, 4)
+        ball((math.cos(a) * 1.23, math.sin(a) * 1.23, -0.09), 0.05, LIGHTS[1] if i % 2 else LIGHTS[5], 6, 3)
     for x, y, r, h in ((-2.6, 1.2, 0.9, 0.24), (3.4, 0.6, 1.1, 0.3), (-4.2, 2.6, 1.3, 0.4), (4.4, 2.6, 1.2, 0.5), (0.2, 3.7, 1.5, 0.22), (-1.9, 3.6, 0.9, 0.34)):
-        ball((x, y, floor), (r, r * 0.8, h), SNOW, 14, 6)
+        lathe([(1, 0), (0.86, 0.5), (0.5, 0.87), (0, 1)], 14, SNOW, Matrix.Translation((x, y, floor)) @ Matrix.Diagonal((r, r * 0.8, h, 1)))
     # The parapet round the roof, deep in snow
     wall = 4.6
     for i in range(11):
@@ -256,12 +260,14 @@ def deck():
                 shade = dark if i % 2 else brick
                 x = (k + (0.25 if row % 2 else 0.6)) / 4.4 * long - long / 2
                 box((x, 0.151, -0.13 + row * 0.17), (0.2, 0.01, 0.07), shade, at, "b")
-        lathe([(0, -0.02), (0.26, 0.0), (0.27, 0.08), (0.17, 0.2), (0, 0.23)], 8, SNOW, at @ Matrix.Translation((0, 0, 0.32)) @ Matrix.Diagonal((long * 1.95, 1, 1, 1)))
+        lathe([(0.26, 0.0), (0.27, 0.08), (0.17, 0.2), (0, 0.23)], 8, SNOW, at @ Matrix.Translation((0, 0, 0.32)) @ Matrix.Diagonal((long * 1.95, 1, 1, 1)))
     # Strings of lights between poles
     poles = [(-6.3, 1.2, 3.1), (-3.3, 3.9, 3.0), (2.4, 4.0, 3.05), (6.1, 1.3, 3.2)]
     wire = paint("wire", "#2f4a3c", 0.3)
     for x, y, z in poles:
-        tube([(x, y, floor), (x, y, z)], 0.05, 8, WHITE)
+        for k in range(12):
+            low, high = (floor + (z - floor) * j / 12 for j in (k, k + 1))
+            lathe([(0.065, low), (0.065, high)], 8, RED if k % 2 else WHITE, move(x, y))
         ball((x, y, z), 0.1, GOLD, 8, 5)
         lathe([(0.24, floor + 0.05), (0.2, floor + 0.2), (0, floor + 0.28)], 10, SNOW, move(x, y))
     shift = 0
@@ -270,9 +276,9 @@ def deck():
         at = lambda t: a.lerp(b, t) - Vector((0, 0, 0.75 * 4 * t * (1 - t)))
         tube([at(i / 12) for i in range(13)], 0.014, 3, wire)
         for i in range(count):
-            bulb(at((i + 0.5) / count) - Vector((0, 0, 0.1)), 0.085, i + shift)
+            bulb(at((i + 0.5) / count) - Vector((0, 0, 0.09)), 0.095, i + shift)
         shift += count
-    snowman(move(-1.32, 1.05, floor + 0.04, 0.28, 1.05))
+    snowman(move(-1.36, 1.95, floor + 0.02, 0.28, 1.12))
     slide()
 
 
@@ -328,8 +334,8 @@ def skyline():
         lathe([(1.35, 3.6), (0, 4.6)], 10, SNOW, at)
 
     # Degrees right of straight ahead, metres away, width, depth, and the angle its top stands over the eye
-    near = [(-47, 62, 12, 10, 2.5), (-38, 70, 11, 10, 4.2), (-29, 60, 10, 9, 1.8), (-21, 76, 10, 9, 4.6), (-13, 64, 9, 9, 2.4), (-6.5, 74, 7, 8, 3.8),
-            (3.2, 66, 8, 9, 3.3), (10, 80, 9, 9, 5.6), (17, 62, 9, 9, 3.2), (24, 74, 9, 9, 6.2), (32, 64, 10, 9, 3.4), (40, 74, 12, 10, 5.4), (49, 64, 12, 10, 3.6)]
+    near = [(-47, 62, 12, 10, 3.5), (-38, 70, 11, 10, 5.4), (-29, 60, 10, 9, 3.0), (-21, 76, 10, 9, 6.0), (-13, 64, 9, 9, 4.0), (-6.5, 74, 7, 8, 5.6),
+            (3.2, 66, 8, 9, 5.4), (10, 80, 9, 9, 8.0), (17, 62, 9, 9, 5.8), (24, 74, 9, 9, 9.2), (32, 64, 10, 9, 6.4), (40, 74, 12, 10, 8.4), (49, 64, 12, 10, 5.8)]
     for i, (turn, far, w, d, top) in enumerate(near):
         a = math.radians(turn)
         x, y, high = eye.x + math.sin(a) * far, eye.y + math.cos(a) * far, eye.z + math.tan(math.radians(top)) * far
@@ -338,8 +344,8 @@ def skyline():
             tank(x - w * 0.15, y - d * 0.2, high + 0.3, 0.85)
         elif i % 3 == 1:
             block(x + w * 0.05, y, w * 0.55, d * 0.55, high, high + 2.6, walls[(i * 5 + 1) % 6], share=0.5)
-    far = [(-52, 150, 26, 5.4), (-43, 170, 20, 7.0), (-34, 150, 20, 5.2), (-26, 175, 18, 7.4), (-17, 160, 18, 5.6), (-9.5, 180, 15, 7.2), (6.5, 165, 15, 7.8),
-           (13.5, 185, 16, 9.2), (21, 160, 16, 7.4), (28.5, 180, 18, 9.4), (37, 165, 20, 7.6), (46, 175, 26, 8.4)]
+    far = [(-52, 150, 26, 6.6), (-43, 170, 20, 8.6), (-34, 150, 20, 6.4), (-26, 175, 18, 9.0), (-17, 160, 18, 7.0), (-9.5, 180, 15, 9.2), (6.5, 165, 15, 10.2),
+           (13.5, 185, 16, 12.4), (21, 160, 16, 10.0), (28.5, 180, 18, 12.6), (37, 165, 20, 10.2), (46, 175, 26, 11.4)]
     for i, (turn, away, w, top) in enumerate(far):
         a = math.radians(turn)
         x, y, high = eye.x + math.sin(a) * away, eye.y + math.cos(a) * away, eye.z + math.tan(math.radians(top)) * away
@@ -347,6 +353,11 @@ def skyline():
         block(x, y, w, w * 0.7, base, high - 5, wall, (2.6, 3.4), 0.3)
         block(x, y, w * 0.6, w * 0.45, high - 5, high, wall, (2.6, 3.4), 0.3)
     empire(eye, kinds, points, faces)
+    a, away = math.radians(6.8), 150
+    face = Matrix.Translation((eye.x + math.sin(a) * away, eye.y + math.cos(a) * away, eye.z + 41)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+    lathe([(9.5, 0), (0, 0)], 32, paint("moon", "#fff3c8", 0, 0.7), face)
+    for x, y, r in ((3.6, 3.4, 2.0), (-4.2, 1.2, 1.4), (-1.0, -4.6, 2.3), (5.0, -3.0, 1.1), (-3.4, 5.6, 1.0)):
+        lathe([(r, 0), (0, 0)], 14, paint("crater", "#f6e3b0", 0, 0.62), face @ Matrix.Translation((x, y, 0.3)))
     for kind, p, f in zip(kinds, points, faces):
         mesh(p, f, kind)
 
