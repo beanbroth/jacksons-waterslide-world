@@ -18,7 +18,7 @@ void main() {
         float web = texture(uNoise, vec2(vUv.x * 0.16 + seed, vUv.y * 0.08)).a;
         // Two arms that thin out, and break into dashes where the noise is low
         float off = abs(side - 0.82 + (lumps - 0.5) * 0.3);
-        float wide = 0.13 * strength * (1.0 - 0.45 * age) * clamp((lumps + 0.75 - age * 1.3) * 3.0, 0.0, 1.0);
+        float wide = 0.105 * strength * (1.0 - 0.45 * age) * clamp((lumps + 0.75 - age * 1.3) * 3.0, 0.0, 1.0);
         float there = smoothstep(0.01, 0.03, wide);
         crest = cut(wide - off) * there;
         body = cut(wide * 1.9 - off) * there;
