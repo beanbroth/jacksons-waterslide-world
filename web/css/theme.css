@@ -16,14 +16,15 @@ html { font-size: max(10px, min(100vw / 96, 100vh / 54)); -webkit-text-size-adju
   --soft: #c9c7cf;
   --off: #85828d;
   --orange: #ff7438;
-  --orange-lip: #c74f1d;
-  --orange-hover: #ff8a57;
   --red: #ff4d47;
   --red-lip: #b3262c;
+  --red-hover: #ff6a63;
   --yellow: #ffd84d;
   --yellow-lip: #d09a1b;
-  --green: #45c95a;
-  --green-lip: #23873a;
+  --green: #35b550;
+  --green-lip: #1c7a34;
+  --green-hover: #46c961;
+  --candy: repeating-linear-gradient(-45deg, var(--red) 0 0.8rem, var(--white) 0.8rem 1.6rem);
   --shade: rgb(9 9 12 / 0.78);
   --wash: rgb(9 9 12 / 0.42);
   --strip: rgb(9 9 12 / 0.62);
@@ -74,7 +75,8 @@ body { font: 600 1.4rem/1.25 'Rubik', sans-serif; color: var(--white); -webkit-f
 .btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 4.4rem; padding: 0 1.6rem; font-size: 1.8rem; cursor: pointer; outline: 0; touch-action: manipulation; }
 /* A finger or pointer near the edge still counts, and so does one the face has sunk away from */
 .btn::after { content: ''; position: absolute; inset: -0.6rem; }
-.btn.primary, .btn.selected { --fg: var(--white); --face: var(--orange); --lip: var(--orange-lip); }
+.btn.primary { --fg: var(--white); --face: var(--green); --lip: var(--green-lip); }
+.btn.selected { --fg: var(--white); --face: var(--red); --lip: var(--red-lip); }
 .btn.quit { --fg: var(--red); }
 .btn.quit.armed { --fg: var(--white); --face: var(--red); --lip: var(--red-lip); }
 .btn.menu { --drop: 0.5rem; --thick: 0.3rem; min-height: 4.4rem; font-size: 2.2rem; letter-spacing: 0.1rem; }
@@ -82,7 +84,8 @@ body { font: 600 1.4rem/1.25 'Rubik', sans-serif; color: var(--white); -webkit-f
 .btn.icon-btn { width: 4.4rem; padding: 0; font-size: 2.1rem; }
 @media (hover: hover) {
   .btn:hover { --face: var(--white-hover); }
-  .btn.primary:hover, .btn.selected:hover { --face: var(--orange-hover); }
+  .btn.primary:hover { --face: var(--green-hover); }
+  .btn.selected:hover { --face: var(--red-hover); }
   .btn.quit:hover { --fg: var(--white); --face: var(--red); --lip: var(--red-lip); }
 }
 .keys :is(.btn, .switch):focus, .keys .slider:focus .knob { --rim: var(--yellow); }
@@ -100,11 +103,11 @@ body { font: 600 1.4rem/1.25 'Rubik', sans-serif; color: var(--white); -webkit-f
 
 .switch { position: relative; flex: none; width: 6rem; height: 3.2rem; padding: 0; border-radius: var(--r-small); --face: var(--well); --lip: var(--line); --drop: 0.3rem; cursor: pointer; }
 .switch::after { content: ''; position: absolute; inset: -0.9rem -0.8rem; }
-.switch[aria-checked='true'] { --face: var(--orange); --lip: var(--orange-lip); }
+.switch[aria-checked='true'] { --face: var(--green); --lip: var(--green-lip); }
 .switch > i { position: absolute; left: 0.5rem; top: 0.5rem; width: 2.2rem; height: 2.2rem; border-radius: var(--r-key); background: var(--white); }
 
 .slider { position: relative; height: 4.4rem; margin: 0 1.4rem; touch-action: none; cursor: pointer; }
 .slider::before { content: ''; position: absolute; inset: -0.2rem -1.4rem; }
 .slider > .track { position: absolute; left: -1.4rem; right: -1.4rem; top: 50%; height: 1.2rem; margin-top: -0.6rem; border-radius: 0.6rem; background: var(--well); box-shadow: 0 0 0 0.2rem var(--line); overflow: hidden; }
-.slider .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--orange); transform-origin: left; }
+.slider .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--candy); transform-origin: left; }
 .knob { --drop: 0.3rem; position: absolute; top: 50%; left: 0; width: 2.8rem; height: 2.6rem; margin: -1.45rem 0 0 -1.4rem; border-radius: var(--r-small); }

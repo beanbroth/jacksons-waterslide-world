@@ -6,10 +6,11 @@ use crate::fx::Fx;
 use crate::hud::Hud;
 use crate::intro::{Intro, SHOW, Take};
 use crate::props::{Smash, Stars};
-use crate::render::{Library, Meshes, Queue, View, Wake};
+use crate::render::{Library, Meshes, Queue, View};
 use crate::sim::{CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World, home};
 use glam::{Affine3A, Vec3};
+use std::iter::once;
 
 const LONGEST_FRAME: f32 = 0.05;
 pub const SUBSTEP: f32 = 1.0 / 90.0;
@@ -174,7 +175,7 @@ impl Game {
             Screen::Intro => self.show(dt, real, aspect),
             Screen::Title | Screen::Wardrobe => self.stage(real, aspect),
         };
-        self.fx.looking = view.target - view.eye;
+        (self.fx.looking, self.fx.aspect) = (view.target - view.eye, aspect);
         view
     }
 
@@ -253,6 +254,7 @@ impl Game {
         self.crowd.bodies(&mut self.bodies);
         self.player.speed *= self.smash.step(&self.course, &self.bodies, dt, &mut self.fx);
         self.fx.trail(&self.course, &self.player, self.outfit.items[Wear::Trail as usize], dt);
+        self.fx.wakes(&self.course, once((&self.player, true)).chain(self.crowd.riders()), dt);
 
         if self.phase == Phase::Run {
             self.hud.time += dt;
@@ -343,9 +345,7 @@ impl Game {
         self.wardrobe.draw(outfit, self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if !queue.staged {
-            if self.player.mode == Mode::Slide {
-                queue.wake = Wake { at: self.player.pos, up: self.player.up, velocity: self.player.vel };
-            }
+            self.fx.draw_wakes(&self.course, queue);
             self.crowd.draw(&self.wardrobe, view.eye, queue);
             self.stars.draw(view.eye, queue);
             self.furniture.draw(view.eye, queue);

@@ -1,10 +1,13 @@
 use super::models::{Kind, shape};
+use super::footprint::Footprint;
 use crate::course::{Course, Frame, STEP};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres kept free beside the slide and over it, and round the path of a flight
 const BESIDE: f32 = 3.0;
 const ABOVE: f32 = 13.0;
+// A roof this far under the slide is clear of it
+const BELOW: f32 = 3.5;
 const FLIGHT_HALF: f32 = 9.0;
 const FLIGHT_ABOVE: f32 = 20.0;
 const FLIGHT_BULGE: f32 = 0.18;
@@ -57,6 +60,15 @@ impl Keepout {
         let body = shape(kind);
         let (radius, low) = (body.radius * scale, pos.y + body.low * scale);
         self.marks.iter().any(|m| low < m.pos.y + m.above && m.pos.xz().distance_squared(pos.xz()) < (m.half + radius).powi(2))
+    }
+
+    // The same for a building, which may also stand wholly under the slide
+    pub fn blocked(&self, print: &Footprint) -> bool {
+        self.marks.iter().any(|m| print.low < m.pos.y + m.above && print.high > m.pos.y - BELOW && print.distance(m.pos) < m.half)
+    }
+
+    pub fn veils(&self, print: &Footprint) -> bool {
+        self.sights.iter().any(|(eye, road)| print.veils(*eye, *road))
     }
 
     pub fn hides(&self, kind: Kind, pos: Vec3, scale: f32) -> bool {

@@ -25,16 +25,16 @@ const NOTCH: f32 = 0.33;
 
 const SHINE: Look = Look {
     shape: SpriteShape::Ring,
-    colors: &[Rgb::hex(0xfff0a0).alpha(150)],
-    size: (0.8, 0.9),
+    colors: &[Rgb::hex(0xfff0a0).alpha(110)],
+    size: (0.6, 0.7),
     life: (0.25, 0.3),
     grow: (0.2, 1.0),
     ..Look::PLAIN
 };
 const BLOOM: Look = Look {
     shape: SpriteShape::Glow,
-    colors: &[Rgb::hex(0xffd76a).alpha(170)],
-    size: (0.9, 1.0),
+    colors: &[Rgb::hex(0xffd76a).alpha(120)],
+    size: (0.7, 0.8),
     life: (0.18, 0.24),
     grow: (1.0, 0.4),
     ..Look::PLAIN
@@ -125,7 +125,7 @@ impl Stars {
                 let push = vel * 0.92;
                 fx.particles.add(&BLOOM, at, vel, &mut fx.rng);
                 fx.particles.add(&SHINE, at, vel, &mut fx.rng);
-                fx.sparkle(at, push, STAR_GOLD, 0.15 + 0.05 * (*combo).min(10) as f32);
+                fx.sparkle(at, push, STAR_GOLD, 0.02 * (*combo).min(10) as f32);
             }
             true
         });

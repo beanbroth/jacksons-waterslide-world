@@ -8,9 +8,9 @@ use crate::sim::Rider;
 use glam::{Vec2, Vec3};
 use std::f32::consts::TAU;
 
-// Particles a second at full speed, in the order of the wardrobe's trails: WATER, BUBBLES, STARS, RAINBOW, HEARTS,
+// Particles a second at full speed. Plain water leaves only its wake. In the order of the wardrobe's trails: WATER, BUBBLES, STARS, RAINBOW, HEARTS,
 // CONFETTI, SNOW, FIRE
-const RATES: [f32; 8] = [5.0, 60.0, 50.0, 120.0, 44.0, 100.0, 100.0, 130.0];
+const RATES: [f32; 8] = [0.0, 60.0, 50.0, 120.0, 44.0, 100.0, 100.0, 130.0];
 
 const MIST: Look = Look { colors: &[WHITE.alpha(90)], size: (0.12, 0.26), life: (0.25, 0.45), ..FOAM };
 const BUBBLE: Look = Look {
