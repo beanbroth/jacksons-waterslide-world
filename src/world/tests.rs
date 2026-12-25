@@ -4,9 +4,10 @@ use super::models::{Kind, shape};
 use super::thing::Thing;
 use super::{Theme, World, scenery};
 use crate::character::Wardrobe;
-use crate::course::{Course, generate::generate};
+use crate::course::{Course, Frame, generate::generate};
 use crate::render::{Instance, MeshData, Meshes, Queue, View};
 use glam::{Vec3, Vec3Swizzles, Vec4};
+use std::f32::consts::TAU;
 
 const BESIDE: f32 = 2.5;
 const ABOVE: f32 = 12.0;
@@ -99,25 +100,35 @@ fn drawn(queue: &Queue, meshes: &Meshes, view: &View) -> Vec<(usize, usize, usiz
     out
 }
 
+fn riding(f: &Frame) -> View {
+    look(f.pos - f.tangent * 6.5 + Vec3::Y * 3.4, f.pos + f.tangent * 6.0)
+}
+
+fn look(eye: Vec3, target: Vec3) -> View {
+    View { eye, target, up: Vec3::Y, fov: 1.1, focus: target, time: 0.0 }
+}
+
+// Down every lane, then round someone floating in the pool. The crowd counts too
 #[test]
 fn the_view_stays_in_budget() {
     let mut meshes = Meshes::default();
     let mut world = World::new(&mut meshes);
-    let own = meshes.0.len();
     let wardrobe = Wardrobe::new(&mut meshes);
     let mut queue = Queue::new(meshes.0.len());
     for level in 1..=12 {
         let course = generate(level);
         world.build(&course, &Theme::of(level), &wardrobe);
-        for f in course.lanes.iter().flat_map(|l| l.frames.iter().step_by(20)) {
-            let eye = f.pos - f.tangent * 6.5 + Vec3::Y * 3.4;
-            let view = View { eye, target: f.pos + f.tangent * 6.0, up: Vec3::Y, fov: 1.1, focus: f.pos, time: 0.0 };
+        let ride = course.lanes.iter().flat_map(|l| l.frames.iter().step_by(20)).map(riding);
+        let swim = (0..48).map(|i| {
+            let (turn, spot) = (i as f32 * TAU / 16.0, course.pool + Vec3::X * (i / 16) as f32 * 5.0);
+            look(spot + Vec3::new(turn.sin() * 6.0, 3.0, turn.cos() * 6.0), spot)
+        });
+        for view in ride.chain(swim) {
             queue.clear();
             world.draw(&view, &wardrobe, &mut queue);
-            queue.buckets[own..].iter_mut().for_each(Vec::clear);
             let models = drawn(&queue, &meshes, &view);
             let triangles: usize = models.iter().map(|(_, count, size)| count * size).sum();
-            assert!(triangles < MOST_TRIANGLES && models.len() <= MOST_MODELS, "level {level} at {}: {triangles} triangles in {} models", f.pos, models.len());
+            assert!(triangles < MOST_TRIANGLES && models.len() <= MOST_MODELS, "level {level} from {}: {triangles} triangles in {} models", view.eye, models.len());
         }
     }
 }

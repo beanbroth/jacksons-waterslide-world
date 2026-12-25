@@ -15,8 +15,8 @@ const RED: Rgb = Rgb::hex(0xf0393f);
 // Metres from the pool's middle at which the crowd comes alive and is drawn
 const AWAKE: f32 = 130.0;
 const SEEN: f32 = 110.0;
-// A real character has some 2,800 triangles, so only those right beside the camera are drawn as one
-const REAL: f32 = 26.0;
+// A real character has some 2,500 triangles, so only those right beside the camera are drawn as one
+const REAL: f32 = 24.0;
 // They go wild once the player is this near
 const WILD: f32 = 45.0;
 const ACT_SECONDS: f32 = 3.5;
