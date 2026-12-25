@@ -43,7 +43,7 @@ void main() {
     edge *= edge;
     vec3 bounce = reflect(-toEye, n);
     vec3 above = mix(sky(vec3(bounce.x, abs(bounce.y), bounce.z)), uSunColor.rgb, 0.45);
-    c += above * ((0.015 + 0.24 * edge * edge) * (0.25 + 0.75 * wet));
+    c += above * ((0.01 + 0.17 * edge * edge) * (0.25 + 0.75 * wet) * (0.6 + 0.4 * shadow));
     float glint = max(dot(bounce, uSun.xyz), 0.0);
     glint *= glint;
     glint *= glint;

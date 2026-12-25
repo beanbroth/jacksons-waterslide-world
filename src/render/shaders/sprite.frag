@@ -43,7 +43,7 @@ void main() {
     float a = 0.0, solid = 1.0;
     if (vShape == 0) {
         // A fat bright head and a thin clear tail
-        float narrow = 1.0 - 0.6 * smoothstep(0.6, -1.0, t) * step(0.2, vLong);
+        float narrow = 1.0 - 0.45 * smoothstep(0.6, -1.0, t) * step(0.2, vLong);
         d = length(vec2(at.x / narrow, at.y));
         a = 1.0 - smoothstep(1.0 - soft * 1.5, 1.0, d);
         float rim = smoothstep(0.2, 1.0, d);
@@ -51,9 +51,9 @@ void main() {
         c += disc(vec2(vUv.x, vUv.y - vLong) - vec2(-0.3, 0.35), 0.34, 0.16) * 1.2;
         a *= 0.72 + 0.28 * rim;
     } else if (vShape == 1) {
-        float lumps = texture(uNoise, vUv * 0.17 + vSpin * 0.13 + vColor.b).x;
-        a = 1.0 - smoothstep(0.42, 0.86, d + (lumps - 0.5) * 1.1);
-        c *= 0.88 + 0.3 * (lumps - 0.3) + 0.12 * at.y;
+        float lumps = texture(uNoise, at * 0.16 + vSpin * 0.13 + vColor.b).x;
+        a = 1.0 - smoothstep(0.35, 0.95, d + (lumps - 0.5) * 0.8);
+        c *= 0.9 + 0.25 * (lumps - 0.3) + 0.12 * at.y;
     } else if (vShape == 2) {
         a = max(1.0 - smoothstep(0.03, 0.17, abs(d - 0.8)), 0.4 * (1.0 - smoothstep(0.02, 0.1, abs(d - 0.5))));
     } else if (vShape == 3) {
