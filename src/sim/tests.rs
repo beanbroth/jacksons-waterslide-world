@@ -57,7 +57,7 @@ fn forked() -> Course {
     .collect();
     let boosts = vec![Spot { lane: 1, s: 40.0, x: 0.0 }];
     let pool = Vec3::new(foot.x, 0.0, foot.z - 30.0);
-    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, wings: None, stars: vec![], props: vec![], boosts };
+    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] };
     pour(&mut course);
     course
 }

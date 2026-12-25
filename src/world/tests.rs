@@ -122,8 +122,8 @@ fn look(eye: Vec3, target: Vec3) -> View {
 #[test]
 fn the_view_stays_in_budget() {
     let mut meshes = Meshes::default();
-    let mut world = World::new(&mut meshes);
     let (wardrobe, library) = (Wardrobe::new(&mut meshes), Library::from_disk(&mut meshes));
+    let mut world = World::new(&mut meshes, &library);
     let mut queue = Queue::new(meshes.0.len());
     for level in 1..=12 {
         let course = generate(level);
