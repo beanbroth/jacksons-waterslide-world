@@ -68,6 +68,7 @@ impl Fx {
             (Mode::Fly, Mode::Slide) => {
                 let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0);
                 self.crown(course, rider.spot, rider.speed, rider.drift, strength * rider.wet);
+                self.wake.ring(rider, strength * rider.wet);
                 self.shake.kick(Vec3::new(-0.05, 0.0, 0.0) * strength);
             }
             (Mode::Slide | Mode::Fly, Mode::Pool) => self.big_splash(rider.pos, rider.vel),

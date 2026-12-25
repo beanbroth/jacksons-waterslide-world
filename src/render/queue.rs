@@ -1,4 +1,4 @@
-use super::{MeshData, Wake};
+use super::{Foam, MeshData, Wake};
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, Vec3};
@@ -31,6 +31,7 @@ pub struct Instance {
 pub struct Queue {
     pub buckets: Vec<Vec<Instance>>,
     pub sprites: Vec<Sprite>,
+    pub foam: Foam,
     pub wake: Wake,
 }
 
@@ -42,6 +43,7 @@ impl Queue {
     pub fn clear(&mut self) {
         self.buckets.iter_mut().for_each(Vec::clear);
         self.sprites.clear();
+        self.foam.clear();
         self.wake = Wake::default();
     }
 
