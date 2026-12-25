@@ -147,7 +147,7 @@ impl Game {
         let dt = self.fx.step(real);
         self.world.step(self.player.pos, dt);
         let view = if self.screen == Screen::Race { self.race(dt, real, aspect) } else { self.stage(real, aspect) };
-        self.fx.looking = view.target - view.eye;
+        (self.fx.looking, self.fx.aspect) = (view.target - view.eye, aspect);
         view
     }
 

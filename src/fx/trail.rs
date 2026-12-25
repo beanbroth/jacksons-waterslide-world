@@ -1,4 +1,5 @@
 use super::effects::DROP;
+use super::rush::SPEEDS;
 use super::{Fx, due};
 use crate::core::ramp;
 use crate::course::{Course, Spot};
@@ -84,6 +85,7 @@ impl Fx {
             return;
         }
         self.rush.at(rider.vel);
+        self.shake.fast = ramp(SPEEDS.0, SPEEDS.1, rider.vel.length());
         let speed = rider.vel.length();
         let pace = ramp(4.0, 30.0, speed);
         let ahead = rider.vel.normalize_or(Vec3::NEG_Z);

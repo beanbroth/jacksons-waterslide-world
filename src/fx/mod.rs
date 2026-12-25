@@ -37,6 +37,8 @@ pub struct Fx {
     pub rng: Rng,
     // The way the camera looks
     pub looking: Vec3,
+    // The screen's width over its height
+    pub aspect: f32,
     // Seconds of near-frozen time left, after a big hit
     stop: f32,
     stop_rest: f32,
@@ -59,6 +61,7 @@ impl Default for Fx {
             rush: Rush::new(&mut rng),
             rng,
             looking: Vec3::NEG_Z,
+            aspect: 1.0,
             stop: 0.0,
             stop_rest: 0.0,
             slow: 0.0,
@@ -128,7 +131,9 @@ impl Fx {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         self.spray.draw(view, self.particles.drift, queue);
         self.particles.draw(view, queue);
-        self.rush.draw(view, queue);
+        if !self.shake.off {
+            self.rush.draw(view, self.aspect, queue);
+        }
     }
 }
 
