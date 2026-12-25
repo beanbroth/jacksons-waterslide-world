@@ -156,7 +156,7 @@ try {
   if (options.throttle) await send('Emulation.setCPUThrottlingRate', { rate: Number(options.throttle) });
   await send('Page.navigate', { url });
   for (let i = 0; !(await run('!!window.game?.ready').catch(() => false)); i++) {
-    if (i > 40) throw new Error('The game never became ready: ' + await run('document.readyState + " " + location.href + " " + document.body?.innerText'));
+    if (i > (options.url ? 120 : 40)) throw new Error('The game never became ready: ' + await run('document.readyState + " " + location.href + " " + document.body?.innerText'));
     await sleep(0.2);
   }
   for (const step of steps) {

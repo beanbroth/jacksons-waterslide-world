@@ -42,6 +42,6 @@
   <div class="loading-bar"><i></i></div>
   <p id="sorry" hidden></p>
 </div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="sorry.hidden = false; sorry.textContent = 'Something went wrong. Check the internet and load the page again!'"></script>
 </body>
 </html>
