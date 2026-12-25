@@ -69,9 +69,10 @@ impl App {
         self.renderer.set_lagoon(self.game.course.pool, LAGOON);
     }
 
-    // Called by web/js/quality.js as frames run long. `shadow` is texels across the map, 0 for none
-    pub fn quality(&mut self, shadow: u32) {
+    // Called by web/js/quality.js. `shadow` is texels across the shadow map, 0 for none
+    pub fn quality(&mut self, shadow: u32, particles: usize) {
         self.renderer.set_shadow(shadow);
+        self.game.fx.particles.limit = particles;
     }
 
     pub fn title(&mut self) {

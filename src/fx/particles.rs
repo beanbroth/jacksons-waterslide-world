@@ -32,14 +32,21 @@ pub struct Burst {
     pub stretch: f32,
 }
 
-#[derive(Default)]
 pub struct Particles {
     live: Vec<Particle>,
+    // Fewer on slow devices
+    pub limit: usize,
+}
+
+impl Default for Particles {
+    fn default() -> Self {
+        Self { live: Vec::with_capacity(MOST), limit: MOST }
+    }
 }
 
 impl Particles {
     pub fn burst(&mut self, at: Vec3, b: Burst, rng: &mut Rng) {
-        for _ in 0..b.count.min(MOST - self.live.len().min(MOST)) {
+        for _ in 0..b.count.min(self.limit.saturating_sub(self.live.len())) {
             self.live.push(Particle {
                 pos: at,
                 vel: b.push + rng.ball() * b.speed,

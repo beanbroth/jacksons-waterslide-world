@@ -34,6 +34,10 @@ impl ShadowMap {
         gl.delete_texture(self.texture.as_ref());
     }
 
+    pub fn size(&self) -> i32 {
+        self.size
+    }
+
     pub fn on(&self) -> bool {
         self.size > 1
     }

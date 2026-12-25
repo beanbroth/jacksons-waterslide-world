@@ -102,8 +102,10 @@ impl Renderer {
 
     // Texels across the shadow map, 0 for no shadows
     pub fn set_shadow(&mut self, size: u32) {
-        self.shadow.delete(&self.gl);
-        self.shadow = ShadowMap::new(&self.gl, size);
+        if self.shadow.size() != size.max(1) as i32 {
+            self.shadow.delete(&self.gl);
+            self.shadow = ShadowMap::new(&self.gl, size);
+        }
     }
 
     pub fn draw(&mut self, view: &View, theme: &Theme, queue: &Queue) {

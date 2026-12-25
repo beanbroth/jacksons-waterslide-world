@@ -1,6 +1,7 @@
 import { app, frame, hud, load } from './bridge.js';
 import { listen } from './input.js';
 import { measure, ratio } from './quality.js';
+import './lost.js';
 
 const canvas = document.getElementById('view');
 
