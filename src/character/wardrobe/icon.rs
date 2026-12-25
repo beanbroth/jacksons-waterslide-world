@@ -3,13 +3,15 @@ use super::hats::{HATS, Under};
 use super::pants::PANTS;
 use super::shoes::SHOES;
 use super::{Outfit, Wardrobe, Wear};
-use crate::character::rig::{Part, Parts, Pose, STUD};
+use crate::character::rig::{Part, Parts, Pose, STAND, STUD};
 use crate::core::Rgb;
 use crate::render::{Queue, View};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::PI;
 
 const FOV: f32 = 0.42;
+// A whole person's middle and how far they reach from it, in studs
+const WHOLE: (Vec3, f32) = (Vec3::new(0.0, -0.1, 0.0), 2.95);
 // Room left round the item
 const MARGIN: f32 = 1.08;
 const SKIN: Rgb = Rgb::hex(0xffcf3f);
@@ -102,6 +104,18 @@ impl Wardrobe {
             queue.push(trail.mesh, *torso, a, b);
             frame(torso, trail.bounds.0, trail.bounds.1, 0.25, 0.1)
         }
+    }
+
+    // Queues someone whole for a card in the menus. Everyone is drawn to the same scale, on the same floor
+    pub fn portrait(&self, outfit: &Outfit, queue: &mut Queue) -> View {
+        let mut pose = Pose::default();
+        pose.joints[Part::RightArm as usize] = Quat::from_rotation_x(0.12);
+        pose.joints[Part::LeftArm as usize] = Quat::from_rotation_x(-0.12);
+        pose.joints[Part::Head as usize] = Quat::from_rotation_y(-0.12) * Quat::from_rotation_z(-0.06);
+        let floor = Affine3A::from_translation(Vec3::NEG_Y * STAND);
+        let parts = pose.solve(Affine3A::IDENTITY).map(|part| floor * Affine3A::from_scale(Vec3::splat(outfit.size)) * floor.inverse() * part);
+        self.draw(outfit, &parts, queue);
+        frame(&Affine3A::from_scale(Vec3::splat(STUD)), WHOLE.0, WHOLE.1, -0.3, 0.06)
     }
 
     fn back_frame(&self, outfit: &Outfit) -> (Vec3, f32, f32) {

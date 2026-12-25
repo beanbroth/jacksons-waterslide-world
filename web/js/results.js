@@ -1,11 +1,12 @@
 import { play } from './audio.js';
-import { button, el, lights, star, write } from './dom.js';
+import { button, el, star, write } from './dom.js';
 import { EVENT, on } from './events.js';
 import { confetti } from './confetti.js';
 import { enter, kick, refuse, wake } from './feel.js';
 import { fly, middle } from './flight.js';
 import { level, push, race, show, where } from './flow.js';
 import { icon } from './icons.js';
+import { lights } from './lights.js';
 import { easier, harder, problem } from './maths.js';
 import { keep, save } from './save.js';
 import { BLUE, GREEN, ORANGE, PINK, RED, YELLOW } from './sticker.js';

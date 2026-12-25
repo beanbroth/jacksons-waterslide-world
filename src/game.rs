@@ -23,6 +23,13 @@ const TURN: Tune = Tune::new(1.4, 0.6);
 const STRAIGHT: f32 = 0.05;
 // The top of the head, in its own studs
 const CROWN: Vec3 = Vec3::new(0.0, 0.8, 0.0);
+// Where an arm hinges, in its own space
+const SHOULDER: Vec3 = Vec3::new(0.0, 0.5, 0.0);
+
+// The picture of Dash waving: how far into the wave, metres up to its middle, and radians it takes in
+const STILL_FRAMES: usize = 60;
+const STILL_MIDDLE: f32 = 1.0;
+const STILL_FOV: f32 = 0.62;
 
 // Mirrored by SCREEN in web/js/bridge.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -49,6 +56,8 @@ pub struct Game {
     pub hud: Hud,
     pub fx: Fx,
     pub outfit: Outfit,
+    // Who the player is, if not someone of their own
+    pub who: Option<Cast>,
     pub wardrobe: Wardrobe,
     pub steering: Input,
     pub paused: bool,
@@ -99,6 +108,7 @@ impl Game {
             hud: Hud::default(),
             fx: Fx::default(),
             outfit: Outfit::default(),
+            who: None,
             wardrobe: Wardrobe::new(meshes),
             steering: Input::default(),
             paused: false,
@@ -135,7 +145,7 @@ impl Game {
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
         self.player.player = true;
-        self.crowd.reset(&self.course, &self.wardrobe);
+        self.crowd.reset(&self.course, &self.wardrobe, self.who);
         self.stars.reset(&self.course);
         self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
@@ -211,6 +221,7 @@ impl Game {
         self.clock += real;
         let dt = self.fx.step(real);
         self.world.step(self.player.pos, dt);
+        self.puppet.size = self.shown().size;
         let view = match self.screen {
             Screen::Race => {
                 self.race(dt);
@@ -344,8 +355,8 @@ impl Game {
     }
 
     // Whatever is on the back makes way for the wings
-    fn worn(&self) -> Outfit {
-        let mut outfit = self.outfit;
+    fn shown(&self) -> Outfit {
+        let mut outfit = if self.screen == Screen::Intro { self.dash } else { self.outfit };
         if self.wings.out() {
             outfit.items[Wear::Back as usize] = 0;
         }
@@ -383,6 +394,32 @@ impl Game {
         h.take = self.intro.take as u32 as f32;
     }
 
+    // Queues Dash mid wave for the page's own picture, without the waving arm or nothing but it. `hud.head` is then the top of
+    // the head or the shoulder in the picture. See tools/still.mjs
+    pub fn still(&mut self, arm: bool, queue: &mut Queue) -> View {
+        let root = Affine3A::from_translation(STAGE + Vec3::Y * STAND);
+        let drive = Drive { act: Act::Hail, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y };
+        let mut puppet = Puppet::new(0);
+        puppet.place(&drive);
+        for _ in 0..STILL_FRAMES {
+            puppet.step(&drive, 1.0 / 60.0);
+        }
+        let mut parts = *puppet.parts();
+        let (eye, _, _) = self.world.stage.frame(1.6, true, 0.0);
+        let target = STAGE + Vec3::Y * STILL_MIDDLE;
+        let view = View { eye, target, up: Vec3::Y, fov: STILL_FOV, focus: STAGE, time: 0.0 };
+        let mark = if arm { parts[Part::LeftArm as usize].transform_point3(SHOULDER) } else { parts[Part::Head as usize].transform_point3(CROWN) };
+        let mark = view.matrix(1.0).project_point3(mark);
+        self.hud.head = [mark.x * 0.5 + 0.5, 0.5 - mark.y * 0.5];
+        for (i, part) in parts.iter_mut().enumerate() {
+            if (i == Part::LeftArm as usize) != arm {
+                part.translation.y -= 100.0;
+            }
+        }
+        self.wardrobe.draw(&self.dash, &parts, queue);
+        view
+    }
+
     // The menus have their own light, whatever level is next
     pub fn light(&self) -> Theme {
         if self.staged() { home() } else { self.theme }
@@ -399,8 +436,7 @@ impl Game {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         queue.staged = self.staged();
         self.world.draw(view, &self.wardrobe, queue);
-        let outfit = if self.screen == Screen::Intro { &self.dash } else { &self.worn() };
-        self.wardrobe.draw(outfit, self.puppet.parts(), queue);
+        self.wardrobe.draw(&self.shown(), self.puppet.parts(), queue);
         self.wings.draw(self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if !queue.staged {
