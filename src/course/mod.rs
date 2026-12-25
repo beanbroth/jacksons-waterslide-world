@@ -1,8 +1,19 @@
+mod flight;
+mod fork;
 mod frame;
+mod furniture;
 pub mod generate;
 pub mod mesh;
+mod models;
+mod pen;
+mod pillars;
+mod scatter;
+mod section;
+mod sheet;
+mod stacks;
 
 pub use frame::Frame;
+pub use furniture::Furniture;
 use glam::Vec3;
 
 // Metres between frames
@@ -153,3 +164,6 @@ impl Course {
         (Spot { lane, s, x }, height)
     }
 }
+
+#[cfg(test)]
+mod tests;

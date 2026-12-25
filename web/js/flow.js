@@ -70,5 +70,4 @@ export function race(number) {
   raced = number;
   app.start(number);
   for (const heard of arrivals) heard('race', number);
-  music('race');
 }

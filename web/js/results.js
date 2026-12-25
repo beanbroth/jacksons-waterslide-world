@@ -175,7 +175,6 @@ export function results(air) {
     rows[1].hidden = !extra;
     rows[1].classList.add('unseen');
     work.classList.add('unseen');
-    play('cheer');
     await wait(0.35);
     const party = place <= 3 ? 90 : 40;
     confetti({ x: innerWidth * 0.1, y: innerHeight * 0.75 }, party, { angle: 0.82, spread: 0.16, speed: 1200, size: 12 });

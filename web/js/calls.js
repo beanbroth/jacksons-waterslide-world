@@ -8,7 +8,7 @@ const SIZE = 44;
 const COMBOS = { 10: 'SUPER!', 20: 'AMAZING!', 35: 'STAR POWER!', 50: 'UNREAL!' };
 
 // Mirrors PropKind in src/course/mod.rs
-const SMASHED = [['CRASH!', 'SMASH!'], ['BOING!', 'BOUNCE!'], ['QUACK!', 'QUACK!'], ['SPLOOSH!', 'POP!'], ['STRIKE!', 'STRIKE!'], ['KABOOM!', 'SMASH!'], ['POP!', 'POP!'], ['SURPRISE!', 'YAY!']];
+const SMASHED = [['CRASH!', 'SMASH!'], ['BOUNCE!', 'POW!'], ['QUACK!', 'QUACK!'], ['BOING!', 'SPROING!'], ['STRIKE!', 'STRIKE!'], ['KABOOM!', 'SMASH!'], ['POP!', 'POP!'], ['SURPRISE!', 'YAY!']];
 // Mirrors Flavor in src/course/mod.rs
 const PATHS = [null, ['STARS!', YELLOW], ['TURBO!', ORANGE], ['BIG JUMP!', BLUE], ['SMASH TIME!', RED]];
 

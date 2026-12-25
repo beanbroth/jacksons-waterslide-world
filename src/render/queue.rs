@@ -63,9 +63,15 @@ pub enum SpriteShape {
     Glow,
     Confetti,
     Streak,
+    Heart,
+    Bubble,
+    Flake,
+    Glint,
+    Flame,
 }
 
-// A camera-facing quad. `axis` stretches it along a world direction, zero for a plain billboard
+// A camera-facing quad. `axis` stretches it along a world direction, zero for a plain billboard. A flat one lies on the
+// surface whose normal is `axis` instead
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Sprite {
@@ -80,5 +86,9 @@ pub struct Sprite {
 impl Sprite {
     pub fn new(shape: SpriteShape, pos: Vec3, size: f32, axis: Vec3, spin: f32, color: Rgb) -> Self {
         Self { pos: pos.to_array(), size, axis: axis.to_array(), spin, color: color.0, shape: [shape as u8, 0, 0, 0] }
+    }
+
+    pub fn flat(shape: SpriteShape, pos: Vec3, size: f32, normal: Vec3, spin: f32, color: Rgb) -> Self {
+        Self { shape: [shape as u8, 1, 0, 0], ..Self::new(shape, pos, size, normal, spin, color) }
     }
 }
