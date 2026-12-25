@@ -12,7 +12,7 @@ use std::f32::consts::PI;
 const FOV: f32 = 0.42;
 // Room left round the item
 const MARGIN: f32 = 1.08;
-const SKIN: Rgb = Rgb::hex(0xf6c49a);
+const SKIN: Rgb = Rgb::hex(0xffcf3f);
 
 // Looks at a ball of `reach` round `middle`, both in studs, from a turn and a height in radians
 fn frame(at: &Affine3A, middle: Vec3, reach: f32, turn: f32, high: f32) -> View {

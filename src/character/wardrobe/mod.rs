@@ -63,7 +63,7 @@ impl Default for Outfit {
         Self {
             items: [0, 1, 0, 0, 0, 0, 0, 0],
             colors: COLORS.map(|pair| pair.map(Rgb::hex)),
-            skin: Rgb::hex(0xf6c49a),
+            skin: Rgb::hex(0xffcf3f),
         }
     }
 }
