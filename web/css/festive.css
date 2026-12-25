@@ -13,7 +13,7 @@
 .lights { position: absolute; left: 0; right: 0; top: 0; height: 6rem; }
 .screen > .lights { pointer-events: none; }
 .lights, .lights::before, .lights::after { background: url('../art/lights.svg') 50% 0 / 24rem 18rem repeat-x; }
-.lights::before, .lights::after { content: ''; position: absolute; inset: 0; background-position-y: -6rem; animation: twinkle 2.4s ease-in-out infinite alternate; }
-.lights::after { background-position-y: -12rem; animation-delay: -2.4s; }
-@keyframes twinkle { from { opacity: 0.1; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .lights::before, .lights::after { animation: none; } }
+.lights::before, .lights::after { content: ''; position: absolute; inset: 0; background-position-y: -6rem; }
+.lights::after { background-position-y: -12rem; }
+.lights::after, .lights.odd::before { opacity: 0.12; }
+.lights.odd::after { opacity: 1; }

@@ -1,11 +1,12 @@
 import { play } from './audio.js';
 import { app } from './bridge.js';
 import { confetti } from './confetti.js';
-import { button, el, iconButton, lights, star, write } from './dom.js';
+import { button, el, iconButton, star, write } from './dom.js';
 import { enter, kick, refuse, wake } from './feel.js';
 import { fly, middle } from './flight.js';
 import { show } from './flow.js';
 import { icon } from './icons.js';
+import { lights } from './lights.js';
 import { keep, save } from './save.js';
 import { SKINS, SWATCHES, hex, lip } from './swatches.js';
 import { thumbnail } from './thumbs.js';
