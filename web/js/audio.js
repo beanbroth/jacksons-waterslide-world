@@ -1,8 +1,106 @@
-// Names the menus play: click, hover, pop, tick, buy, refused, right, wrong, cheer
-export function play(_name, { volume = 1, pitch = 1 } = {}) {
-  return volume * pitch;
+import { app, hud, PHASE } from './bridge.js';
+import { EVENT, on } from './events.js';
+import { duck, flow, load, muffle, music as turnTo, play } from './mixer.js';
+
+export { play, volumes } from './mixer.js';
+
+const FAST = 30;
+const REFRESH = 50;
+const MUFFLE_AFTER = 200;
+const WOAH_AFTER = 700;
+const PLACE_REST = 600;
+const NEAR_END = 0.85;
+// Steps up a major pentatonic scale, in semitones
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21].map(step => 2 ** (step / 12));
+// What each PropKind in src/course/mod.rs sounds like, as sound and pitch
+const SMASHES = [
+  [['wood', 1]],
+  [['ball', 1]],
+  [['squeak', 1], ['plastic', 1.1]],
+  [['boing', 1]],
+  [['pins', 1]],
+  [['wood', 0.75], ['plastic', 0.7]],
+  [['balloon', 1]],
+  [['present', 1]],
+];
+
+let racing = false, frames = 0, refreshed = 0;
+let clock = 0, aloft = 0, muffled = false, woahed = false;
+let place = 0, placed = 0;
+
+export function music(name) {
+  racing = name === 'race';
+  turnTo(name);
 }
 
-export function music(_name) {}
+on(EVENT.Count, () => {
+  if (!racing) music('race');
+  place = 0;
+  play('count');
+});
+on(EVENT.Go, () => play('go'));
+on(EVENT.Star, ({ b, x }) => {
+  const step = b > SCALE.length ? SCALE.length - 1 - b % 2 : Math.max(b - 1, 0);
+  play('star', { pitch: SCALE[step], volume: 1 - step * 0.04, x });
+});
+on(EVENT.Bump, ({ a, x }) => play('bump', { volume: 0.5 + a * 0.5, pitch: 1.1 - a * 0.2, x }));
+on(EVENT.Dodge, ({ a, x }) => play('dodge', { pitch: 1 + Math.min(a, 6) * 0.06, x }));
+on(EVENT.Boost, ({ x }) => play('boost', { x }));
+on(EVENT.Fly, ({ a, x }) => play('fly', { volume: 0.6 + 0.4 * Math.min(a / FAST, 1), x }));
+on(EVENT.Land, ({ a, x }) => play(a < 0.3 ? 'splash' : 'land', { volume: 0.5 + a * 0.5, x }));
+on(EVENT.Smash, ({ a, b, x }) => {
+  for (const [name, pitch] of SMASHES[a] ?? []) play(name, { volume: 0.6 + b * 0.4, pitch, x });
+});
+on(EVENT.Place, ({ a }) => {
+  const now = performance.now();
+  if (place && hud.time > 1 && now - placed > PLACE_REST) {
+    play(a < place ? 'ahead' : 'behind');
+    placed = now;
+  }
+  place = a;
+});
+on(EVENT.Splash, ({ a, x }) => {
+  if (a < 0.4) return play('splash', { x });
+  play('plunge', { volume: 0.6 + a * 0.4, x });
+  play('cheer', { wait: 0.5 });
+});
+on(EVENT.Finish, ({ a }) => {
+  duck(0.2, 3);
+  play('fanfare');
+  play('cheer', { wait: 0.6, volume: a <= 3 ? 1 : 0.6 });
+});
+on(EVENT.Poke, ({ x }) => play('squeak', { x }));
 
-export function volumes(_music, _sounds) {}
+function follow(now) {
+  const paused = hud.phase === PHASE.Run && hud.time === clock;
+  clock = hud.time;
+  const live = racing && !paused;
+  const flying = live && hud.airborne > 0;
+  if (!flying) {
+    aloft = now;
+    woahed = false;
+  }
+  if (flying && !woahed && now - aloft > WOAH_AFTER) {
+    play('woah');
+    woahed = true;
+  }
+  const muffling = flying && now - aloft > MUFFLE_AFTER;
+  if (muffling !== muffled) muffle(muffled = muffling);
+
+  const pace = Math.min(hud.speed / FAST, 1);
+  const rush = live ? (flying ? 0.12 : 0.18 + 0.5 * pace * pace) : 0;
+  flow('water', rush, 0.8 + 0.45 * pace, flying ? 400 : 700 + 9000 * pace, hud.steer * 0.25);
+  const gale = live ? (flying ? 0.35 + 0.25 * pace : 0.3 * Math.max(0, pace * 2.5 - 1.5)) : 0;
+  flow('wind', gale, 0.8 + 0.6 * pace, 9000, 0);
+  const swimming = hud.phase === PHASE.Pool || hud.phase === PHASE.Done;
+  const near = swimming ? 1 : Math.max(0, (hud.progress - NEAR_END) / (1 - NEAR_END));
+  flow('crowd', live ? near * near * (swimming ? 0.45 : 0.3) : 0, 1, 800 + 11000 * near, 0);
+}
+
+requestAnimationFrame(function listen(now) {
+  requestAnimationFrame(listen);
+  if (app && ++frames === 2) load();
+  if (now - refreshed < REFRESH) return;
+  refreshed = now;
+  follow(now);
+});
