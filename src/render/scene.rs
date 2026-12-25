@@ -1,7 +1,8 @@
 use super::{View, shadow::ShadowMap};
-use crate::world::Theme;
+use crate::core::Rgb;
+use crate::world::{Ground, Theme};
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use std::f32::consts::TAU;
 
 // Seconds after which the shaders' clock starts again. Everything they animate by it repeats in this time
@@ -46,6 +47,11 @@ pub struct Scene {
     rush: [f32; 4],
     swell: [f32; 4],
     map: [f32; 4],
+    ground: [f32; 4],
+    street: [f32; 4],
+    walk: [f32; 4],
+    lot: [f32; 4],
+    green: [f32; 4],
 }
 
 impl Scene {
@@ -78,6 +84,11 @@ impl Scene {
             rush: scroll(RUSH),
             swell: scroll(SWELL),
             map: shadow.map_or([0.0; 4], |(map, _)| [map.texel(), map.soft() as u32 as f32, 0.0, 0.0]),
+            ground: [0.0; 4],
+            street: [0.0; 4],
+            walk: [0.0; 4],
+            lot: [0.0; 4],
+            green: [0.0; 4],
         }
     }
 
@@ -89,6 +100,19 @@ impl Scene {
 
     pub fn lagoon(mut self, lagoon: Lagoon) -> Self {
         self.lagoon = lagoon.center.extend(lagoon.radius).to_array();
+        self
+    }
+
+    // `corner` and `size` are where the map of the land lies
+    pub fn land(mut self, theme: &Theme, corner: Vec2, size: f32) -> Self {
+        if let Ground::Land(land) = theme.ground {
+            let color = |c: Rgb, w: f32| Vec3::from(c.linear()).extend(w).to_array();
+            self.ground = [corner.x, corner.y, 1.0 / size.max(1.0), 1.0];
+            self.street = color(land.street, land.lines);
+            self.walk = color(land.walk, land.grid);
+            self.lot = color(land.lot, land.roofs);
+            self.green = color(land.green, 0.0);
+        }
         self
     }
 }

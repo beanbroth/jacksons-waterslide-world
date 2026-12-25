@@ -82,7 +82,7 @@ const FLASH: Look = Look {
 };
 const SHOCK: Look = Look {
     shape: SpriteShape::Ring,
-    colors: &[WHITE],
+    colors: &[WHITE.alpha(150)],
     size: (1.3, 1.5),
     life: (0.22, 0.28),
     grow: (0.2, 1.0),
@@ -185,8 +185,7 @@ impl Fx {
             let turn = Vec2::from_angle(i as f32 / 14.0 * TAU) * self.rng.range(1.1, 1.5);
             self.jet(at + a * turn.x + b * turn.y, vel);
         }
-        self.shake.kick(Vec3::new(0.035, 0.0, 0.0));
-        self.shake.add(0.2);
+        self.shake.kick(Vec3::new(0.025, 0.0, 0.0));
     }
 
     // One streak of light left behind by a boosted rider
