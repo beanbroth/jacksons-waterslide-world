@@ -71,7 +71,7 @@ impl Fx {
                     self.wake.add(rider.spot, rider.speed * 0.85 + way.y, way.x, 0.8, 0.9, &mut self.rng);
                 }
             }
-            (Mode::Slide | Mode::Fly, Mode::Pool) => self.big_splash(rider.pos, came),
+            (Mode::Slide | Mode::Fly, Mode::Pool) => self.big_splash(rider.pos),
             _ => {}
         }
         if self.events.floats.chunks(EVENT_FLOATS).any(|e| e.first() == Some(&(Event::Boost as u32 as f32))) {
