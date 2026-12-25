@@ -83,7 +83,7 @@ def look(entry, material, color):
 def gather(entry):
     graph = bpy.context.evaluated_depsgraph_get()
     verts, faces, kinds, palette, cache = [], [], [], [], {}
-    turn = Matrix.Rotation(math.radians(entry.get("turn", 0)), 4, "Z")
+    turn = Matrix.Rotation(math.radians(entry.get("turn", 0)), 4, "Z") @ Matrix.Rotation(math.radians(entry.get("tilt", 0)), 4, "X")
     for obj in sorted(bpy.context.scene.objects, key=lambda o: o.name):
         if obj.type not in ("MESH", "CURVE", "FONT", "SURFACE", "META"):
             continue

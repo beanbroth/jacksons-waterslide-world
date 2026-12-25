@@ -195,10 +195,9 @@ def bagel():
     green, seed = paint("#5cc04a", gloss=0.4), paint("#fff0cf", gloss=0.3)
     points = lambda r: [(r * math.sin(i / 16 * math.tau), -r * math.cos(i / 16 * math.tau), 0) for i in range(16)]
     for r, z, paints in ((0.2, -0.05, crust), (0.205, 0.05, crust)):
-        half = [(0.32 + r * math.cos(a), z + 0.75 * r * math.sin(a) * (1 if z > 0 else -1)) for a in (k / 5 * math.pi for k in range(6))]
-        lathe(half if z > 0 else half, paints, sides=16)
-    lathe([(0.5, -0.05), (0.545, 0.0), (0.5, 0.05)], cream, sides=16)
-    lathe([(0.14, -0.05), (0.11, 0.0), (0.14, 0.05)], cream, sides=16)
+        lathe([(0.32 + r * math.cos(a), z + 0.75 * r * math.sin(a) * (1 if z > 0 else -1)) for a in (k / 4 * math.pi for k in range(5))], paints, sides=14)
+    lathe([(0.5, -0.05), (0.545, 0.0), (0.5, 0.05)], cream, sides=14)
+    lathe([(0.14, -0.05), (0.11, 0.0), (0.14, 0.05)], cream, sides=14)
     random.seed(4)
     for i in range(12):
         a, r = i / 12 * math.tau + random.random() * 0.3, 0.32 + random.uniform(-0.09, 0.09)
@@ -332,12 +331,10 @@ def icecream():
     lathe([(0.03, -0.62), (0.13, -0.36), (0.26, -0.02), (0.29, 0.02), (0.29, 0.08)], [cone, cone, cone, line], sides=12)
     for z, r in ((-0.36, 0.135), (-0.18, 0.205)):
         lathe([(r, -0.02), (r + 0.022, 0), (r + 0.012, 0.025)], line, place((0, 0, z)), 12)
-    for i in range(8):
-        a = i / 8 * math.tau
-        ball((0.12, 0.12, 0.09), cream, place((0.24 * math.sin(a), -0.24 * math.cos(a), 0.1)), 6, 4)
+    lathe([(0.26, 0.02), (0.37, 0.05), (0.38, 0.12), (0.3, 0.19)], cream, sides=16, lobes=(8, 0.28))
     lathe([(0.3, 0.1), (0.33, 0.22), (0.3, 0.37), (0.2, 0.5), (0.08, 0.57), (0, 0.6)], cream, sides=12)
     random.seed(2)
-    for i in range(10):
+    for i in range(7):
         a, up = i * 2.4, random.uniform(0.15, 1.2)
         n = Vector((math.sin(a) * math.cos(up), -math.cos(a) * math.cos(up), math.sin(up)))
         box((0.08, 0.025, 0.025), sprinkles[i % 4], Matrix.LocRotScale(Vector((0, 0, 0.24)) + n * 0.335, n.to_track_quat("Z", "Y") @ Euler((0, 0, i)).to_quaternion(), None), 0)

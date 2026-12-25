@@ -1,12 +1,11 @@
 use super::flight::{Flight, SPEED};
 use super::furniture::Part;
-use super::models::Models;
 use super::pen::RADIUS;
 use super::section::THICK;
 use super::{Course, Frame};
 use crate::core::Rgb;
 use crate::core::color::STEEL;
-use crate::render::{MeshId, Queue};
+use crate::render::{Builder, Library, MeshId, Meshes, Queue};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use std::f32::consts::PI;
 
@@ -15,6 +14,7 @@ const FOOT: f32 = -4.0;
 const FAR: f32 = 260.0;
 const CRADLE_FAR: f32 = 150.0;
 const JOINT_FAR: f32 = 90.0;
+const BRACE_FAR: f32 = 140.0;
 const MARGIN: f32 = 1.0;
 const BEAM: f32 = 0.45;
 const BAY: f32 = 15.0;
@@ -29,8 +29,20 @@ struct Pillar {
     to: usize,
 }
 
-#[derive(Default)]
+// Rolled steel from web/models/props.bin. A metre long up from the origin and one in radius, but for the foot, which is
+// for a leg half a metre in radius
+struct Steel {
+    leg: MeshId,
+    beam: MeshId,
+    brace: MeshId,
+    joint: MeshId,
+    foot: MeshId,
+    // The right half of a cradle under the trough, from where its floor starts to curve
+    rib: MeshId,
+}
+
 pub struct Pillars {
+    steel: Steel,
     pillars: Vec<Pillar>,
     parts: Vec<Part>,
 }
@@ -61,7 +73,21 @@ impl Leg {
 }
 
 impl Pillars {
-    pub fn reset(&mut self, course: &Course, models: &Models) {
+    pub fn new(meshes: &mut Meshes, library: &Library) -> Self {
+        let mut cradle = Builder::new();
+        rib(&mut cradle);
+        let steel = Steel {
+            leg: library.get("steel_leg").mesh,
+            beam: library.get("steel_beam").mesh,
+            brace: library.get("steel_brace").mesh,
+            joint: library.get("steel_joint").mesh,
+            foot: library.get("steel_foot").mesh,
+            rib: meshes.add(cradle.done()),
+        };
+        Self { steel, pillars: Vec::new(), parts: Vec::new() }
+    }
+
+    pub fn reset(&mut self, course: &Course) {
         self.pillars.clear();
         self.parts.clear();
         let blocks = blocks(course);
@@ -79,29 +105,32 @@ impl Pillars {
                     })
                 });
                 if let Some((f, legs)) = found {
-                    self.raise(&f, legs, true, models);
+                    self.raise(&f, legs, true);
                 }
             }
         }
         let start = course.lanes[0].frames[0];
         let deck = Frame { pos: start.pos - start.tangent * 4.0 - start.up * 0.7, ..start };
-        self.raise(&deck, pair(&deck), false, models);
+        self.raise(&deck, pair(&deck), false);
     }
 
-    fn raise(&mut self, f: &Frame, legs: [Option<Leg>; 2], cradled: bool, models: &Models) {
+    fn raise(&mut self, f: &Frame, legs: [Option<Leg>; 2], cradled: bool) {
         let from = self.parts.len();
         let turned = Mat3::from_cols(f.right, f.up, -f.tangent);
         let under = f.pos - f.up * (THICK + BEAM * 0.5);
         let wide = 2.0 * (f.flat + 0.5);
         let deep = legs.iter().flatten().map(|leg| leg.radius * 2.5).fold(0.0, f32::max);
-        self.add(models.beam, Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, deep)), under), JOINT_STEEL, FAR);
+        let Steel { leg: long, beam, brace, joint, foot, rib } = self.steel;
+        let beamed = Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, deep)), under);
+        self.add(beam, beamed, JOINT_STEEL, FAR);
         for (side, half_turn) in [(1.0, 0.0), (-1.0, PI)].into_iter().filter(|_| cradled) {
             let at = Affine3A::from_mat3_translation(turned * Mat3::from_rotation_y(half_turn), f.pos + f.right * f.flat * side);
-            self.add(models.rib, at, JOINT_STEEL, CRADLE_FAR);
+            self.add(rib, at, JOINT_STEEL, CRADLE_FAR);
         }
         for leg in legs.iter().flatten() {
-            self.add(models.tube, rod(leg.top, leg.foot, leg.radius), STEEL, f32::MAX);
-            self.add(models.collar, rod(leg.at(1.6), leg.at(-1.0), leg.radius * 1.3), JOINT_STEEL, CRADLE_FAR);
+            self.add(long, rod(leg.foot, leg.top, leg.radius), STEEL, f32::MAX);
+            let base = Affine3A::from_scale_rotation_translation(Vec3::splat(leg.radius * 2.0), Quat::IDENTITY, leg.at(0.0));
+            self.add(foot, base, JOINT_STEEL, CRADLE_FAR);
         }
 
         for bay in 1..BAYS {
@@ -110,14 +139,14 @@ impl Pillars {
                 break;
             }
             for leg in legs.iter().flatten() {
-                self.add(models.collar, rod(leg.at(y + 0.4), leg.at(y - 0.4), leg.radius), JOINT_STEEL, JOINT_FAR);
+                self.add(joint, rod(leg.at(y - 0.5), leg.at(y + 0.5), leg.radius), JOINT_STEEL, JOINT_FAR);
             }
             if let [Some(a), Some(b)] = legs {
-                self.add(models.tube, rod(a.at(y), b.at(y), 0.16), STEEL, JOINT_FAR);
+                self.add(brace, rod(a.at(y), b.at(y), 0.16), STEEL, BRACE_FAR);
                 let low = y - BAY;
-                if bay < 3 && low > 4.0 {
-                    self.add(models.tube, rod(a.at(y), b.at(low), 0.13), STEEL, JOINT_FAR);
-                    self.add(models.tube, rod(b.at(y), a.at(low), 0.13), STEEL, JOINT_FAR);
+                if low > 4.0 {
+                    self.add(brace, rod(a.at(y), b.at(low), 0.12), STEEL, BRACE_FAR);
+                    self.add(brace, rod(b.at(y), a.at(low), 0.12), STEEL, BRACE_FAR);
                 }
             }
         }
@@ -136,6 +165,21 @@ impl Pillars {
             }
         }
     }
+}
+
+fn rib(b: &mut Builder) {
+    const STEPS: usize = 5;
+    let (near, far) = (RADIUS + THICK - 0.02, RADIUS + THICK + 0.36);
+    let at = |radius: f32, step: usize, z: f32| {
+        let (sin, cos) = (1.05 * step as f32 / STEPS as f32).sin_cos();
+        Vec3::new(radius * sin, RADIUS - radius * cos, z)
+    };
+    for i in 0..STEPS {
+        b.flat_polygon(&[at(far, i, 0.2), at(far, i, -0.2), at(far, i + 1, -0.2), at(far, i + 1, 0.2)]);
+        b.flat_polygon(&[at(far, i, 0.2), at(far, i + 1, 0.2), at(near, i + 1, 0.2), at(near, i, 0.2)]);
+        b.flat_polygon(&[at(far, i, -0.2), at(near, i, -0.2), at(near, i + 1, -0.2), at(far, i + 1, -0.2)]);
+    }
+    b.flat_polygon(&[at(far, STEPS, 0.2), at(far, STEPS, -0.2), at(near, STEPS, -0.2), at(near, STEPS, 0.2)]);
 }
 
 fn rod(from: Vec3, to: Vec3, radius: f32) -> Affine3A {
@@ -184,15 +228,15 @@ fn blocks(course: &Course) -> Vec<Block> {
 mod tests {
     use super::super::generate::generate;
     use super::*;
-    use crate::render::Meshes;
 
     #[test]
     fn most_of_the_slide_is_held_up() {
+        let mut meshes = Meshes::default();
+        let library = Library::from_disk(&mut meshes);
+        let mut pillars = Pillars::new(&mut meshes, &library);
         for level in 1..=40 {
             let course = generate(level);
-            let models = Models::new(&mut Meshes::default());
-            let mut pillars = Pillars::default();
-            pillars.reset(&course, &models);
+            pillars.reset(&course);
             let wanted: f32 = course.lanes.iter().map(|l| l.len() / APART).sum();
             assert!(pillars.pillars.len() as f32 > wanted * 0.8, "level {level} has {} pillars of {wanted}", pillars.pillars.len());
         }

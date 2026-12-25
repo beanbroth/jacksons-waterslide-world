@@ -1,7 +1,8 @@
 import { play } from './audio.js';
 import { app } from './bridge.js';
-import { button, el, lights } from './dom.js';
+import { button, el } from './dom.js';
 import { icon } from './icons.js';
+import { lights } from './lights.js';
 import { level, pop, push, race, show } from './flow.js';
 import { cover } from './wipe.js';
 

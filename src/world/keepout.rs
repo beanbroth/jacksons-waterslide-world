@@ -33,7 +33,7 @@ impl Keepout {
         let mut marks = Vec::new();
         let mut sights = Vec::new();
         for lane in &course.lanes {
-            for f in lane.frames.iter().step_by(3).chain(lane.frames.last()) {
+            for f in lane.frames.iter().step_by(2).chain(lane.frames.last()) {
                 marks.push(Mark { pos: f.pos, half: f.half_width() + BESIDE, above: ABOVE });
             }
             let Some(end) = lane.frames.last() else { continue };

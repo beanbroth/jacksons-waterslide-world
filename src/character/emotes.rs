@@ -266,8 +266,8 @@ pub fn point(cue: &Cue) -> Stance {
     let mut s = stand(cue);
     let c = cue.clock;
     let jab = wave(c * 1.6);
-    s.arms[RIGHT] = Vec3::new(1.05 + 0.2 * jab, 0.1, 0.0);
-    s.arms[LEFT] = Vec3::new(-0.15, 0.7, 0.0);
+    s.arms[RIGHT] = Vec3::new(0.75, 0.95 + 0.16 * jab, 0.0);
+    s.arms[LEFT] = Vec3::new(-0.15, 0.4, 0.0);
     s.shift = Vec3::new(-0.1, 0.12 * wave(c * 0.8).max(0.0), 0.15 + 0.12 * jab);
     s.legs[RIGHT] = Vec3::new(0.12, 0.12, 0.0);
     s.legs[LEFT] = Vec3::new(-0.1, 0.16, 0.0);

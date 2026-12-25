@@ -6,7 +6,7 @@
 <meta name="description" content="Race down giant red waterslides, grab stars, smash stacks and dress up your rider.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#6cc6f0">
+<meta name="theme-color" content="#6c6cbe">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,9 +25,11 @@
 <link rel="apple-touch-icon" href="art/icon-180.png">
 <link rel="manifest" href="app.webmanifest">
 <link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="art/dash.webp" as="image">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/menus.css">
 <link rel="stylesheet" href="css/festive.css">
+<link rel="stylesheet" href="css/intro.css">
 <link rel="stylesheet" href="css/wardrobe.css">
 <link rel="stylesheet" href="css/levels.css">
 <link rel="stylesheet" href="css/hud.css">
@@ -36,15 +38,17 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="ui"></div>
+<div id="ui">
+  <section id="intro" class="screen">
+    <div class="still"><img class="dash" src="art/dash.webp" alt=""><img class="dash arm" src="art/dash-arm.webp" alt=""></div>
+    <p class="bubble"><span>Hi Jackson,<br>Merry Christmas!</span></p>
+    <div class="loading-bar"><i></i></div>
+    <p id="sorry" hidden></p>
+  </section>
+</div>
 <canvas id="confetti" hidden></canvas>
 <div id="air"></div>
 <div id="wipe" hidden></div>
-<div id="loading">
-  <img class="logo" src="art/logo.webp" alt="Jackson's Waterslide World" width="1080" height="701">
-  <div class="loading-bar"><i></i></div>
-  <p id="sorry" hidden></p>
-</div>
 <script type="module" src="js/main.js" onerror="sorry.hidden = false; sorry.textContent = 'Something went wrong. Check the internet and load the page again!'"></script>
 </body>
 </html>
