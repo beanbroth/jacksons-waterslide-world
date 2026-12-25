@@ -25,6 +25,11 @@
 .card > .tag { position: absolute; left: 50%; bottom: 0.4rem; translate: -50% 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.7rem; border-radius: var(--r-key); background: var(--dark); color: var(--white); font-size: 1.4rem; }
 .card.selected > .icon { color: var(--white); opacity: 1; }
 
+.grid.people { grid-template-columns: repeat(4, 1fr); }
+.btn.person { aspect-ratio: 1 / 2; max-height: 100%; flex-direction: column; justify-content: end; overflow: hidden; }
+.person > canvas { position: absolute; inset: 0 0 2.6rem; width: 100%; height: calc(100% - 2.6rem); object-fit: cover; }
+.person > .who { position: relative; padding-bottom: 0.8rem; font-size: 1.6rem; }
+
 .palette { flex: none; display: grid; grid-template-columns: repeat(8, 1fr); gap: 1.1rem 0.9rem; padding: 1.2rem 0 0.4rem; border-top: 1px solid var(--rule); }
 .palette[inert] { opacity: 0.3; }
 .btn.swatch { --drop: 0.3rem; min-width: 0; min-height: 3.4rem; height: 3.4rem; padding: 0; border-radius: var(--r-small); touch-action: pan-y; }
@@ -39,6 +44,12 @@
 
 .btn.done { position: absolute; right: var(--right); bottom: calc(var(--bottom) + 0.6rem); padding: 0 2.4rem; font-size: 2.6rem; }
 .btn.buy { position: absolute; right: var(--right); bottom: calc(var(--bottom) + 8.4rem); padding: 0 2.4rem; font-size: 2.8rem; }
+
+/* The people need less room than the clothes */
+@media (min-aspect-ratio: 1/1) and (min-height: 481px) {
+  .closet:has(> .people:not([hidden])) { bottom: auto; }
+  .grid.people { flex: none; }
+}
 
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
   .closet { --side: max(var(--left), (100vw - 200vh) / 2); padding: 0 1.2rem 0.6rem; top: calc(var(--top) + 0.6rem); }

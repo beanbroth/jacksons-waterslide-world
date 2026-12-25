@@ -117,3 +117,19 @@ fn names_and_defaults_point_at_the_right_items() {
         }
     }
 }
+
+#[test]
+fn the_cast_is_dressed_and_pictured() {
+    let (meshes, wardrobe) = closet();
+    for who in [Cast::Jackson, Cast::Malcolm, Cast::Sarah, Cast::Dash] {
+        let outfit = Outfit::of(who);
+        let (triangles, instances) = drawn(&wardrobe, &meshes, &outfit);
+        assert!(triangles < 5_500 && instances <= 17, "{who:?}: {triangles} in {instances}");
+        let mut queue = Queue::new(meshes.0.len());
+        let view = wardrobe.portrait(&outfit, &mut queue);
+        assert!(view.eye.is_finite() && view.eye.distance(view.target) > 0.1);
+    }
+    let text = wardrobe.cast();
+    assert!(Cast::PICK.iter().all(|who| text.contains(&format!("{who:?}").to_uppercase())));
+    assert!(!text.contains("DASH") && !text.contains(",]") && text.starts_with("[{") && text.ends_with("}]"));
+}

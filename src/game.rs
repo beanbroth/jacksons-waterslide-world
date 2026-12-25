@@ -47,6 +47,8 @@ pub struct Game {
     pub hud: Hud,
     pub fx: Fx,
     pub outfit: Outfit,
+    // Who the player is, if not someone of their own
+    pub who: Option<Cast>,
     pub wardrobe: Wardrobe,
     pub steering: Input,
     pub paused: bool,
@@ -86,6 +88,7 @@ impl Game {
             hud: Hud::default(),
             fx: Fx::default(),
             outfit: Outfit::default(),
+            who: None,
             wardrobe: Wardrobe::new(meshes),
             steering: Input::default(),
             paused: false,
@@ -120,7 +123,7 @@ impl Game {
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
         self.player.player = true;
-        self.crowd.reset(&self.course, &self.wardrobe);
+        self.crowd.reset(&self.course, &self.wardrobe, self.who);
         self.stars.reset(&self.course);
         self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
@@ -167,6 +170,7 @@ impl Game {
         self.clock += real;
         let dt = self.fx.step(real);
         self.world.step(self.player.pos, dt);
+        self.puppet.size = self.shown().size;
         let view = match self.screen {
             Screen::Race => {
                 self.race(dt);
@@ -330,6 +334,10 @@ impl Game {
         if self.staged() { home() } else { self.theme }
     }
 
+    fn shown(&self) -> &Outfit {
+        if self.screen == Screen::Intro { &self.dash } else { &self.outfit }
+    }
+
     fn staged(&self) -> bool {
         match self.screen {
             Screen::Title | Screen::Wardrobe => true,
@@ -341,8 +349,7 @@ impl Game {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         queue.staged = self.staged();
         self.world.draw(view, &self.wardrobe, queue);
-        let outfit = if self.screen == Screen::Intro { &self.dash } else { &self.outfit };
-        self.wardrobe.draw(outfit, self.puppet.parts(), queue);
+        self.wardrobe.draw(self.shown(), self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if !queue.staged {
             self.fx.draw_wakes(&self.course, queue);
