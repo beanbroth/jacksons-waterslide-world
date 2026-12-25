@@ -11,11 +11,13 @@ mod motion;
 mod pants;
 mod shirts;
 mod shoes;
+#[cfg(test)]
+mod tests;
 mod trails;
 
 use super::rig::Parts;
 use crate::core::Rgb;
-use crate::render::{Builder, MeshId, Meshes, Queue};
+use crate::render::{Builder, MeshData, MeshId, Meshes, Queue};
 use glam::{Affine3A, Vec3};
 use hats::Under;
 use shirts::Dye;
@@ -104,12 +106,20 @@ pub struct Wardrobe {
     trails: Vec<Model>,
 }
 
+// Poles and pointed ends leave triangles with no area
+fn strip(mesh: &mut MeshData) {
+    let corner = |i: u16| Vec3::from(mesh.verts[i as usize].pos);
+    let whole = |t: &&[u16]| (corner(t[1]) - corner(t[0])).cross(corner(t[2]) - corner(t[0])).length_squared() > 1e-12;
+    mesh.indices = mesh.indices.chunks_exact(3).filter(whole).flatten().copied().collect();
+}
+
 impl Wardrobe {
     pub fn new(meshes: &mut Meshes) -> Self {
         let mut add = |build: fn(&mut Builder)| {
             let mut b = Builder::new();
             build(&mut b);
-            let mesh = b.done();
+            let mut mesh = b.done();
+            strip(&mut mesh);
             let points = || mesh.verts.iter().map(|v| Vec3::from(v.pos));
             let low = points().reduce(Vec3::min).unwrap_or(Vec3::ZERO);
             let high = points().reduce(Vec3::max).unwrap_or(Vec3::ZERO);

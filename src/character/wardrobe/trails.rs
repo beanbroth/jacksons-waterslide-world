@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{heart, sculpt, star, tube, turned};
+use super::kit::{chip, heart, sculpt, star, tube, turned};
 use crate::core::color::WHITE;
 use crate::core::{Rgb, mix};
 use crate::render::{Builder, Paint};
@@ -86,7 +86,7 @@ fn confetti(b: &mut Builder) {
             }).collect();
             tube(b, &curl, 5);
         } else {
-            b.at(at).block(Vec3::new(0.36, 0.22, 0.06), 0.02, 1);
+            chip(b.at(at), Vec3::new(0.36, 0.22, 0.06), 0.02);
         }
     }
     b.at(Affine3A::IDENTITY);

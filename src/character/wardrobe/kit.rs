@@ -73,23 +73,57 @@ impl Ring {
     }
 }
 
+type Wall = (Vec2, Vec2, Option<Paint>);
+
+fn walls(bands: &[(Paint, &[(f32, f32)])]) -> Vec<Wall> {
+    let runs = bands.iter().flat_map(|(paint, profile)| profile.windows(2).map(|p| (p[0].into(), p[1].into(), Some(*paint))));
+    runs.filter(|(from, to, _): &Wall| from.distance_squared(*to) > 1e-8).collect()
+}
+
 // Walls up a ring. A band is a paint and its profile of (grow, height), bottom to top; each starts where the last ended.
 // Both ends are closed, and edges look round where the profile bends gently
 pub fn loft(b: &mut Builder, ring: &Ring, bands: &[(Paint, &[(f32, f32)])]) {
-    let mut walls: Vec<(Vec2, Vec2, Paint)> = Vec::new();
-    let mut last = Vec2::new(-ring.depth, bands[0].1[0].1);
-    for (paint, profile) in bands {
-        for point in *profile {
-            let point = Vec2::from(*point);
-            if point.distance_squared(last) > 1e-8 {
-                walls.push((last, point, *paint));
-            }
-            last = point;
-        }
+    let mut walls = walls(bands);
+    if let (Some(&(low, _, under)), Some(&(_, high, over))) = (walls.first(), walls.last()) {
+        walls.insert(0, (Vec2::new(-ring.depth, low.y), low, under));
+        walls.push((high, Vec2::new(-ring.depth, high.y), over));
     }
-    if last.x > -ring.depth {
-        walls.push((last, Vec2::new(-ring.depth, last.y), bands[bands.len() - 1].0));
+    raise(b, ring, &walls);
+}
+
+// A loft open at the top, for shoes and hats with something in them
+pub fn cup(b: &mut Builder, ring: &Ring, bands: &[(Paint, &[(f32, f32)])]) {
+    let mut walls = walls(bands);
+    if let Some(&(low, _, under)) = walls.first() {
+        walls.insert(0, (Vec2::new(-ring.depth, low.y), low, under));
     }
+    raise(b, ring, &walls);
+}
+
+// A loft left open at both ends, for what goes round something else
+pub fn hoop(b: &mut Builder, ring: &Ring, bands: &[(Paint, &[(f32, f32)])]) {
+    raise(b, ring, &walls(bands));
+}
+
+// A wheel, a tin or a nozzle standing on its end, from a bottom radius to a top one
+pub fn drum(b: &mut Builder, bottom: f32, top: f32, height: f32, bevel: f32, sides: usize) -> &mut Builder {
+    let h = height * 0.5;
+    let path = [(-bottom, -h), (-bevel, -h), (0.0, bevel - h), (top - bottom, h - bevel), (top - bottom - bevel, h), (-bottom, h)].map(Vec2::from);
+    let walls: Vec<Wall> = path.windows(2).map(|p| (p[0], p[1], None)).collect();
+    raise(b, &Ring::oval(bottom * 2.0, bottom * 2.0, 2.0, sides), &walls);
+    b
+}
+
+// A cheap box with soft edges, in the paint at hand
+pub fn chip(b: &mut Builder, size: Vec3, round: f32) -> &mut Builder {
+    let (h, inner) = (size.y * 0.5, size.x.min(size.z) * -0.5);
+    let path = [(inner, -h), (-round, -h), (0.0, round - h), (0.0, h - round), (-round, h), (inner, h)].map(Vec2::from);
+    let walls: Vec<Wall> = path.windows(2).map(|p| (p[0], p[1], None)).collect();
+    raise(b, &Ring::rect(size.x, size.z, round, 1), &walls);
+    b
+}
+
+fn raise(b: &mut Builder, ring: &Ring, walls: &[Wall]) {
     let slope = |i: usize| {
         let edge = walls[i].1 - walls[i].0;
         Vec2::new(edge.y, -edge.x)
@@ -103,24 +137,15 @@ pub fn loft(b: &mut Builder, ring: &Ring, bands: &[(Paint, &[(f32, f32)])]) {
     for (i, &(from, to, paint)) in walls.iter().enumerate() {
         let low = blend(i, i.checked_sub(1));
         let high = blend(i, (i + 1 < walls.len()).then_some(i + 1));
-        b.paint(paint);
-        let mut ids = Vec::with_capacity(count * 2);
-        for (at, n) in [(from, low), (to, high)] {
-            for spot in &ring.spots {
-                let p = ring.at(spot, at.x);
-                ids.push((Vec3::new(p.x, at.y, p.y), Vec3::new(spot.normal.x * n.x, n.y, spot.normal.y * n.x)));
-            }
+        if let Some(paint) = paint {
+            b.paint(paint);
         }
-        let first = ids.iter().map(|(p, n)| b.vertex(*p, *n)).min().unwrap_or(0);
-        for s in 0..count {
-            let (s, t) = (s, (s + 1) % count);
-            for [x, y, z] in [[s, t, t + count], [s, t + count, s + count]] {
-                let (p, q, r) = (ids[x].0, ids[y].0, ids[z].0);
-                if (q - p).cross(r - p).length_squared() > 1e-12 {
-                    b.triangle(first + x as u16, first + y as u16, first + z as u16);
-                }
-            }
-        }
+        b.surface(count, 1, |u, v| {
+            let spot = &ring.spots[(u * count as f32).round() as usize % count];
+            let (at, n) = if v == 0.0 { (from, low) } else { (to, high) };
+            let p = ring.at(spot, at.x);
+            (Vec3::new(p.x, at.y, p.y), Vec3::new(spot.normal.x * n.x, n.y, spot.normal.y * n.x))
+        });
     }
 }
 
@@ -313,6 +338,12 @@ impl Sheet {
             }
             last = Some((low, high));
         }
+    }
+
+    // A straight line with square ends
+    pub fn bar(&self, b: &mut Builder, from: Vec2, to: Vec2, width: f32) {
+        let side = (to - from).normalize_or(Vec2::X).perp() * width * 0.5;
+        self.strip(b, 1, &|t| (from.lerp(to, t) - side, from.lerp(to, t) + side));
     }
 
     // A line with round ends

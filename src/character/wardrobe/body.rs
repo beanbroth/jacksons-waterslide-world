@@ -1,10 +1,9 @@
-use super::kit::{HEAD, HEAD_ROUND, Ring, head_ring, loft};
+use super::kit::{HEAD, HEAD_ROUND, Ring, head_ring, hoop, loft};
 use crate::render::{Builder, Paint};
 use std::f32::consts::FRAC_PI_2;
 
 pub const SKIN: Paint = Paint::A.gloss(0.25);
-const EDGE: f32 = 0.12;
-const CORNER: f32 = 0.035;
+const EDGE: f32 = 0.09;
 
 // A little inside the parts' boxes, so neighbours show a seam and clothes have room
 pub fn torso_ring() -> Ring {
@@ -15,14 +14,16 @@ pub fn limb_ring() -> Ring {
     Ring::rect(0.96, 0.96, 0.18, 2)
 }
 
-// A rounded block built from bottom to top out of bands of (paint, grow, top)
-pub fn stack(b: &mut Builder, ring: &Ring, bottom: f32, bands: &[(Paint, f32, f32)]) {
-    let mut walls: Vec<(Paint, Vec<(f32, f32)>)> = Vec::with_capacity(bands.len());
+type Profile = Vec<(f32, f32)>;
+
+// The walls of a rounded block from bottom to top, out of bands of (paint, grow, top)
+fn courses(bottom: f32, bands: &[(Paint, f32, f32)]) -> Vec<(Paint, Profile)> {
+    let mut walls: Vec<(Paint, Profile)> = Vec::with_capacity(bands.len());
     let mut low = bottom;
     for (i, &(paint, grow, top)) in bands.iter().enumerate() {
         let mut profile = Vec::with_capacity(8);
         match walls.last_mut() {
-            None => profile.extend([(grow - EDGE, low), (grow - CORNER, low + CORNER), (grow, low + EDGE)]),
+            None => profile.extend([(grow - EDGE, low), (grow, low + EDGE)]),
             Some((_, below)) => {
                 let from = below[below.len() - 1].0;
                 if grow < from {
@@ -34,15 +35,25 @@ pub fn stack(b: &mut Builder, ring: &Ring, bottom: f32, bands: &[(Paint, f32, f3
             }
         }
         if i + 1 == bands.len() {
-            profile.extend([(grow, top - EDGE), (grow - CORNER, top - CORNER), (grow - EDGE, top)]);
+            profile.extend([(grow, top - EDGE), (grow - EDGE, top)]);
         } else {
             profile.push((grow, top));
         }
         walls.push((paint, profile));
         low = top;
     }
-    let bands: Vec<(Paint, &[(f32, f32)])> = walls.iter().map(|(p, w)| (*p, w.as_slice())).collect();
-    loft(b, ring, &bands);
+    walls
+}
+
+pub fn stack(b: &mut Builder, ring: &Ring, bottom: f32, bands: &[(Paint, f32, f32)]) {
+    let walls = courses(bottom, bands);
+    loft(b, ring, &walls.iter().map(|(p, w)| (*p, w.as_slice())).collect::<Vec<_>>());
+}
+
+// A stack with no ends, to go over a limb
+pub fn wrap(b: &mut Builder, ring: &Ring, bottom: f32, bands: &[(Paint, f32, f32)]) {
+    let walls = courses(bottom, bands);
+    hoop(b, ring, &walls.iter().map(|(p, w)| (*p, w.as_slice())).collect::<Vec<_>>());
 }
 
 pub fn head(b: &mut Builder) {
@@ -52,7 +63,7 @@ pub fn head(b: &mut Builder) {
     };
     let low = (0..=3).map(|i| (bevel(i).0, -bevel(i).1));
     let profile: Vec<(f32, f32)> = low.chain((0..=3).rev().map(bevel)).collect();
-    loft(b, &head_ring(18), &[(SKIN, &profile)]);
+    loft(b, &head_ring(16), &[(SKIN, &profile)]);
 }
 
 pub fn limb(b: &mut Builder) {

@@ -1,6 +1,6 @@
-use super::body::{limb_ring, stack, torso_ring};
+use super::body::{limb_ring, stack, torso_ring, wrap};
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, flower, loft, sculpt, sides, star, tube, turned};
+use super::kit::{Ring, Sheet, chip, flower, hoop, loft, sculpt, sides, star, tube, turned};
 use super::shirts::Dye;
 use crate::core::Rgb;
 use crate::render::{Builder, Paint};
@@ -92,9 +92,9 @@ fn faces(grow: f32) -> [Sheet; 4] {
 // Wide-legged shorts down to `low`, loose at the hem
 fn baggy(b: &mut Builder, low: f32, hem: Paint) {
     let end = low + 0.13;
-    let cuff = [(0.0, low + 0.03), (0.05, low), (BAGGY + 0.035, low + 0.02), (BAGGY + 0.025, end)];
-    let leg = [(BAGGY + 0.012, end), (BAGGY, end + 0.02), (BAGGY - 0.01, 0.9), (0.0, 1.0)];
-    loft(b, &limb_ring(), &[(hem, &cuff), (CLOTH, &leg)]);
+    let cuff = [(0.0, low + 0.02), (BAGGY + 0.03, low), (BAGGY + 0.025, end)];
+    let leg = [(BAGGY + 0.025, end), (BAGGY, end + 0.01), (BAGGY - 0.01, 0.93), (0.0, 1.012)];
+    hoop(b, &limb_ring(), &[(hem, &cuff), (CLOTH, &leg)]);
 }
 
 fn trunks(b: &mut Builder) {
@@ -145,7 +145,7 @@ fn checks(b: &mut Builder) {
 
 fn kit(b: &mut Builder) {
     baggy(b, 0.1, TRIM);
-    stack(b, &limb_ring(), -0.86, &[(TRIM, 0.03, -0.46), (CLOTH, 0.03, -0.36), (TRIM, 0.03, -0.3), (CLOTH, 0.05, -0.16)]);
+    wrap(b, &limb_ring(), -0.86, &[(TRIM, 0.03, -0.46), (CLOTH, 0.03, -0.36), (TRIM, 0.03, -0.3), (CLOTH, 0.05, -0.16)]);
 }
 
 fn jeans(b: &mut Builder) {
@@ -185,8 +185,8 @@ fn tights(b: &mut Builder) {
 fn explorer(b: &mut Builder) {
     stack(b, &limb_ring(), -1.0, &[(CLOTH.shade(FOLD), 0.0, ANKLE), (TRIM, 0.065, -0.56), (CLOTH, 0.045, 1.0)]);
     sides(|s| {
-        b.paint(CLOTH.shade(FOLD)).move_to(0.54 * s, 0.1, 0.0).block(Vec3::new(0.14, 0.52, 0.6), 0.05, 1);
-        b.paint(TRIM).move_to(0.57 * s, 0.32, 0.0).block(Vec3::new(0.13, 0.15, 0.64), 0.045, 1);
+        chip(b.paint(CLOTH.shade(FOLD)).move_to(0.54 * s, 0.1, 0.0), Vec3::new(0.14, 0.52, 0.6), 0.05);
+        chip(b.paint(TRIM).move_to(0.57 * s, 0.32, 0.0), Vec3::new(0.13, 0.15, 0.64), 0.045);
         b.paint(GOLD).move_to(0.635 * s, 0.29, 0.0).ellipsoid(Vec3::new(0.02, 0.045, 0.045), 6);
     });
     b.at(Affine3A::IDENTITY);
@@ -215,8 +215,8 @@ fn ballet(b: &mut Builder) {
     // Ribbons cross up the shin
     for sheet in faces(0.012) {
         for y in [-0.6, -0.32] {
-            sheet.stroke(b, &[v(-0.37, y - 0.12), v(0.37, y + 0.12)], 0.07);
-            sheet.stroke(b, &[v(-0.37, y + 0.12), v(0.37, y - 0.12)], 0.07);
+            sheet.bar(b, v(-0.38, y - 0.12), v(0.38, y + 0.12), 0.07);
+            sheet.bar(b, v(-0.38, y + 0.12), v(0.38, y - 0.12), 0.07);
         }
     }
 }
@@ -226,12 +226,12 @@ fn bones(b: &mut Builder) {
     b.paint(TRIM.glow(0.12));
     for sheet in faces(0.02) {
         for (top, low) in [(0.82, 0.24), (-0.12, -0.6)] {
-            sheet.stroke(b, &[v(0.0, low), v(0.0, top)], 0.13);
+            sheet.bar(b, v(0.0, low), v(0.0, top), 0.13);
             for y in [low, top] {
-                sides(|s| sheet.over().dot(b, 0.07 * s, y, (0.09, 0.08), 8));
+                sides(|s| sheet.over().dot(b, 0.07 * s, y, (0.095, 0.085), 6));
             }
         }
-        sheet.dot(b, 0.0, 0.06, (0.1, 0.09), 9);
+        sheet.dot(b, 0.0, 0.06, (0.1, 0.09), 7);
     }
 }
 
@@ -240,7 +240,7 @@ fn space(b: &mut Builder) {
     let puffs = [(0.05, -0.62), (0.085, -0.5), (0.085, -0.34), (0.05, -0.24), (0.085, -0.14), (0.085, 0.02), (0.05, 0.12), (0.085, 0.24), (0.085, 0.78), (0.0, 1.0)];
     let ankle = [(0.0, -1.0), (0.0, ANKLE), (0.07, ANKLE), (0.07, -0.63), (0.05, -0.62)];
     loft(b, &limb_ring(), &[(TRIM, &ankle), (suit, &puffs)]);
-    b.paint(TRIM).move_to(0.0, -0.06, FRONT + 0.08).block(Vec3::new(0.62, 0.46, 0.1), 0.045, 1);
+    chip(b.paint(TRIM).move_to(0.0, -0.06, FRONT + 0.08), Vec3::new(0.62, 0.46, 0.1), 0.045);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -251,14 +251,14 @@ fn scales(b: &mut Builder) {
     bands.push((shine, 0.02, 1.0));
     stack(b, &limb_ring(), -1.0, &bands);
     for sheet in faces(0.02) {
-        for row in 0..6 {
-            let y = 0.86 - row as f32 * 0.25;
+        for row in 0..5 {
+            let y = 0.84 - row as f32 * 0.3;
             for col in 0..(3 - row % 2) {
                 let x = (col as f32 - if row % 2 == 0 { 1.0 } else { 0.5 }) * 0.25;
                 b.paint(if (row + col) % 3 == 0 { TRIM.gloss(0.8) } else { CLOTH.shade(FOLD).gloss(0.8) });
-                let scale: Vec<Vec2> = (0..=6).map(|i| {
-                    let turn = PI + i as f32 / 6.0 * PI;
-                    v(x + turn.cos() * 0.115, y + turn.sin() * 0.15)
+                let scale: Vec<Vec2> = (0..=4).map(|i| {
+                    let turn = PI + i as f32 / 4.0 * PI;
+                    v(x + turn.cos() * 0.12, y + turn.sin() * 0.19)
                 }).collect();
                 sheet.fan(b, &scale);
             }
@@ -267,25 +267,25 @@ fn scales(b: &mut Builder) {
 }
 
 fn band(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
-    loft(b, &torso_ring(), &[(paint, &[(grow - 0.06, low), (grow, low + 0.025), (grow, high - 0.025), (grow - 0.06, high)])]);
+    hoop(b, &torso_ring(), &[(paint, &[(grow - 0.06, low), (grow, low + 0.025), (grow, high - 0.025), (grow - 0.06, high)])]);
 }
 
 fn cord(b: &mut Builder) {
     band(b, CLOTH, 0.055, -1.02, -0.78);
     b.paint(TRIM);
-    b.move_to(0.0, -0.89, FRONT + 0.07).ellipsoid(Vec3::new(0.06, 0.055, 0.05), 7);
+    b.move_to(0.0, -0.89, FRONT + 0.07).ellipsoid(Vec3::new(0.06, 0.055, 0.05), 5);
     sides(|s| {
-        b.at(turned(0.12 * s, -0.875, FRONT + 0.065, Quat::from_rotation_z(0.35 * s))).ellipsoid(Vec3::new(0.11, 0.055, 0.035), 8);
+        b.at(turned(0.12 * s, -0.875, FRONT + 0.065, Quat::from_rotation_z(0.35 * s))).ellipsoid(Vec3::new(0.11, 0.055, 0.035), 6);
         b.at(Affine3A::IDENTITY);
-        tube(b, &[(Vec3::new(0.03 * s, -0.9, FRONT + 0.07), 0.024), (Vec3::new(0.1 * s, -1.12, FRONT + 0.1), 0.024)], 5);
+        tube(b, &[(Vec3::new(0.03 * s, -0.9, FRONT + 0.07), 0.024), (Vec3::new(0.1 * s, -1.12, FRONT + 0.1), 0.024)], 4);
     });
 }
 
 fn belt(b: &mut Builder) {
     band(b, CLOTH, 0.045, -1.02, -0.92);
     band(b, TRIM.shade(FOLD), 0.065, -0.96, -0.78);
-    b.paint(GOLD).move_to(0.0, -0.87, FRONT + 0.075).block(Vec3::new(0.3, 0.22, 0.05), 0.022, 1);
-    b.paint(TRIM.shade(FOLD)).move_to(0.0, -0.87, FRONT + 0.09).block(Vec3::new(0.18, 0.1, 0.05), 0.02, 1);
+    chip(b.paint(GOLD).move_to(0.0, -0.87, FRONT + 0.075), Vec3::new(0.3, 0.22, 0.05), 0.022);
+    chip(b.paint(TRIM.shade(FOLD)).move_to(0.0, -0.87, FRONT + 0.09), Vec3::new(0.18, 0.1, 0.05), 0.02);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -302,14 +302,14 @@ fn briefs(b: &mut Builder) {
 }
 
 fn grass(b: &mut Builder) {
-    const BLADES: usize = 26;
+    const BLADES: usize = 20;
     let ring = Ring::rect(2.06, 1.06, 0.3, 3);
     for layer in 0..2 {
         b.paint(if layer == 0 { CLOTH.shade(FOLD) } else { CLOTH });
         for i in 0..BLADES {
             let u = (i as f32 + layer as f32 * 0.5) / BLADES as f32;
             let (top, out) = ring.along(u);
-            let side = Vec3::new(out.y, 0.0, -out.x) * 0.15;
+            let side = Vec3::new(out.y, 0.0, -out.x) * 0.19;
             let out = Vec3::new(out.x, 0.0, out.y);
             let top = Vec3::new(top.x, -0.84, top.y) + out * 0.02 * layer as f32;
             let long = 0.92 + 0.12 * ((i * 7 + layer * 3) % 5) as f32 * 0.5;
@@ -321,8 +321,8 @@ fn grass(b: &mut Builder) {
         }
     }
     b.paint(TRIM);
-    for i in 0..14 {
-        let (at, out) = ring.along((i as f32 + 0.5) / 14.0);
+    for i in 0..12 {
+        let (at, out) = ring.along((i as f32 + 0.5) / 12.0);
         b.move_to(at.x + out.x * 0.04, -0.84, at.y + out.y * 0.04).ellipsoid(Vec3::splat(0.12), 6);
     }
     b.at(Affine3A::IDENTITY);
@@ -335,11 +335,14 @@ fn tutu(b: &mut Builder) {
         let frill = |u: f32, v: f32| {
             let (at, out) = ring.along(u);
             let p = at + out * reach * v;
-            Vec3::new(p.x, y - 0.42 * v.powf(1.5) + 0.1 * v * ((u * 13.0 + layer as f32 * 0.5) * TAU).sin(), p.y)
+            Vec3::new(p.x, y - 0.42 * v.powf(1.5) + 0.1 * v * ((u * 11.0 + layer as f32 * 0.5) * TAU).sin(), p.y)
         };
         b.paint(paint);
-        sculpt(b, 52, 2, &|u, v| frill(u, 1.0 - v) + Vec3::Y * 0.02);
-        b.paint(paint.shade(FOLD));
-        sculpt(b, 52, 2, &|u, v| frill(u, v) - Vec3::Y * 0.02);
+        sculpt(b, 44, 2, &|u, v| frill(u, 1.0 - v) + Vec3::Y * 0.02);
+        // Only the lowest layer is ever seen from below
+        if layer == 0 {
+            b.paint(paint.shade(FOLD));
+            sculpt(b, 44, 2, &|u, v| frill(u, v) - Vec3::Y * 0.02);
+        }
     }
 }

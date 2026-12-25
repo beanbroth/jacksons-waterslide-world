@@ -1,6 +1,6 @@
-use super::body::{limb_ring, stack, torso_ring};
+use super::body::{limb_ring, stack, torso_ring, wrap};
 use super::catalog::{Item, item};
-use super::kit::{self, Ring, Sheet, arc, loft, round, sides, smooth, star, tube, turned};
+use super::kit::{self, Ring, Sheet, arc, chip, hoop, loft, round, sides, smooth, star, tube, turned};
 use crate::core::Rgb;
 use crate::core::color::{STEEL, WHITE};
 use crate::render::{Builder, Paint};
@@ -18,6 +18,8 @@ const SHADOW: Rgb = Rgb::hex(0xa0a0ac);
 const THIN: f32 = 0.02;
 const SLEEVE: f32 = 0.035;
 const CUFF: f32 = 0.06;
+// Clear of the top of the bare arm inside
+const SHELL_TOP: f32 = 1.015;
 const FRONT: f32 = 0.48;
 const HALF: f32 = 0.98;
 
@@ -136,15 +138,15 @@ fn faces(grow: f32) -> [Sheet; 4] {
 
 fn collar(b: &mut Builder, paint: Paint, fat: f32) {
     let ring = [(-0.1, 0.95), (0.0, 0.97), (fat, 1.03), (0.0, 1.0 + fat * 2.4), (-0.12, 1.02 + fat * 2.0)];
-    loft(b, &Ring::oval(1.16, 0.96, 2.4, 16), &[(paint, &ring)]);
+    hoop(b, &Ring::oval(1.16, 0.96, 2.4, 14), &[(paint, &ring)]);
 }
 
 fn hem(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
-    loft(b, &torso_ring(), &[(paint, &[(grow - 0.05, low), (grow, low + 0.02), (grow, high - 0.02), (grow - 0.05, high)])]);
+    hoop(b, &torso_ring(), &[(paint, &[(grow - 0.05, low), (grow, low + 0.02), (grow, high - 0.02), (grow - 0.05, high)])]);
 }
 
 fn short(b: &mut Builder) {
-    stack(b, &limb_ring(), -1.0, &[(BARE, 0.0, 0.06), (CLOTH.shade(FOLD), SLEEVE + 0.012, 0.15), (CLOTH, SLEEVE, 1.0)]);
+    stack(b, &limb_ring(), -1.0, &[(BARE, 0.0, 0.06), (CLOTH.shade(FOLD), SLEEVE, 0.15), (CLOTH, SLEEVE, 1.0)]);
 }
 
 fn long(b: &mut Builder) {
@@ -156,20 +158,20 @@ fn gloved(b: &mut Builder) {
 }
 
 fn striped(b: &mut Builder) {
-    stack(b, &limb_ring(), 0.02, &[(CLOTH, SLEEVE, 0.2), (TRIM, SLEEVE, 0.36), (CLOTH, SLEEVE, 0.54), (TRIM, SLEEVE, 0.7), (CLOTH, SLEEVE, 1.0)]);
+    wrap(b, &limb_ring(), 0.02, &[(CLOTH, SLEEVE, 0.2), (TRIM, SLEEVE, 0.36), (CLOTH, SLEEVE, 0.54), (TRIM, SLEEVE, 0.7), (CLOTH, SLEEVE, SHELL_TOP)]);
 }
 
 fn flowered(b: &mut Builder) {
-    stack(b, &limb_ring(), -0.04, &[(CLOTH, 0.05, 1.0)]);
+    wrap(b, &limb_ring(), -0.04, &[(CLOTH, 0.05, SHELL_TOP)]);
     for (i, sheet) in faces(0.05).iter().enumerate() {
         flower(b, sheet, if i % 2 == 0 { 0.12 } else { -0.1 }, 0.42 + 0.12 * (i % 2) as f32, 0.21, i as f32);
     }
 }
 
 fn checked(b: &mut Builder) {
-    stack(b, &limb_ring(), -0.68, &[
+    wrap(b, &limb_ring(), -0.68, &[
         (TRIM, CUFF, -0.52), (CLOTH, SLEEVE, -0.28), (CLOTH.shade(SHADOW), SLEEVE, -0.06), (CLOTH, SLEEVE, 0.2),
-        (CLOTH.shade(SHADOW), SLEEVE, 0.42), (CLOTH, SLEEVE, 1.0),
+        (CLOTH.shade(SHADOW), SLEEVE, 0.42), (CLOTH, SLEEVE, SHELL_TOP),
     ]);
     b.paint(TRIM);
     for sheet in faces(SLEEVE) {
@@ -178,7 +180,7 @@ fn checked(b: &mut Builder) {
 }
 
 fn knitted(b: &mut Builder) {
-    stack(b, &limb_ring(), -0.68, &[(TRIM, 0.075, -0.5), (CLOTH, 0.045, 1.0)]);
+    wrap(b, &limb_ring(), -0.68, &[(TRIM, 0.075, -0.5), (CLOTH, 0.045, SHELL_TOP)]);
     b.paint(TRIM);
     for sheet in faces(0.045) {
         zigzag(b, &sheet, 0.12, 0.7, 4, 0.13);
@@ -195,7 +197,7 @@ fn bones(b: &mut Builder) {
         bone(b, &sheet, v(0.0, -0.1), v(0.0, -0.52));
         for i in 0..4 {
             let x = (i as f32 - 1.5) * 0.15;
-            sheet.stroke(b, &[v(x * 0.7, -0.7), v(x, -0.9 + x.abs() * 0.2)], 0.075);
+            sheet.bar(b, v(x * 0.7, -0.68), v(x, -0.92 + x.abs() * 0.2), 0.08);
         }
     }
 }
@@ -206,9 +208,9 @@ fn plated(b: &mut Builder) {
 }
 
 fn bone(b: &mut Builder, sheet: &Sheet, from: Vec2, to: Vec2) {
-    sheet.stroke(b, &[from, to], 0.12);
+    sheet.bar(b, from, to, 0.12);
     for end in [from, to] {
-        sides(|s| sheet.over().dot(b, end.x + 0.065 * s, end.y, (0.08, 0.075), 8));
+        sides(|s| sheet.over().dot(b, end.x + 0.065 * s, end.y, (0.085, 0.08), 6));
     }
 }
 
@@ -246,7 +248,7 @@ fn swim_top(b: &mut Builder) {
     // Waves lap over the seam all the way round
     let [left, right] = flanks(HALF + THIN);
     for (sheet, half, count) in [(chest(THIN), 0.82, 3), (spine(THIN), 0.82, 3), (left, 0.32, 1), (right, 0.32, 1)] {
-        sheet.strip(b, count * 6, &|t| {
+        sheet.strip(b, count * 5, &|t| {
             let up = (t * count as f32 * PI).sin().abs();
             (v((t * 2.0 - 1.0) * half, -0.36), v((t * 2.0 - 1.0) * half, -0.31 + 0.17 * up))
         });
@@ -288,7 +290,7 @@ fn star_tee(b: &mut Builder) {
 fn vest_top(b: &mut Builder) {
     stack(b, &torso_ring(), -1.0, &[(CLOTH, 0.03, 0.42), (BARE, 0.0, 1.0)]);
     sides(|s| {
-        b.paint(CLOTH).move_to(0.56 * s, 0.7, 0.0).block(Vec3::new(0.36, 0.66, 1.03), 0.07, 1);
+        chip(b.paint(CLOTH).move_to(0.56 * s, 0.7, 0.0), Vec3::new(0.36, 0.66, 1.03), 0.07);
     });
     b.at(Affine3A::IDENTITY).paint(CLOTH.shade(FOLD));
     hem(b, CLOTH.shade(FOLD), 0.045, 0.34, 0.43);
@@ -317,7 +319,7 @@ fn hoodie(b: &mut Builder) {
         let middle = Vec3::new(turn.sin() * 0.62, 1.04 - 0.05 * back, turn.cos() * 0.5 - 0.06 * back);
         (middle + n * fat, n)
     });
-    b.at(turned(0.0, 0.76, -0.57, Quat::from_rotation_x(0.12))).ellipsoid(Vec3::new(0.58, 0.4, 0.21), 12);
+    b.at(turned(0.0, 0.76, -0.57, Quat::from_rotation_x(0.12))).ellipsoid(Vec3::new(0.58, 0.4, 0.21), 11);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -352,11 +354,11 @@ fn jumper(b: &mut Builder) {
         for i in 0..3 {
             let arm = Vec2::from_angle(i as f32 / 3.0 * PI + FRAC_PI_2) * 0.42;
             let middle = v(0.0, 0.05);
-            sheet.stroke(b, &[middle - arm, middle + arm], 0.075);
+            sheet.bar(b, middle - arm, middle + arm, 0.075);
             for way in [arm, -arm] {
                 let tip = middle + way * 0.68;
                 for turn in [0.8, -0.8] {
-                    sheet.stroke(b, &[tip, tip + Vec2::from_angle(turn).rotate(way) * 0.36], 0.06);
+                    sheet.bar(b, tip, tip + Vec2::from_angle(turn).rotate(way) * 0.36, 0.06);
                 }
             }
         }
@@ -371,17 +373,17 @@ fn dungarees(b: &mut Builder) {
     stack(b, &torso_ring(), -1.0, &[(denim, 0.045, -0.36), (TRIM, THIN, 1.0)]);
     collar(b, TRIM.shade(FOLD), 0.025);
     b.paint(denim);
-    b.move_to(0.0, 0.02, FRONT + 0.02).block(Vec3::new(1.16, 0.92, 0.09), 0.04, 1);
+    chip(b.move_to(0.0, 0.02, FRONT + 0.02), Vec3::new(1.16, 0.92, 0.09), 0.04);
     sides(|s| {
-        b.at(turned(0.5 * s, 0.7, FRONT + 0.03, Quat::from_rotation_z(0.06 * s))).block(Vec3::new(0.2, 0.68, 0.06), 0.025, 1);
-        b.at(turned(0.46 * s, 0.35, -FRONT - 0.03, Quat::from_rotation_z(-0.12 * s))).block(Vec3::new(0.2, 1.42, 0.06), 0.025, 1);
-        b.move_to(0.5 * s, 1.0, 0.0).block(Vec3::new(0.2, 0.07, 1.06), 0.03, 1);
+        chip(b.at(turned(0.5 * s, 0.7, FRONT + 0.03, Quat::from_rotation_z(0.06 * s))), Vec3::new(0.2, 0.68, 0.06), 0.025);
+        chip(b.at(turned(0.46 * s, 0.35, -FRONT - 0.03, Quat::from_rotation_z(-0.12 * s))), Vec3::new(0.2, 1.42, 0.06), 0.025);
+        chip(b.move_to(0.5 * s, 1.0, 0.0), Vec3::new(0.2, 0.07, 1.06), 0.03);
     });
     b.paint(denim.shade(FOLD));
-    b.move_to(0.0, 0.12, FRONT + 0.075).block(Vec3::new(0.5, 0.36, 0.03), 0.012, 1);
+    chip(b.move_to(0.0, 0.12, FRONT + 0.075), Vec3::new(0.5, 0.36, 0.03), 0.012);
     b.paint(Paint::fixed(Rgb::hex(0xffcb45)).gloss(0.9));
     sides(|s| {
-        b.at(turned(0.49 * s, 0.36, FRONT + 0.07, Quat::from_rotation_x(FRAC_PI_2))).cylinder(0.075, 0.07, 0.05, 0.015, 10);
+        b.move_to(0.49 * s, 0.36, FRONT + 0.07).ellipsoid(Vec3::new(0.08, 0.08, 0.04), 7);
     });
     b.at(Affine3A::IDENTITY);
 }
@@ -404,7 +406,7 @@ fn hawaiian(b: &mut Builder) {
     b.paint(TRIM);
     sides(|s| {
         b.at(turned(0.27 * s, 0.93, 0.5, Quat::from_rotation_z(0.5 * s) * Quat::from_rotation_x(-0.25)));
-        b.block(Vec3::new(0.46, 0.24, 0.08), 0.035, 1);
+        chip(b, Vec3::new(0.46, 0.24, 0.08), 0.035);
     });
     b.at(Affine3A::IDENTITY);
     collar(b, TRIM, 0.05);
@@ -417,15 +419,15 @@ fn life_vest(b: &mut Builder) {
     hem(b, TRIM, 0.15, -0.5, -0.34);
     hem(b, TRIM, 0.15, 0.14, 0.3);
     b.paint(foam);
-    b.move_to(0.0, 0.94, -0.42).block(Vec3::new(1.06, 0.34, 0.3), 0.13, 2);
+    chip(b.move_to(0.0, 0.94, -0.42), Vec3::new(1.06, 0.34, 0.3), 0.1);
     b.paint(Paint::fixed(Rgb::hex(0x2a2d36)).gloss(0.5));
-    b.move_to(0.0, 0.1, FRONT + 0.125).block(Vec3::new(0.05, 1.8, 0.05), 0.02, 1);
+    chip(b.move_to(0.0, 0.1, FRONT + 0.125), Vec3::new(0.05, 1.8, 0.05), 0.02);
     for y in [-0.42, 0.22] {
-        b.move_to(0.0, y, FRONT + 0.17).block(Vec3::new(0.34, 0.22, 0.08), 0.03, 1);
+        chip(b.move_to(0.0, y, FRONT + 0.17), Vec3::new(0.34, 0.22, 0.08), 0.03);
     }
     b.paint(PLAIN.glow(0.1));
     sides(|s| {
-        b.move_to(0.6 * s, 0.6, FRONT + 0.125).block(Vec3::new(0.36, 0.12, 0.04), 0.015, 1).at(Affine3A::IDENTITY);
+        chip(b.move_to(0.6 * s, 0.6, FRONT + 0.125), Vec3::new(0.36, 0.12, 0.04), 0.015).at(Affine3A::IDENTITY);
     });
 }
 
@@ -448,7 +450,7 @@ fn check(b: &mut Builder) {
     b.paint(CLOTH);
     sides(|s| {
         b.at(turned(0.27 * s, 0.93, 0.5, Quat::from_rotation_z(0.5 * s) * Quat::from_rotation_x(-0.25)));
-        b.block(Vec3::new(0.46, 0.22, 0.08), 0.035, 1);
+        chip(b, Vec3::new(0.46, 0.22, 0.08), 0.035);
     });
     b.at(Affine3A::IDENTITY);
     collar(b, CLOTH, 0.05);
@@ -457,14 +459,14 @@ fn check(b: &mut Builder) {
 fn sailor(b: &mut Builder) {
     plain(b, CLOTH, THIN);
     b.paint(TRIM);
-    b.move_to(0.0, 0.62, -FRONT - 0.05).block(Vec3::new(1.5, 0.8, 0.08), 0.035, 1);
-    b.move_to(0.0, 1.0, -0.02).block(Vec3::new(1.5, 0.08, 1.04), 0.035, 1);
+    chip(b.move_to(0.0, 0.62, -FRONT - 0.05), Vec3::new(1.5, 0.8, 0.08), 0.035);
+    chip(b.move_to(0.0, 1.0, -0.02), Vec3::new(1.5, 0.08, 1.04), 0.035);
     sides(|s| {
-        b.at(turned(0.42 * s, 0.68, FRONT + 0.04, Quat::from_rotation_z(-0.52 * s))).block(Vec3::new(0.36, 0.92, 0.07), 0.03, 1);
+        chip(b.at(turned(0.42 * s, 0.68, FRONT + 0.04, Quat::from_rotation_z(-0.52 * s))), Vec3::new(0.36, 0.92, 0.07), 0.03);
     });
-    b.at(turned(0.0, 0.2, FRONT + 0.09, Quat::from_rotation_z(0.785))).block(Vec3::new(0.24, 0.24, 0.1), 0.04, 1);
+    chip(b.at(turned(0.0, 0.2, FRONT + 0.09, Quat::from_rotation_z(0.785))), Vec3::new(0.24, 0.24, 0.1), 0.04);
     sides(|s| {
-        b.at(turned(0.12 * s, -0.04, FRONT + 0.06, Quat::from_rotation_z(0.35 * s))).block(Vec3::new(0.2, 0.42, 0.06), 0.028, 1);
+        chip(b.at(turned(0.12 * s, -0.04, FRONT + 0.06, Quat::from_rotation_z(0.35 * s))), Vec3::new(0.2, 0.42, 0.06), 0.028);
     });
     b.at(Affine3A::IDENTITY);
     b.paint(CLOTH);
@@ -506,9 +508,9 @@ fn karate(b: &mut Builder) {
     collar(b, CLOTH.shade(FOLD), 0.05);
     hem(b, TRIM, 0.07, -0.62, -0.38);
     b.paint(TRIM);
-    b.move_to(0.0, -0.5, FRONT + 0.1).block(Vec3::new(0.26, 0.26, 0.12), 0.05, 1);
+    chip(b.move_to(0.0, -0.5, FRONT + 0.1), Vec3::new(0.26, 0.26, 0.12), 0.05);
     sides(|s| {
-        b.at(turned(0.13 * s, -0.75, FRONT + 0.09, Quat::from_rotation_z(0.3 * s))).block(Vec3::new(0.15, 0.5, 0.05), 0.02, 1);
+        chip(b.at(turned(0.13 * s, -0.75, FRONT + 0.09, Quat::from_rotation_z(0.3 * s))), Vec3::new(0.15, 0.5, 0.05), 0.02);
     });
     b.at(Affine3A::IDENTITY);
 }
@@ -527,7 +529,7 @@ fn hero(b: &mut Builder) {
         bolt.fan(b, &[v(-0.2, 0.08), v(0.06, 0.08), v(0.2, 0.48), v(-0.06, 0.48)]);
         bolt.fan(b, &[v(-0.12, -0.24), v(0.22, 0.2), v(-0.04, 0.2)]);
     }
-    b.paint(CLOTH.gloss(0.6)).move_to(0.0, -0.87, FRONT + 0.05).block(Vec3::new(0.3, 0.2, 0.07), 0.03, 1);
+    chip(b.paint(CLOTH.gloss(0.6)).move_to(0.0, -0.87, FRONT + 0.05), Vec3::new(0.3, 0.2, 0.07), 0.03);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -555,24 +557,24 @@ fn tuxedo(b: &mut Builder) {
     b.paint(CLOTH.shade(SHADOW));
     b.paint(CLOTH.gloss(0.7));
     sides(|s| {
-        b.at(turned(0.31 * s, 0.36, FRONT + 0.05, Quat::from_rotation_z(-0.32 * s))).block(Vec3::new(0.21, 1.22, 0.07), 0.03, 1);
-        b.at(turned(0.42 * s, 0.62, FRONT + 0.05, Quat::from_rotation_z(0.5 * s))).block(Vec3::new(0.3, 0.2, 0.065), 0.028, 1);
+        chip(b.at(turned(0.31 * s, 0.36, FRONT + 0.05, Quat::from_rotation_z(-0.32 * s))), Vec3::new(0.21, 1.22, 0.07), 0.03);
+        chip(b.at(turned(0.42 * s, 0.62, FRONT + 0.05, Quat::from_rotation_z(0.5 * s))), Vec3::new(0.3, 0.2, 0.065), 0.028);
     });
     b.paint(TRIM.gloss(0.5));
     sides(|s| {
         b.at(turned(0.17 * s, 0.84, FRONT + 0.1, Quat::from_rotation_z(0.0)));
-        tube(b, &[(Vec3::new(-0.14 * s, 0.0, 0.0), 0.05), (Vec3::new(0.1 * s, 0.0, 0.0), 0.13)], 6);
+        tube(b, &[(Vec3::new(-0.14 * s, 0.0, 0.0), 0.05), (Vec3::new(0.1 * s, 0.0, 0.0), 0.13)], 5);
     });
-    b.move_to(0.0, 0.84, FRONT + 0.12).ellipsoid(Vec3::new(0.08, 0.09, 0.08), 8);
+    b.move_to(0.0, 0.84, FRONT + 0.12).ellipsoid(Vec3::new(0.08, 0.09, 0.08), 7);
     b.paint(TRIM);
-    b.at(turned(0.62 * -1.0, 0.36, FRONT + 0.045, Quat::from_rotation_z(0.1))).block(Vec3::new(0.24, 0.13, 0.04), 0.018, 1);
+    chip(b.at(turned(0.62 * -1.0, 0.36, FRONT + 0.045, Quat::from_rotation_z(0.1))), Vec3::new(0.24, 0.13, 0.04), 0.018);
     b.paint(Paint::fixed(Rgb::hex(0x23232b)).gloss(0.6)).at(Affine3A::IDENTITY);
     for y in [0.5, 0.24] {
         front.over().dot(b, 0.0, y, (0.04, 0.04), 8);
     }
     b.paint(CLOTH.gloss(0.7));
     for y in [-0.5, -0.76] {
-        b.at(turned(0.0, y, FRONT + 0.05, Quat::from_rotation_x(FRAC_PI_2))).cylinder(0.055, 0.05, 0.05, 0.015, 9);
+        b.move_to(0.0, y, FRONT + 0.045).ellipsoid(Vec3::new(0.055, 0.055, 0.035), 7);
     }
     b.at(Affine3A::IDENTITY);
     collar(b, PLAIN, 0.045);
@@ -584,20 +586,20 @@ fn space(b: &mut Builder) {
     let body = [(0.05, -0.44), (0.09, -0.2), (0.09, 0.7), (0.05, 0.9), (-0.06, 1.0)];
     loft(b, &torso_ring(), &[(suit, &puffs), (TRIM, &[(0.04, -0.62), (0.07, -0.6), (0.07, -0.46), (0.05, -0.44)]), (suit, &body)]);
     let neck = [(-0.1, 0.96), (0.08, 0.97), (0.1, 1.03), (0.05, 1.12), (-0.05, 1.13)];
-    loft(b, &Ring::oval(1.3, 1.02, 2.4, 18), &[(METAL, &neck)]);
-    b.paint(suit.shade(FOLD)).move_to(0.0, 0.16, FRONT + 0.12).block(Vec3::new(1.0, 0.6, 0.18), 0.06, 1);
+    hoop(b, &Ring::oval(1.3, 1.02, 2.4, 16), &[(METAL, &neck)]);
+    chip(b.paint(suit.shade(FOLD)).move_to(0.0, 0.16, FRONT + 0.12), Vec3::new(1.0, 0.6, 0.18), 0.06);
     let lights = [(-0.3, 0xff4b4b), (0.0, 0xffd22e), (0.3, 0x36d86b)];
     for (x, color) in lights {
         b.paint(Paint::fixed(Rgb::hex(color)).gloss(0.9).glow(0.35));
-        b.at(turned(x, 0.27, FRONT + 0.21, Quat::from_rotation_x(FRAC_PI_2))).cylinder(0.09, 0.075, 0.07, 0.02, 10);
+        b.move_to(x, 0.27, FRONT + 0.21).ellipsoid(Vec3::new(0.09, 0.09, 0.05), 7);
     }
-    b.paint(TRIM).move_to(0.0, 0.03, FRONT + 0.2).block(Vec3::new(0.72, 0.13, 0.05), 0.02, 1);
+    chip(b.paint(TRIM).move_to(0.0, 0.03, FRONT + 0.2), Vec3::new(0.72, 0.13, 0.05), 0.02);
     b.paint(TRIM);
     b.at(Affine3A::IDENTITY);
     spine(0.09).fan(b, &star(0.0, 0.25, 0.4, 5, 0.52));
     sides(|s| {
         let hose = arc(0.62 * s, -0.12, 0.3, 0.12, 4).iter().map(|p| (Vec3::new(p.x, p.y, FRONT + 0.11), 0.05)).collect::<Vec<_>>();
-        tube(b, &hose, 6);
+        tube(b, &hose, 5);
     });
 }
 
@@ -607,7 +609,7 @@ fn knight(b: &mut Builder) {
     loft(b, &torso_ring(), &[(TRIM, &[(-0.04, -1.0), (0.04, -0.98), (0.05, -0.46), (0.0, -0.46)]), (steel, &plate)]);
     hem(b, Paint::fixed(Rgb::hex(0x7a4a28)).gloss(0.4), 0.1, -0.56, -0.38);
     let gold = Paint::fixed(Rgb::hex(0xffcb45)).gloss(0.95);
-    b.paint(gold).move_to(0.0, -0.47, FRONT + 0.1).block(Vec3::new(0.3, 0.26, 0.07), 0.03, 1);
+    chip(b.paint(gold).move_to(0.0, -0.47, FRONT + 0.1), Vec3::new(0.3, 0.26, 0.07), 0.03);
     b.at(Affine3A::IDENTITY);
     for sheet in [chest(0.1), spine(0.1)] {
         b.paint(TRIM);

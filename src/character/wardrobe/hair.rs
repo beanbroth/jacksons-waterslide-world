@@ -83,7 +83,7 @@ fn dome(v: f32) -> f32 {
 
 fn short(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
     b.paint(STRANDS);
-    hug(b, 22, &CLIMB, &|turn| hairline(turn, 0.36, 0.02, -0.26), puff);
+    hug(b, 20, &[0.0, 0.45, 0.57, 0.69, 0.8, 1.0], &|turn| hairline(turn, 0.36, 0.02, -0.26), puff);
 }
 
 fn lock(b: &mut Builder, a: Vec3, via: Vec3, z: Vec3, radius: f32) {
@@ -91,7 +91,7 @@ fn lock(b: &mut Builder, a: Vec3, via: Vec3, z: Vec3, radius: f32) {
     path[3].1 = 0.0;
     path[0].1 = 0.0;
     path[1].1 = radius;
-    tube(b, &path, 6);
+    tube(b, &path, 5);
 }
 
 fn tousled(b: &mut Builder) {
@@ -111,7 +111,7 @@ fn tousled(b: &mut Builder) {
 
 fn sweep(b: &mut Builder) {
     b.paint(STRANDS);
-    hug(b, 24, &CLIMB, &|turn| {
+    hug(b, 20, &CLIMB, &|turn| {
         let across = turn.sin() * ramp(1.3, 0.6, away(turn));
         hairline(turn, 0.4 - across * 0.16, 0.0, -0.3)
     }, &|turn, v| {
@@ -125,24 +125,24 @@ fn sweep(b: &mut Builder) {
 
 fn bowl(b: &mut Builder) {
     b.paint(STRANDS.gloss(0.7));
-    hug(b, 24, &CLIMB, &|turn| hairline(turn, 0.2, 0.02, -0.12) + 0.02 * (turn * 12.0).cos(), &|turn, v| {
-        0.13 + 0.03 * ramp(0.4, 0.8, v) + dome(v) + 0.012 * (turn * 12.0).cos() * ramp(0.6, 0.0, v)
+    hug(b, 20, &CLIMB, &|turn| hairline(turn, 0.2, 0.02, -0.12) + 0.02 * (turn * 10.0).cos(), &|turn, v| {
+        0.13 + 0.03 * ramp(0.4, 0.8, v) + dome(v) + 0.012 * (turn * 10.0).cos() * ramp(0.6, 0.0, v)
     });
 }
 
 fn curls(b: &mut Builder) {
     short(b, &|_, v| 0.05 + 0.05 * v);
-    let rows: [(f32, f32, usize, f32); 3] = [(0.42, 0.66, 9, 0.21), (0.68, 0.42, 6, 0.23), (0.8, 0.0, 1, 0.24)];
+    let rows: [(f32, f32, usize, f32); 3] = [(0.42, 0.66, 8, 0.23), (0.68, 0.42, 6, 0.23), (0.8, 0.0, 1, 0.24)];
     for (row, (y, out, count, size)) in rows.into_iter().enumerate() {
         for i in 0..count {
             let turn = (i as f32 + row as f32 * 0.5) / count as f32 * TAU;
             let y = if row == 0 { y + 0.08 * turn.cos() - 0.02 } else { y };
-            b.move_to(turn.sin() * out, y, turn.cos() * out).ellipsoid(Vec3::splat(size), 8);
+            b.move_to(turn.sin() * out, y, turn.cos() * out).ellipsoid(Vec3::splat(size), 7);
         }
     }
-    for (turn, y) in [(1.9, 0.12), (2.55, 0.02), (3.25, 0.0), (3.9, 0.04), (4.45, 0.12)] {
+    for (turn, y) in [(1.95, 0.12), (2.75, 0.0), (3.55, 0.0), (4.35, 0.12)] {
         let turn: f32 = turn;
-        b.move_to(turn.sin() * 0.6, y, turn.cos() * 0.6).ellipsoid(Vec3::splat(0.2), 7);
+        b.move_to(turn.sin() * 0.6, y, turn.cos() * 0.6).ellipsoid(Vec3::splat(0.23), 7);
     }
     b.at(Affine3A::IDENTITY);
 }
@@ -159,7 +159,7 @@ fn long_puff(turn: f32, v: f32) -> f32 {
 // Down the back, and beside the face to the shoulders
 fn long(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
     b.paint(STRANDS.gloss(0.6));
-    hug(b, 24, &CLIMB, &long_edge, puff);
+    hug(b, 20, &CLIMB, &long_edge, puff);
 }
 
 fn long_edge(turn: f32) -> f32 {
@@ -170,14 +170,14 @@ fn long_edge(turn: f32) -> f32 {
 
 fn dip(b: &mut Builder) {
     b.paint(TIE.gloss(0.6));
-    hug(b, 24, &[0.0, 0.1, 0.22], &long_edge, &long_puff);
+    hug(b, 20, &[0.0, 0.1, 0.22], &long_edge, &long_puff);
     b.paint(STRANDS.gloss(0.6));
-    hug(b, 24, &[0.22, 0.45, 0.57, 0.69, 0.8, 1.0], &long_edge, &long_puff);
+    hug(b, 20, &[0.22, 0.45, 0.57, 0.69, 0.8, 1.0], &long_edge, &long_puff);
 }
 
 fn parted(b: &mut Builder) {
     b.paint(STRANDS);
-    hug(b, 24, &CLIMB, &|turn| {
+    hug(b, 20, &CLIMB, &|turn| {
         let a = away(turn);
         hairline(turn, 0.44 - 0.2 * ramp(0.05, 0.8, a), 0.0, -0.28)
     }, &|turn, v| 0.07 + 0.04 * ramp(0.1, 0.6, v) + parting(turn, v) + dome(v) * 0.7);
@@ -185,18 +185,18 @@ fn parted(b: &mut Builder) {
 
 fn pulled(b: &mut Builder) {
     b.paint(STRANDS);
-    hug(b, 22, &CLIMB, &|turn| hairline(turn, 0.38, 0.1, -0.24), &|turn, v| 0.07 + 0.03 * v + dome(v) * 0.6 + 0.008 * (turn * 11.0).cos());
+    hug(b, 20, &CLIMB, &|turn| hairline(turn, 0.38, 0.1, -0.24), &|turn, v| 0.07 + 0.03 * v + dome(v) * 0.6 + 0.008 * (turn * 11.0).cos());
 }
 
 fn ring(b: &mut Builder, at: Affine3A, radius: f32) {
-    b.paint(TIE).at(at).torus(radius, radius * 0.45, 10, 6);
+    b.paint(TIE).at(at).torus(radius, radius * 0.45, 9, 4);
     b.paint(STRANDS).at(Affine3A::IDENTITY);
 }
 
 fn pony(b: &mut Builder, y: f32) {
     b.paint(STRANDS.gloss(0.6));
     let spine = [(0.42, -0.55, 0.12), (0.5, -0.78, 0.16), (0.36, -1.02, 0.23), (0.02, -1.14, 0.24), (-0.36, -1.08, 0.16), (-0.62, -0.96, 0.0)];
-    tube(b, &spine.map(|(h, z, r)| (Vec3::new(0.0, h + y, z), r)), 9);
+    tube(b, &spine.map(|(h, z, r)| (Vec3::new(0.0, h + y, z), r)), 8);
     ring(b, turned(0.0, 0.47 + y, -0.72, Quat::from_rotation_x(-1.3)), 0.15);
 }
 
@@ -209,7 +209,7 @@ fn bunches(b: &mut Builder) {
     sides(|s| {
         b.paint(STRANDS.gloss(0.6));
         let spine = [(0.55, 0.16, 0.1), (0.78, 0.2, 0.14), (0.98, 0.06, 0.23), (1.05, -0.2, 0.22), (0.98, -0.46, 0.13), (0.88, -0.62, 0.0)];
-        tube(b, &spine.map(|(x, y, r)| (Vec3::new(x * s, y, -0.12), r)), 8);
+        tube(b, &spine.map(|(x, y, r)| (Vec3::new(x * s, y, -0.12), r)), 7);
         ring(b, turned(0.74 * s, 0.19, -0.12, Quat::from_rotation_z(-1.4 * s)), 0.14);
     });
 }
@@ -231,7 +231,7 @@ fn braids(b: &mut Builder) {
 
 fn bun(b: &mut Builder) {
     pulled(b);
-    b.paint(STRANDS.gloss(0.6)).at(turned(0.0, 0.98, -0.12, Quat::from_rotation_x(-0.2))).ellipsoid(Vec3::new(0.33, 0.29, 0.33), 12);
+    b.paint(STRANDS.gloss(0.6)).at(turned(0.0, 0.98, -0.12, Quat::from_rotation_x(-0.2))).ellipsoid(Vec3::new(0.33, 0.29, 0.33), 11);
     ring(b, turned(0.0, 0.74, -0.07, Quat::from_rotation_x(-0.2)), 0.2);
 }
 
@@ -244,7 +244,7 @@ fn spikes(b: &mut Builder) {
             let away = Vec3::new(turn.sin(), 0.0, turn.cos());
             let base = away * out + Vec3::Y * y;
             let way = (away * lean + Vec3::Y).normalize();
-            tube(b, &[(base, 0.21), (base + way * length * 0.4, 0.15), (base + way * length, 0.0)], 7);
+            tube(b, &[(base, 0.21), (base + way * length * 0.4, 0.15), (base + way * length, 0.0)], 6);
         }
     }
 }
@@ -263,12 +263,12 @@ fn afro(b: &mut Builder) {
         scalp(turn, edge(turn), 0.0, 0.0).lerp(ball, (v / lip).min(1.0))
     });
     let band = [(0.0, 0.24), (0.05, 0.25), (0.06, 0.32), (0.05, 0.4), (0.0, 0.41)];
-    loft(b, &head_ring(22), &[(TIE, &band)]);
+    loft(b, &head_ring(16), &[(TIE, &band)]);
 }
 
 fn quiff(b: &mut Builder) {
     b.paint(STRANDS.gloss(0.75));
-    hug(b, 26, &CLIMB, &|turn| hairline(turn, 0.4, -0.02, -0.3), &|turn, v| {
+    hug(b, 22, &CLIMB, &|turn| hairline(turn, 0.4, -0.02, -0.3), &|turn, v| {
         let front = ramp(1.7, 0.1, away(turn - 0.15));
         0.07 + front * 0.36 * ramp(0.05, 0.57, v) * ramp(1.15, 0.62, v) + dome(v) + 0.02 * (turn * 13.0).cos() * front * v
     });
@@ -285,7 +285,7 @@ fn mohawk(b: &mut Builder) {
         let base = way * Vec3::new(0.0, 0.46, 0.46);
         let long = 0.76 - 0.05 * (i as f32 - 2.5).abs();
         let tip = base + way * long + Vec3::new(0.0, 0.06, -0.1);
-        tube(b, &[(base, 0.2), (base + way * long * 0.5, 0.17), (tip, 0.0)], 6);
+        tube(b, &[(base, 0.2), (base + way * long * 0.5, 0.17), (tip, 0.0)], 5);
     }
 }
 
@@ -295,7 +295,7 @@ fn flames(b: &mut Builder) {
         let base = away * out + Vec3::Y * y;
         let sway = Vec3::new(turn.cos(), 0.0, -turn.sin()) * 0.12;
         let mid = base + Vec3::Y * long * 0.45 + away * 0.2 - sway;
-        tube(b, &[(base, radius), (mid, radius * 0.75), (base + Vec3::Y * long + away * 0.02 + sway - Vec3::Z * 0.1, 0.0)], 7);
+        tube(b, &[(base, radius), (mid, radius * 0.75), (base + Vec3::Y * long + away * 0.02 + sway - Vec3::Z * 0.1, 0.0)], 6);
     };
     b.paint(Paint::A.gloss(0.3).glow(0.35));
     hug(b, 20, &CLIMB, &|turn| hairline(turn, 0.34, 0.02, -0.26), &|turn, v| 0.08 + 0.03 * (turn * 5.0).cos() + 0.05 * v);

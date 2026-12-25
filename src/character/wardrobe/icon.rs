@@ -45,7 +45,7 @@ impl Wardrobe {
         pose.joints[Part::RightArm as usize] = Quat::from_rotation_z(-0.16);
         pose.joints[Part::LeftArm as usize] = Quat::from_rotation_z(0.16);
         let parts: Parts = pose.solve(Affine3A::IDENTITY);
-        let [torso, head, right_arm, _, right_leg, left_leg] = &parts;
+        let [torso, head, _, _, right_leg, left_leg] = &parts;
         let at = |wear: Wear| slot == wear as usize;
         if at(Wear::Face) {
             self.head(&outfit, head, queue);
@@ -98,7 +98,7 @@ impl Wardrobe {
         let item = outfit.item(Wear::Back, BACKS.len());
         let (middle, reach) = self.backs[item].bounds;
         match BACKS[item].hang {
-            Hang::Fixed => (middle, reach, 0.55),
+            Hang::Fixed => (middle, reach, 0.75),
             Hang::Cape => (middle + Vec3::new(0.0, 0.92, -0.5), reach, 0.45),
             Hang::Wings => (Vec3::new(0.0, 0.3 + middle.y, -0.8), 1.95, 0.25),
             Hang::Key => (Vec3::new(0.0, 0.1, -0.85), reach * 1.15, 0.7),

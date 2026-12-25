@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{CLIMB, HEAD, Ring, Sheet, bend, head_ring, hug, loft, scalp, sculpt, sides, star, tube, turned};
+use super::kit::{CLIMB, HEAD, Ring, Sheet, bend, chip, drum, head_ring, hug, loft, scalp, sculpt, sides, star, tube, turned};
 use crate::core::Rgb;
 use crate::core::color::WHITE;
 use crate::core::{mix, ramp};
@@ -75,7 +75,7 @@ fn shell(low: f32, shoulder: f32, top: f32, grow: f32) -> Vec<(f32, f32)> {
 }
 
 fn pompom(b: &mut Builder, at: Vec3, size: f32) {
-    b.paint(WOOL).move_to(at.x, at.y, at.z).ellipsoid(Vec3::splat(size), 12);
+    b.paint(WOOL).move_to(at.x, at.y, at.z).ellipsoid(Vec3::splat(size), 11);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -91,7 +91,7 @@ fn ribbon(b: &mut Builder, width: f32, path: &[Vec2]) {
 
 fn snorkel(b: &mut Builder) {
     let strap = [(0.0, 0.1), (0.075, 0.12), (0.075, 0.28), (0.0, 0.3)];
-    loft(b, &head_ring(20), &[(MAIN.shade(DARK), &strap)]);
+    loft(b, &head_ring(16), &[(MAIN.shade(DARK), &strap)]);
     let mask = turned(0.0, 0.62, 0.56, Quat::from_rotation_x(-0.62));
     b.at(mask * Affine3A::from_rotation_x(FRAC_PI_2));
     let frame = Ring::rect(1.14, 0.58, 0.24, 3);
@@ -103,9 +103,9 @@ fn snorkel(b: &mut Builder) {
     glint.fan(b, &[Vec2::new(-0.36, -0.04), Vec2::new(-0.3, -0.06), Vec2::new(-0.16, 0.16), Vec2::new(-0.24, 0.16)]);
     b.paint(TRIM.gloss(0.6));
     let pipe = [(0.42, -0.34, 0.72), (0.66, -0.36, 0.6), (0.84, -0.18, 0.32), (0.86, 0.2, 0.12), (0.82, 0.75, -0.06), (0.76, 1.12, -0.2)];
-    tube(b, &pipe.map(|(x, y, z)| (Vec3::new(x, y, z), 0.085)), 8);
+    tube(b, &pipe.map(|(x, y, z)| (Vec3::new(x, y, z), 0.085)), 7);
     b.paint(MAIN.gloss(0.6));
-    tube(b, &[(Vec3::new(0.785, 0.98, -0.15), 0.1), (Vec3::new(0.76, 1.13, -0.205), 0.1)], 8);
+    tube(b, &[(Vec3::new(0.785, 0.98, -0.15), 0.1), (Vec3::new(0.76, 1.13, -0.205), 0.1)], 7);
 }
 
 fn swim_cap(b: &mut Builder) {
@@ -129,7 +129,7 @@ fn swim_cap(b: &mut Builder) {
 
 fn cap(b: &mut Builder, way: f32) {
     b.at(Affine3A::from_scale(Vec3::new(way, 1.0, way)));
-    loft(b, &head_ring(20), &[(CLOTH, &shell(LINE, 0.42, 0.88, FIT))]);
+    loft(b, &head_ring(16), &[(CLOTH, &shell(LINE, 0.42, 0.88, FIT))]);
     b.paint(TRIM.gloss(0.2));
     let brim = |under: f32| move |u: f32, v: f32| {
         let turn = (u - 0.5) * 2.3 * (1.0 - 2.0 * under);
@@ -146,7 +146,7 @@ fn cap(b: &mut Builder, way: f32) {
         let p = under(1.0 - u, 1.0).lerp(top(u, 1.0), v);
         (p, Vec3::new(p.x, 0.0, p.z).normalize())
     });
-    b.move_to(0.0, 0.88, 0.0).ellipsoid(Vec3::new(0.09, 0.06, 0.09), 8);
+    b.move_to(0.0, 0.88, 0.0).ellipsoid(Vec3::new(0.09, 0.06, 0.09), 7);
     b.at(Affine3A::IDENTITY);
     if way < 0.0 {
         let gap = Sheet::head(FIT + 0.02);
@@ -176,8 +176,8 @@ fn party(b: &mut Builder) {
     let top = tilt.transform_point3(Vec3::Y * high);
     pompom(b, top, 0.15);
     b.paint(TRIM);
-    for i in 0..10 {
-        let turn = i as f32 / 10.0 * TAU;
+    for i in 0..9 {
+        let turn = i as f32 / 9.0 * TAU;
         b.at(tilt * Affine3A::from_translation(Vec3::new(turn.sin() * 0.47, 0.66, turn.cos() * 0.47))).ellipsoid(Vec3::splat(0.1), 7);
     }
     b.at(Affine3A::IDENTITY);
@@ -187,7 +187,7 @@ fn beanie(b: &mut Builder) {
     b.paint(CLOTH);
     hug(b, 24, &CLIMB, &|_| LINE, &|turn, v| 0.1 + 0.02 * (turn * 12.0).cos() * ramp(1.0, 0.5, v) + 0.16 * ramp(0.45, 1.0, v));
     let cuff = [(0.0, 0.2), (0.12, 0.2), (0.155, 0.24), (0.155, 0.4), (0.12, 0.44), (0.0, 0.44)];
-    loft(b, &head_ring(22), &[(WOOL, &cuff)]);
+    loft(b, &head_ring(16), &[(WOOL, &cuff)]);
     pompom(b, Vec3::new(0.0, 0.98, 0.0), 0.2);
 }
 
@@ -208,9 +208,9 @@ fn straw(b: &mut Builder) {
     });
     let mut dome = shell(LINE + 0.02, 0.52, 0.94, FIT);
     dome[1].0 = FIT + 0.02;
-    loft(b, &head_ring(20), &[(CLOTH, &dome)]);
+    loft(b, &head_ring(16), &[(CLOTH, &dome)]);
     let band = [(0.05, 0.3), (0.125, 0.31), (0.125, 0.46), (0.05, 0.47)];
-    loft(b, &head_ring(20), &[(TRIM, &band)]);
+    loft(b, &head_ring(16), &[(TRIM, &band)]);
 }
 
 fn santa(b: &mut Builder) {
@@ -219,10 +219,10 @@ fn santa(b: &mut Builder) {
         (Vec3::new(0.0, 0.3, 0.0), 0.76), (Vec3::new(0.0, 0.56, 0.0), 0.75), (Vec3::new(0.03, 0.82, -0.02), 0.6), (Vec3::new(0.1, 1.05, -0.05), 0.42),
         (Vec3::new(0.28, 1.2, -0.1), 0.3), (Vec3::new(0.58, 1.2, -0.16), 0.2), (Vec3::new(0.82, 0.98, -0.2), 0.12),
     ];
-    tube(b, &hat, 16);
+    tube(b, &hat, 14);
     pompom(b, Vec3::new(0.9, 0.84, -0.21), 0.19);
     b.paint(WOOL);
-    b.move_to(0.0, 0.32, 0.0).torus(0.72, 0.14, 20, 8);
+    b.move_to(0.0, 0.32, 0.0).torus(0.72, 0.14, 18, 6);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -235,18 +235,18 @@ fn antlers(b: &mut Builder) {
     sides(|s| {
         b.paint(MAIN);
         let at = |x: f32, y: f32, z: f32| Vec3::new(x * s, y, z);
-        tube(b, &bend(at(0.3, 0.7, 0.08), at(0.42, 1.3, 0.05), at(1.0, 1.62, -0.05), (0.1, 0.055), 4), 7);
-        tube(b, &bend(at(0.42, 1.08, 0.06), at(0.3, 1.3, 0.1), at(0.34, 1.52, 0.16), (0.075, 0.05), 2), 6);
-        tube(b, &bend(at(0.66, 1.36, 0.02), at(0.64, 1.6, 0.0), at(0.72, 1.82, 0.0), (0.065, 0.045), 2), 6);
-        b.at(turned(0.62 * s, 0.62, 0.06, Quat::from_rotation_z(-1.05 * s))).ellipsoid(Vec3::new(0.12, 0.27, 0.07), 8);
+        tube(b, &bend(at(0.3, 0.7, 0.08), at(0.42, 1.3, 0.05), at(1.0, 1.62, -0.05), (0.1, 0.055), 4), 6);
+        tube(b, &bend(at(0.42, 1.08, 0.06), at(0.3, 1.3, 0.1), at(0.34, 1.52, 0.16), (0.075, 0.05), 2), 5);
+        tube(b, &bend(at(0.66, 1.36, 0.02), at(0.64, 1.6, 0.0), at(0.72, 1.82, 0.0), (0.065, 0.045), 2), 5);
+        b.at(turned(0.62 * s, 0.62, 0.06, Quat::from_rotation_z(-1.05 * s))).ellipsoid(Vec3::new(0.12, 0.27, 0.07), 7);
         b.at(Affine3A::IDENTITY);
     });
-    b.paint(TRIM.gloss(0.9).glow(0.25)).move_to(0.0, -0.06, 0.68).ellipsoid(Vec3::splat(0.12), 10);
+    b.paint(TRIM.gloss(0.9).glow(0.25)).move_to(0.0, -0.06, 0.68).ellipsoid(Vec3::splat(0.12), 9);
     b.at(Affine3A::IDENTITY);
 }
 
 fn cone(b: &mut Builder) {
-    b.paint(MAIN).move_to(0.0, 0.62, 0.0).block(Vec3::new(1.5, 0.14, 1.5), 0.06, 1);
+    chip(b.paint(MAIN).move_to(0.0, 0.62, 0.0), Vec3::new(1.5, 0.14, 1.5), 0.06);
     b.at(Affine3A::IDENTITY);
     let ring = Ring::oval(1.04, 1.04, 2.0, 20);
     let at = |t: f32| (-0.4 * t, 0.68 + 1.1 * t);
@@ -258,7 +258,7 @@ fn cone(b: &mut Builder) {
 fn bucket(b: &mut Builder) {
     let tilt = turned(0.0, 0.0, 0.0, Quat::from_rotation_x(-0.1));
     b.at(tilt);
-    let ring = Ring::oval(1.46, 1.46, 2.0, 22);
+    let ring = Ring::oval(1.46, 1.46, 2.0, 18);
     let side = [(-0.1, 0.24), (0.07, 0.24), (0.07, 0.36), (0.0, 0.38)];
     let wall = [(0.0, 0.38), (-0.17, 1.08), (-0.2, 1.12), (-0.24, 1.12)];
     loft(b, &ring, &[(TRIM, &side), (MAIN, &wall)]);
@@ -286,8 +286,8 @@ fn propeller_cap(b: &mut Builder) {
         });
     }
     let band = [(0.0, 0.26), (0.11, 0.26), (0.12, 0.3), (0.12, 0.36), (0.1, 0.39), (0.0, 0.39)];
-    loft(b, &head_ring(20), &[(MAIN, &band)]);
-    b.paint(TRIM.gloss(0.6)).move_to(0.0, 0.84, 0.0).cylinder(0.1, 0.07, 0.16, 0.02, 10);
+    loft(b, &head_ring(16), &[(MAIN, &band)]);
+    drum(b.paint(TRIM.gloss(0.6)).move_to(0.0, 0.84, 0.0), 0.1, 0.07, 0.16, 0.02, 8);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -297,9 +297,9 @@ pub const PROPELLER: Vec3 = Vec3::new(0.0, 0.98, 0.0);
 pub fn propeller(b: &mut Builder) {
     sides(|s| {
         b.paint(if s < 0.0 { MAIN } else { TRIM });
-        b.at(turned(0.33 * s, 0.0, 0.0, Quat::from_rotation_x(0.45 * s))).ellipsoid(Vec3::new(0.36, 0.035, 0.13), 10);
+        b.at(turned(0.33 * s, 0.0, 0.0, Quat::from_rotation_x(0.45 * s))).ellipsoid(Vec3::new(0.36, 0.035, 0.13), 9);
     });
-    b.paint(TRIM.gloss(0.7)).at(Affine3A::IDENTITY).ellipsoid(Vec3::new(0.09, 0.09, 0.09), 8);
+    b.paint(TRIM.gloss(0.7)).at(Affine3A::IDENTITY).ellipsoid(Vec3::new(0.09, 0.09, 0.09), 7);
 }
 
 fn headphones(b: &mut Builder) {
@@ -308,10 +308,10 @@ fn headphones(b: &mut Builder) {
         let turn = (i as f32 / 12.0 - 0.5) * PI * 1.06;
         (Vec3::new(turn.sin() * 0.83, 0.1 + turn.cos() * 0.86, 0.0), 0.075)
     }).collect();
-    tube(b, &band, 7);
+    tube(b, &band, 6);
     sides(|s| {
         b.at(turned(0.76 * s, 0.05, 0.0, Quat::from_rotation_z(-FRAC_PI_2 * s)));
-        let ring = Ring::oval(0.62, 0.68, 2.0, 16);
+        let ring = Ring::oval(0.62, 0.68, 2.0, 12);
         let pad = [(-0.12, -0.16), (0.0, -0.13), (0.02, -0.05), (-0.04, 0.0)];
         let cup = [(-0.04, 0.0), (-0.01, 0.03), (-0.02, 0.15), (-0.08, 0.2), (-0.14, 0.21)];
         let glow = [(-0.14, 0.21), (-0.16, 0.225), (-0.3, 0.225)];
@@ -323,9 +323,9 @@ fn headphones(b: &mut Builder) {
 fn chef(b: &mut Builder) {
     let band = [(0.0, 0.26), (0.1, 0.26), (0.11, 0.29), (0.11, 0.42), (0.09, 0.45)];
     let cloth = [(0.09, 0.45), (0.08, 0.72)];
-    loft(b, &head_ring(20), &[(TRIM, &band), (CLOTH, &cloth)]);
+    loft(b, &head_ring(16), &[(TRIM, &band), (CLOTH, &cloth)]);
     b.paint(CLOTH);
-    sculpt(b, 28, 7, &|u, v| {
+    sculpt(b, 21, 6, &|u, v| {
         let (turn, pitch) = (u * TAU, mix(-1.1, FRAC_PI_2, v));
         let lump = 1.0 + 0.055 * (turn * 7.0).cos() * pitch.cos();
         Vec3::new(turn.sin() * pitch.cos() * 0.9 * lump, 0.98 + pitch.sin() * 0.36, turn.cos() * pitch.cos() * 0.9 * lump)
@@ -334,23 +334,23 @@ fn chef(b: &mut Builder) {
 
 fn duck(b: &mut Builder) {
     b.paint(MAIN.gloss(0.7));
-    b.move_to(0.0, 0.84, -0.06).ellipsoid(Vec3::new(0.5, 0.34, 0.62), 16);
-    b.move_to(0.0, 1.3, 0.26).ellipsoid(Vec3::splat(0.34), 14);
+    b.move_to(0.0, 0.84, -0.06).ellipsoid(Vec3::new(0.5, 0.34, 0.62), 13);
+    b.move_to(0.0, 1.3, 0.26).ellipsoid(Vec3::splat(0.34), 11);
     b.at(Affine3A::IDENTITY);
-    tube(b, &bend(Vec3::new(0.0, 0.86, -0.45), Vec3::new(0.0, 0.9, -0.75), Vec3::new(0.0, 1.22, -0.8), (0.24, 0.03), 3), 8);
+    tube(b, &bend(Vec3::new(0.0, 0.86, -0.45), Vec3::new(0.0, 0.9, -0.75), Vec3::new(0.0, 1.22, -0.8), (0.24, 0.03), 3), 7);
     sides(|s| {
         b.paint(MAIN.gloss(0.7));
-        b.at(turned(0.47 * s, 0.92, -0.12, Quat::from_rotation_z(-0.25 * s) * Quat::from_rotation_x(0.25))).ellipsoid(Vec3::new(0.09, 0.18, 0.32), 10);
-        b.paint(EYE).move_to(0.21 * s, 1.4, 0.5).ellipsoid(Vec3::new(0.055, 0.07, 0.055), 8);
+        b.at(turned(0.47 * s, 0.92, -0.12, Quat::from_rotation_z(-0.25 * s) * Quat::from_rotation_x(0.25))).ellipsoid(Vec3::new(0.09, 0.18, 0.32), 9);
+        b.paint(EYE).move_to(0.21 * s, 1.4, 0.5).ellipsoid(Vec3::new(0.055, 0.07, 0.055), 7);
         b.paint(WHITES).move_to(0.225 * s, 1.43, 0.545).ellipsoid(Vec3::splat(0.02), 5);
     });
-    b.paint(TRIM.gloss(0.6)).at(turned(0.0, 1.27, 0.64, Quat::from_rotation_x(-0.12))).ellipsoid(Vec3::new(0.19, 0.055, 0.17), 10);
-    b.at(turned(0.0, 1.2, 0.6, Quat::from_rotation_x(0.2))).ellipsoid(Vec3::new(0.14, 0.045, 0.13), 8);
+    b.paint(TRIM.gloss(0.6)).at(turned(0.0, 1.27, 0.64, Quat::from_rotation_x(-0.12))).ellipsoid(Vec3::new(0.19, 0.055, 0.17), 9);
+    b.at(turned(0.0, 1.2, 0.6, Quat::from_rotation_x(0.2))).ellipsoid(Vec3::new(0.14, 0.045, 0.13), 7);
     b.at(Affine3A::IDENTITY);
 }
 
 fn pirate(b: &mut Builder) {
-    loft(b, &head_ring(18), &[(CLOTH, &shell(LINE, 0.5, 0.95, FIT))]);
+    loft(b, &head_ring(16), &[(CLOTH, &shell(LINE, 0.5, 0.95, FIT))]);
     // The brim folds up at the front and back and runs out to a point each side
     let brim = |turn: f32, v: f32| {
         let side = turn.sin().abs().powf(5.0);
@@ -389,9 +389,9 @@ fn pirate(b: &mut Builder) {
 
 fn viking(b: &mut Builder) {
     let steel = MAIN.gloss(0.85);
-    loft(b, &head_ring(20), &[(steel, &shell(LINE, 0.46, 0.96, FIT))]);
+    loft(b, &head_ring(16), &[(steel, &shell(LINE, 0.46, 0.96, FIT))]);
     let band = [(0.0, 0.24), (0.13, 0.24), (0.15, 0.27), (0.15, 0.38), (0.13, 0.41), (0.05, 0.41)];
-    loft(b, &head_ring(20), &[(steel.shade(DARK), &band)]);
+    loft(b, &head_ring(16), &[(steel.shade(DARK), &band)]);
     b.paint(steel.shade(DARK));
     let side = |s: f32| (0..=6).map(move |i| {
         let turn = i as f32 / 6.0 * FRAC_PI_2;
@@ -403,15 +403,15 @@ fn viking(b: &mut Builder) {
     for i in 0..8 {
         let turn = (i as f32 + 0.5) / 8.0 * TAU;
         let p = scalp(turn, 0.325, 0.0, 0.155);
-        b.move_to(p.x, p.y, p.z).ellipsoid(Vec3::splat(0.045), 6);
+        b.move_to(p.x, p.y, p.z).ellipsoid(Vec3::splat(0.05), 5);
     }
     b.at(Affine3A::IDENTITY);
     sides(|s| {
         let at = |x: f32, y: f32| Vec3::new(x * s, y, 0.0);
         b.paint(TRIM.gloss(0.6));
-        tube(b, &[(at(0.62, 0.52), 0.2), (at(0.95, 0.6), 0.185), (at(1.17, 0.85), 0.14), (at(1.2, 1.18), 0.08), (at(1.08, 1.45), 0.0)], 10);
+        tube(b, &[(at(0.62, 0.52), 0.2), (at(0.95, 0.6), 0.185), (at(1.17, 0.85), 0.14), (at(1.2, 1.18), 0.08), (at(1.08, 1.45), 0.0)], 8);
         b.paint(steel.shade(DARK));
-        b.at(turned(0.76 * s, 0.54, 0.0, Quat::from_rotation_z(-1.3 * s))).torus(0.19, 0.045, 12, 6);
+        b.at(turned(0.76 * s, 0.54, 0.0, Quat::from_rotation_z(-1.3 * s))).torus(0.19, 0.05, 10, 4);
         b.at(Affine3A::IDENTITY);
     });
 }
@@ -423,7 +423,7 @@ fn top_hat(b: &mut Builder) {
     let brim = [(-0.08, 0.36), (0.27, 0.39), (0.31, 0.42), (0.27, 0.45), (0.08, 0.43)];
     let band = [(0.08, 0.43), (0.075, 0.65)];
     let top = [(0.075, 0.65), (0.05, 0.65), (0.04, 0.85), (0.12, 1.38), (0.1, 1.44), (0.04, 1.46)];
-    loft(b, &head_ring(22), &[(silk, &brim), (TRIM, &band), (silk, &top)]);
+    loft(b, &head_ring(16), &[(silk, &brim), (TRIM, &band), (silk, &top)]);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -434,11 +434,11 @@ fn wizard(b: &mut Builder) {
         (Vec3::new(0.0, 0.3, 0.0), 0.77), (Vec3::new(0.0, 0.54, 0.0), 0.72), (Vec3::new(0.0, 0.98, -0.03), 0.47), (Vec3::new(-0.05, 1.4, -0.12), 0.29),
         (Vec3::new(-0.16, 1.72, -0.28), 0.17), (Vec3::new(-0.36, 1.92, -0.44), 0.08), (Vec3::new(-0.52, 1.92, -0.52), 0.0),
     ];
-    tube(b, &hat, 16);
+    tube(b, &hat, 14);
     let brim = [(-0.1, 0.24), (0.42, 0.18), (0.46, 0.21), (0.42, 0.24), (0.14, 0.31), (0.0, 0.34)];
-    loft(b, &Ring::oval(1.3, 1.3, 2.2, 24), &[(felt, &brim)]);
+    loft(b, &Ring::oval(1.3, 1.3, 2.2, 20), &[(felt, &brim)]);
     let band = [(0.02, 0.3), (0.04, 0.32), (0.0, 0.48), (-0.06, 0.49)];
-    loft(b, &Ring::oval(1.56, 1.56, 2.0, 20), &[(TRIM, &band)]);
+    loft(b, &Ring::oval(1.56, 1.56, 2.0, 16), &[(TRIM, &band)]);
     b.paint(TRIM.glow(0.25));
     for (turn, y, size, tilt) in [(0.1f32, 0.8, 0.15, 0.2f32), (1.5, 0.95, 0.12, -0.3), (2.7, 0.78, 0.15, 0.2), (3.9, 1.05, 0.12, 0.5), (5.0, 0.76, 0.13, -0.2), (0.5, 1.22, 0.09, 0.1)] {
         let radius = mix(0.62, 0.29, (y - 0.7) / 0.7);
@@ -480,7 +480,7 @@ fn pineapple(b: &mut Builder) {
 
 // A hood with a round hole for the face, open from brow to chin
 fn hood(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
-    hug(b, 28, &CLIMB, &hood_edge, puff);
+    hug(b, 24, &CLIMB, &hood_edge, puff);
 }
 
 fn hood_edge(turn: f32) -> f32 {
@@ -492,9 +492,9 @@ fn frog(b: &mut Builder) {
     b.paint(MAIN);
     hood(b, &|_, v| 0.11 + 0.1 * ramp(0.45, 1.0, v));
     sides(|s| {
-        b.paint(MAIN).move_to(0.36 * s, 0.86, 0.3).ellipsoid(Vec3::splat(0.25), 12);
-        b.paint(WHITES).move_to(0.375 * s, 0.9, 0.4).ellipsoid(Vec3::splat(0.185), 12);
-        b.paint(EYE).move_to(0.385 * s, 0.92, 0.51).ellipsoid(Vec3::new(0.1, 0.11, 0.1), 10);
+        b.paint(MAIN).move_to(0.36 * s, 0.86, 0.3).ellipsoid(Vec3::splat(0.25), 11);
+        b.paint(WHITES).move_to(0.375 * s, 0.9, 0.4).ellipsoid(Vec3::splat(0.185), 11);
+        b.paint(EYE).move_to(0.385 * s, 0.92, 0.51).ellipsoid(Vec3::new(0.1, 0.11, 0.1), 9);
         b.paint(WHITES).move_to(0.42 * s, 0.98, 0.6).ellipsoid(Vec3::splat(0.03), 6);
     });
     b.at(Affine3A::IDENTITY);
@@ -519,20 +519,20 @@ fn shark(b: &mut Builder) {
         let turn = (i as f32 / 12.0 - 0.5) * 2.1;
         (scalp(turn, hood_edge(turn) + 0.02, 0.0, 0.12), 0.05)
     }).collect();
-    tube(b, &gum, 6);
+    tube(b, &gum, 5);
     b.paint(WHITES);
     for i in 0..9 {
         let turn = (i as f32 / 8.0 - 0.5) * 1.7;
         let top = scalp(turn, hood_edge(turn) + 0.02, 0.0, 0.12);
-        tube(b, &[(top, 0.075), (top - Vec3::Y * 0.19, 0.0)], 4);
+        tube(b, &[(top, 0.075), (top - Vec3::Y * 0.19, 0.0)], 3);
     }
     sides(|s| {
-        b.paint(WHITES).move_to(0.56 * s, 0.66, 0.4).ellipsoid(Vec3::splat(0.13), 10);
-        b.paint(EYE).move_to(0.61 * s, 0.68, 0.47).ellipsoid(Vec3::splat(0.08), 8);
+        b.paint(WHITES).move_to(0.56 * s, 0.66, 0.4).ellipsoid(Vec3::splat(0.13), 9);
+        b.paint(EYE).move_to(0.61 * s, 0.68, 0.47).ellipsoid(Vec3::splat(0.08), 7);
         b.paint(MAIN.shade(DARK));
         for i in 0..3 {
             let z = -0.02 - i as f32 * 0.13;
-            b.at(turned(0.7 * s, -0.1, z, Quat::from_rotation_x(0.2))).block(Vec3::new(0.06, 0.3, 0.05), 0.02, 1);
+            chip(b.at(turned(0.7 * s, -0.1, z, Quat::from_rotation_x(0.2))), Vec3::new(0.06, 0.3, 0.05), 0.02);
         }
     });
     b.at(Affine3A::IDENTITY);
@@ -540,7 +540,7 @@ fn shark(b: &mut Builder) {
 
 fn octopus(b: &mut Builder) {
     b.paint(MAIN.gloss(0.6));
-    sculpt(b, 20, 9, &|u, v| {
+    sculpt(b, 16, 7, &|u, v| {
         let (turn, pitch) = (u * TAU, mix(-0.6, FRAC_PI_2, v));
         Vec3::new(turn.sin() * pitch.cos() * 0.66, 0.92 + pitch.sin() * 0.58, turn.cos() * pitch.cos() * 0.66 - 0.05)
     });
@@ -550,12 +550,12 @@ fn octopus(b: &mut Builder) {
         let side = Vec3::new(turn.cos(), 0.0, -turn.sin()) * if i % 2 == 0 { 0.16 } else { -0.16 };
         let at = |r: f32, y: f32| out * r + Vec3::Y * y;
         let low = if out.z > 0.5 { 0.32 } else { 0.05 };
-        tube(b, &[(at(0.4, 0.72), 0.17), (at(0.68, 0.62), 0.15), (at(0.84, 0.42), 0.12), (at(0.82, low + 0.06) + side * 0.4, 0.09), (at(0.96, low) + side, 0.05), (at(1.06, low + 0.12) + side, 0.0)], 6);
+        tube(b, &[(at(0.4, 0.72), 0.17), (at(0.68, 0.62), 0.15), (at(0.84, 0.42), 0.12), (at(0.86, low + 0.02) + side * 0.5, 0.08), (at(1.04, low + 0.1) + side, 0.0)], 5);
     }
     sides(|s| {
-        b.paint(WHITES).move_to(0.23 * s, 1.02, 0.5).ellipsoid(Vec3::new(0.15, 0.17, 0.1), 10);
-        b.paint(EYE).move_to(0.21 * s, 1.01, 0.575).ellipsoid(Vec3::new(0.075, 0.09, 0.05), 8);
-        b.paint(TRIM).move_to(0.42 * s, 0.84, 0.4).ellipsoid(Vec3::new(0.08, 0.055, 0.06), 8);
+        b.paint(WHITES).move_to(0.23 * s, 1.02, 0.5).ellipsoid(Vec3::new(0.15, 0.17, 0.1), 9);
+        b.paint(EYE).move_to(0.21 * s, 1.01, 0.575).ellipsoid(Vec3::new(0.075, 0.09, 0.05), 7);
+        b.paint(TRIM).move_to(0.42 * s, 0.84, 0.4).ellipsoid(Vec3::new(0.08, 0.055, 0.06), 7);
     });
     b.paint(TRIM);
     for (x, y, z, r) in [(0.2, 1.4, 0.0, 0.1), (-0.25, 1.38, -0.15, 0.08), (0.02, 1.42, -0.32, 0.09), (0.38, 1.22, -0.25, 0.07), (-0.42, 1.2, -0.35, 0.09)] {
@@ -566,7 +566,7 @@ fn octopus(b: &mut Builder) {
 
 fn crown(b: &mut Builder) {
     const POINTS: usize = 8;
-    const COLS: usize = POINTS * 4;
+    const COLS: usize = POINTS * 2;
     let gold = MAIN.gloss(0.95);
     let peak = |u: f32| {
         let saw = (u * POINTS as f32).fract();
@@ -584,7 +584,7 @@ fn crown(b: &mut Builder) {
     b.surface(COLS, 1, |u, v| (wall(1.0 - u, v, 0.05), -out(wall(1.0 - u, v, 0.05))));
     b.surface(COLS, 1, |u, v| (wall(u, 1.0, 0.1 - 0.05 * v), Vec3::Y));
     let band = [(0.03, 0.32), (0.13, 0.32), (0.15, 0.35), (0.15, 0.47), (0.13, 0.5), (0.05, 0.5)];
-    loft(b, &head_ring(22), &[(gold, &band)]);
+    loft(b, &head_ring(16), &[(gold, &band)]);
     for i in 0..POINTS {
         let u = i as f32 / POINTS as f32;
         let p = wall(u, 1.0, 0.08);
@@ -613,14 +613,14 @@ fn unicorn(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
     sides(|s| {
         b.paint(TRIM.gloss(0.3)).at(turned(0.42 * s, 0.86, 0.12, Quat::from_rotation_z(-0.35 * s)));
-        tube(b, &[(Vec3::ZERO, 0.15), (Vec3::Y * 0.2, 0.13), (Vec3::Y * 0.42, 0.0)], 8);
+        tube(b, &[(Vec3::ZERO, 0.15), (Vec3::Y * 0.2, 0.13), (Vec3::Y * 0.42, 0.0)], 7);
         for (i, (x, y)) in [(0.6, 0.62), (0.74, 0.34)].into_iter().enumerate() {
             let size = 0.13 - i as f32 * 0.02;
             b.paint(if i == 0 { MAIN } else { TRIM }).move_to(x * s, y, 0.3);
             for petal in 0..5 {
                 let turn = petal as f32 / 5.0 * TAU;
                 b.at(turned(x * s, y, 0.3, Quat::from_rotation_y(s * 0.7) * Quat::from_rotation_z(turn)) * Affine3A::from_translation(Vec3::X * size * 0.75));
-                b.ellipsoid(Vec3::new(size * 0.6, size * 0.45, 0.05), 6);
+                b.ellipsoid(Vec3::new(size * 0.6, size * 0.45, 0.06), 5);
             }
         }
     });
@@ -628,6 +628,6 @@ fn unicorn(b: &mut Builder) {
 }
 
 fn halo(b: &mut Builder) {
-    b.paint(MAIN.gloss(0.9).glow(0.65)).at(turned(0.0, 1.28, -0.05, Quat::from_rotation_x(-0.2))).torus(0.62, 0.085, 28, 9);
+    b.paint(MAIN.gloss(0.9).glow(0.65)).at(turned(0.0, 1.28, -0.05, Quat::from_rotation_x(-0.2))).torus(0.62, 0.085, 24, 7);
     b.at(Affine3A::IDENTITY);
 }

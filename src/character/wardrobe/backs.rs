@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, bend, loft, sculpt, sides, star, tube, turned};
+use super::kit::{Ring, Sheet, bend, chip, drum, hoop, loft, sculpt, sides, star, tube, turned};
 use crate::core::color::{STEEL, WHITE};
 use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
@@ -66,9 +66,9 @@ fn v(x: f32, y: f32) -> Vec2 {
 pub fn straps(b: &mut Builder) {
     b.paint(TRIM);
     sides(|s| {
-        b.move_to(0.56 * s, 0.4, 0.51).block(Vec3::new(0.24, 1.16, 0.08), 0.03, 1);
-        b.move_to(0.56 * s, 1.0, 0.0).block(Vec3::new(0.24, 0.08, 1.1), 0.03, 1);
-        b.at(turned(0.72 * s, -0.24, 0.5, Quat::from_rotation_z(0.75 * s))).block(Vec3::new(0.2, 0.46, 0.07), 0.03, 1);
+        chip(b.move_to(0.56 * s, 0.4, 0.51), Vec3::new(0.24, 1.16, 0.08), 0.03);
+        chip(b.move_to(0.56 * s, 1.0, 0.0), Vec3::new(0.24, 0.08, 1.1), 0.03);
+        chip(b.at(turned(0.72 * s, -0.24, 0.5, Quat::from_rotation_z(0.75 * s))), Vec3::new(0.2, 0.46, 0.07), 0.03);
     });
     b.at(Affine3A::IDENTITY);
 }
@@ -92,7 +92,7 @@ fn cape(b: &mut Builder) {
         (Vec3::new(turn.sin() * 0.86, 0.1, 0.42 - turn.cos() * 0.52), 0.095)
     }).collect();
     b.paint(CLOTH);
-    tube(b, &roll, 7);
+    tube(b, &roll, 6);
     b.paint(Paint::B.gloss(0.9));
     sides(|s| {
         b.move_to(0.83 * s, 0.09, 0.52).ellipsoid(Vec3::new(0.13, 0.13, 0.09), 9).at(Affine3A::IDENTITY);
@@ -101,18 +101,18 @@ fn cape(b: &mut Builder) {
 
 fn backpack(b: &mut Builder) {
     b.paint(MAIN);
-    b.move_to(0.0, 0.02, BACK - 0.36).block(Vec3::new(1.5, 1.62, 0.76), 0.24, 3);
+    b.move_to(0.0, 0.02, BACK - 0.36).block(Vec3::new(1.5, 1.62, 0.76), 0.24, 2);
     b.paint(TRIM);
-    b.move_to(0.0, -0.36, BACK - 0.74).block(Vec3::new(1.06, 0.68, 0.28), 0.11, 2);
+    chip(b.move_to(0.0, -0.36, BACK - 0.74), Vec3::new(1.06, 0.68, 0.28), 0.1);
     b.paint(MAIN.shade(FOLD));
-    b.move_to(0.0, 0.42, BACK - 0.72).block(Vec3::new(1.36, 0.5, 0.16), 0.07, 1);
+    chip(b.move_to(0.0, 0.42, BACK - 0.72), Vec3::new(1.36, 0.5, 0.16), 0.07);
     b.paint(Paint::fixed(WHITE).gloss(0.4));
     b.at(Affine3A::IDENTITY);
     let front = Sheet::flat(turned(0.0, -0.36, BACK - 0.88, Quat::from_rotation_y(PI)), 0.012);
     front.fan(b, &star(0.0, 0.0, 0.24, 5, 0.52));
-    b.paint(METAL).move_to(0.0, 0.2, BACK - 0.81).block(Vec3::new(0.22, 0.14, 0.06), 0.025, 1);
+    chip(b.paint(METAL).move_to(0.0, 0.2, BACK - 0.81), Vec3::new(0.22, 0.14, 0.06), 0.025);
     b.at(Affine3A::IDENTITY).paint(TRIM);
-    tube(b, &bend(Vec3::new(-0.2, 0.82, BACK - 0.3), Vec3::new(0.0, 1.16, BACK - 0.34), Vec3::new(0.2, 0.82, BACK - 0.3), (0.055, 0.055), 4), 6);
+    tube(b, &bend(Vec3::new(-0.2, 0.82, BACK - 0.3), Vec3::new(0.0, 1.16, BACK - 0.34), Vec3::new(0.2, 0.82, BACK - 0.3), (0.055, 0.055), 4), 5);
 }
 
 fn shark_fin(b: &mut Builder) {
@@ -121,8 +121,8 @@ fn shark_fin(b: &mut Builder) {
     b.at(Affine3A::IDENTITY).paint(MAIN.gloss(0.6));
     sculpt(b, 16, 6, &|u, v| {
         let turn = u * TAU;
-        let long = mix(0.76, 0.09, v.powf(0.85));
-        let thick = 0.27 * (1.0 - v).powf(0.6) + 0.03;
+        let long = mix(0.86, 0.1, v.powf(0.85));
+        let thick = 0.17 * (1.0 - v).powf(0.6) + 0.03;
         // Swept back towards the feet as it rises
         let middle = 0.1 - 1.0 * v.powf(1.6);
         Vec3::new(turn.sin() * thick, middle + turn.cos() * long, BACK - 0.06 - 1.4 * v)
@@ -163,15 +163,15 @@ fn sack(b: &mut Builder) {
     let gifts = [(-0.34, 0.98, 0.5, 0.35, TRIM), (0.3, 1.06, 0.46, -0.3, Paint::fixed(Rgb::hex(0x35b34a)).gloss(0.35))];
     for (x, y, size, turn, paint) in gifts {
         let at = turned(x, y, BACK - 0.62, Quat::from_rotation_z(turn) * Quat::from_rotation_y(turn));
-        b.paint(paint).at(at).block(Vec3::splat(size), 0.05, 1);
+        chip(b.paint(paint).at(at), Vec3::splat(size), 0.05);
         b.paint(Paint::fixed(WHITE).gloss(0.4));
-        b.block(Vec3::new(size + 0.03, size + 0.03, 0.11), 0.02, 1).block(Vec3::new(0.11, size + 0.03, size + 0.03), 0.02, 1);
+        chip(b, Vec3::new(size + 0.03, size + 0.03, 0.11), 0.02).block(Vec3::new(0.11, size + 0.03, size + 0.03), 0.02, 1);
         sides(|s| {
         b.at(at * turned(0.09 * s, size * 0.56, 0.0, Quat::from_rotation_z(0.6 * s))).ellipsoid(Vec3::new(0.12, 0.06, 0.06), 6).at(at);
     });
     }
     b.at(Affine3A::IDENTITY).paint(CLOTH);
-    sculpt(b, 18, 9, &|u, v| {
+    sculpt(b, 14, 9, &|u, v| {
         const SIDE: [(f32, f32); 10] = [(0.0, -0.98), (0.55, -0.95), (0.82, -0.7), (0.9, -0.35), (0.84, 0.05), (0.68, 0.42), (0.56, 0.62), (0.6, 0.76), (0.66, 0.86), (0.5, 0.84)];
         let row = v * 9.0;
         let i = (row as usize).min(8);
@@ -181,7 +181,7 @@ fn sack(b: &mut Builder) {
         let r = r * (1.0 + 0.05 * (turn * 6.0).cos() * ramp(-0.9, 0.5, y));
         Vec3::new(turn.sin() * r, y, (BACK - 0.62 + turn.cos() * r * 0.82).min(BACK + 0.02))
     });
-    b.paint(TRIM).at(turned(0.0, 0.62, BACK - 0.6, Quat::IDENTITY) * Affine3A::from_scale(Vec3::new(1.0, 1.0, 0.84))).torus(0.6, 0.065, 18, 6);
+    b.paint(TRIM).at(turned(0.0, 0.62, BACK - 0.6, Quat::IDENTITY) * Affine3A::from_scale(Vec3::new(1.0, 1.0, 0.84))).torus(0.6, 0.065, 14, 5);
     b.at(Affine3A::IDENTITY);
     let patch = Sheet::flat(turned(0.0, -0.3, BACK - 1.37, Quat::from_rotation_y(PI) * Quat::from_rotation_x(0.05)), 0.02);
     patch.fan(b, &star(0.0, 0.0, 0.34, 5, 0.52));
@@ -193,7 +193,7 @@ fn balloons(b: &mut Builder) {
     for (i, (x, y, z, size)) in bunch.into_iter().enumerate() {
         let paint = if i % 2 == 0 { MAIN } else { TRIM }.gloss(0.95);
         let at = Vec3::new(x, y, z);
-        b.paint(paint).move_to(x, y, z).ellipsoid(Vec3::new(size, size * 1.18, size), 11);
+        b.paint(paint).move_to(x, y, z).ellipsoid(Vec3::new(size, size * 1.18, size), 9);
         let knot = at - Vec3::Y * size * 1.18;
         b.at(Affine3A::IDENTITY);
         tube(b, &[(knot - Vec3::Y * 0.07, 0.06), (knot + Vec3::Y * 0.05, 0.0)], 5);
@@ -211,7 +211,7 @@ fn turtle(b: &mut Builder) {
     sculpt(b, 20, 5, &|u, v| dome(-u * TAU, v * FRAC_PI_2));
     b.paint(TRIM);
     b.at(Affine3A::from_translation(Vec3::new(0.0, -0.04, BACK - 0.05)) * Affine3A::from_scale(Vec3::new(1.02, 1.16, 1.0)) * Affine3A::from_rotation_x(FRAC_PI_2));
-    b.torus(1.0, 0.13, 22, 7);
+    b.torus(1.0, 0.13, 20, 5);
     // Plates sit on the dome: one in the middle, six round it
     let plate = Ring::oval(0.56, 0.56, 2.0, 6);
     for i in 0..7 {
@@ -228,12 +228,12 @@ fn turtle(b: &mut Builder) {
 // Turns about z. Its shaft is at the origin
 fn key(b: &mut Builder) {
     let gold = MAIN.gloss(0.95);
-    b.paint(gold).at(turned(0.0, 0.0, -0.22, Quat::from_rotation_x(FRAC_PI_2))).cylinder(0.12, 0.12, 0.5, 0.02, 10);
-    b.at(turned(0.0, 0.0, 0.0, Quat::from_rotation_x(FRAC_PI_2))).cylinder(0.28, 0.24, 0.1, 0.03, 14);
+    drum(b.paint(gold).at(turned(0.0, 0.0, -0.22, Quat::from_rotation_x(FRAC_PI_2))), 0.12, 0.12, 0.5, 0.02, 9);
+    drum(b.at(turned(0.0, 0.0, 0.0, Quat::from_rotation_x(FRAC_PI_2))), 0.28, 0.24, 0.1, 0.03, 12);
     sides(|s| {
-        b.at(turned(0.44 * s, 0.0, -0.66, Quat::from_rotation_x(FRAC_PI_2)) * Affine3A::from_scale(Vec3::new(1.0, 1.3, 1.0))).torus(0.32, 0.12, 16, 7).at(Affine3A::IDENTITY);
+        b.at(turned(0.44 * s, 0.0, -0.66, Quat::from_rotation_x(FRAC_PI_2)) * Affine3A::from_scale(Vec3::new(1.0, 1.3, 1.0))).torus(0.32, 0.12, 14, 6).at(Affine3A::IDENTITY);
     });
-    b.move_to(0.0, 0.0, -0.62).ellipsoid(Vec3::new(0.21, 0.24, 0.22), 10);
+    b.move_to(0.0, 0.0, -0.62).ellipsoid(Vec3::new(0.21, 0.24, 0.22), 9);
     b.at(Affine3A::IDENTITY);
 }
 
@@ -261,7 +261,7 @@ fn butterfly(b: &mut Builder) {
     }
     b.paint(TRIM);
     for (x, y, size) in [(1.26, 1.04, 0.15), (0.96, 0.62, 0.11), (0.72, -0.72, 0.14)] {
-        b.move_to(x, y, 0.0).ellipsoid(Vec3::new(size, size, 0.075), 8);
+        b.move_to(x, y, 0.0).ellipsoid(Vec3::new(size, size, 0.075), 7);
     }
     b.at(Affine3A::IDENTITY);
 }
@@ -271,7 +271,7 @@ fn feathers(b: &mut Builder) {
         let way = to - from;
         b.at(Affine3A::from_translation(from.extend(0.0)) * Affine3A::from_rotation_z(way.to_angle() - FRAC_PI_2) * Affine3A::from_scale(Vec3::new(1.0, 1.0, 0.3)));
         let long = way.length();
-        tube(b, &[(Vec3::ZERO, wide * 0.5), (Vec3::Y * long * 0.45, wide), (Vec3::Y * long * 0.85, wide * 0.75)], 6);
+        tube(b, &[(Vec3::ZERO, wide * 0.5), (Vec3::Y * long * 0.45, wide), (Vec3::Y * long * 0.85, wide * 0.75)], 5);
         b.at(Affine3A::IDENTITY);
     };
     b.paint(Paint::A.gloss(0.2));
@@ -289,7 +289,7 @@ fn feathers(b: &mut Builder) {
         plume(b, from, to, 0.21);
     }
     b.paint(Paint::A.gloss(0.2));
-    tube(b, &[(Vec3::new(0.0, 0.06, 0.0), 0.12), (Vec3::new(0.5, 0.56, 0.0), 0.16), (Vec3::new(1.04, 0.88, 0.0), 0.13), (Vec3::new(1.3, 0.92, 0.0), 0.06)], 7);
+    tube(b, &[(Vec3::new(0.0, 0.06, 0.0), 0.12), (Vec3::new(0.5, 0.56, 0.0), 0.16), (Vec3::new(1.04, 0.88, 0.0), 0.13), (Vec3::new(1.3, 0.92, 0.0), 0.06)], 6);
 }
 
 fn dragon(b: &mut Builder) {
@@ -315,30 +315,30 @@ fn dragon(b: &mut Builder) {
     }
     b.paint(TRIM.gloss(0.5));
     let at = |p: Vec2| p.extend(0.0);
-    tube(b, &[(at(root), 0.13), (at(v(0.52, 0.46)), 0.11), (at(wrist), 0.12)], 7);
+    tube(b, &[(at(root), 0.13), (at(v(0.52, 0.46)), 0.11), (at(wrist), 0.12)], 6);
     for tip in tips {
         tube(b, &[(at(wrist), 0.085), (at(wrist.lerp(tip, 0.5) + v(0.02, 0.05)), 0.055), (at(tip), 0.0)], 5);
     }
-    tube(b, &[(at(wrist), 0.09), (at(wrist + v(0.05, 0.3)), 0.0)], 6);
+    tube(b, &[(at(wrist), 0.09), (at(wrist + v(0.05, 0.3)), 0.0)], 5);
 }
 
 fn jetpack(b: &mut Builder) {
-    b.paint(METAL).move_to(0.0, 0.05, BACK - 0.16).block(Vec3::new(0.9, 1.0, 0.3), 0.08, 1);
-    let tank = Ring::oval(0.74, 0.74, 2.0, 14);
+    chip(b.paint(METAL).move_to(0.0, 0.05, BACK - 0.16), Vec3::new(0.9, 1.0, 0.3), 0.08);
+    let tank = Ring::oval(0.74, 0.74, 2.0, 12);
     sides(|s| {
         b.move_to(0.46 * s, 0.0, BACK - 0.42);
         let shell = [(-0.06, -0.72), (0.0, -0.66), (0.0, 0.52)];
         let nose = [(0.0, 0.52), (-0.03, 0.68), (-0.12, 0.86), (-0.26, 1.0), (-0.37, 1.04)];
         loft(b, &tank, &[(MAIN.gloss(0.85), &shell), (TRIM.gloss(0.85), &nose)]);
-        loft(b, &tank, &[(TRIM.gloss(0.85), &[(-0.02, -0.34), (0.02, -0.32), (0.02, -0.2), (-0.02, -0.18)])]);
-        b.paint(METAL).move_to(0.46 * s, -0.84, BACK - 0.42).cylinder(0.3, 0.17, 0.3, 0.03, 12);
+        hoop(b, &tank, &[(TRIM.gloss(0.85), &[(-0.02, -0.34), (0.02, -0.32), (0.02, -0.2), (-0.02, -0.18)])]);
+        drum(b.paint(METAL).move_to(0.46 * s, -0.84, BACK - 0.42), 0.3, 0.17, 0.3, 0.03, 10);
         b.at(Affine3A::IDENTITY).paint(FLAME);
         let burn = |y: f32| Vec3::new(0.46 * s, y, BACK - 0.42);
-        tube(b, &[(burn(-0.9), 0.2), (burn(-1.12), 0.18), (burn(-1.62), 0.0)], 8);
+        tube(b, &[(burn(-0.9), 0.2), (burn(-1.12), 0.18), (burn(-1.62), 0.0)], 7);
         b.paint(TRIM.gloss(0.85)).at(turned(0.84 * s, -0.42, BACK - 0.42, Quat::IDENTITY) * Affine3A::from_scale(Vec3::new(s, 1.0, 1.0)));
         b.extrude(&[v(-0.06, -0.3), v(0.3, -0.42), v(0.26, -0.08), v(-0.06, 0.34)], 0.07, 0.01);
         b.at(Affine3A::IDENTITY);
     });
-    b.paint(Paint::fixed(Rgb::hex(0x59e36b)).glow(0.5)).move_to(0.0, 0.3, BACK - 0.33).ellipsoid(Vec3::new(0.09, 0.09, 0.05), 8);
+    b.paint(Paint::fixed(Rgb::hex(0x59e36b)).glow(0.5)).move_to(0.0, 0.3, BACK - 0.33).ellipsoid(Vec3::new(0.09, 0.09, 0.05), 7);
     b.at(Affine3A::IDENTITY);
 }
