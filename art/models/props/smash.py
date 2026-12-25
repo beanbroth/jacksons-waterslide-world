@@ -148,16 +148,21 @@ def taxi():
             f.material_index = (int((math.atan2(f.center.x, -f.center.y) / math.tau + 1) * 16) + row) % 2
 
 
+# Two boxes askew on each other, the way they are carried out
 def pizza():
-    card, red, green = paint("#fff6e6", gloss=0.3), paint("#e8322b", gloss=0.4), paint("#1f9d4d", gloss=0.4)
+    card, red, green = paint("#fff6e6", gloss=0.35), paint("#e8322b", gloss=0.4), paint("#1f9d4d", gloss=0.4)
     crust, cheese = paint("#e6a348", gloss=0.3), paint("#ffd257", gloss=0.5)
-    box((1.1, 1.1, 0.3), card, bevel=0.03)
-    box((1.115, 1.115, 0.05), red, place((0, 0, 0.03)), 0)
-    box((1.115, 1.115, 0.05), green, place((0, 0, -0.05)), 0)
-    lathe([(0.4, 0), (0.38, 0.03), (0.33, 0.03)], crust, place((0, 0, 0.15)), 16)
-    lathe([(0.335, 0.012), (0, 0.022)], cheese, place((0, 0, 0.155)), 16)
-    for x, y in ((0.02, -0.18), (0.18, 0.02), (-0.16, -0.02), (0.03, 0.17), (-0.13, 0.18), (0.17, -0.2)):
-        lathe([(0.06, 0), (0, 0.012)], red, place((x, y, 0.172)), 6)
+    for turn, x, z in ((4, 0.0, -0.235), (-5, 0.03, 0.225)):
+        at = place((x, 0, z), (0, 0, turn))
+        box((1.08, 1.08, 0.45), card, at, 0.035)
+        for low, band in ((0.13, red), (-0.18, green)):
+            slab([(-0.546, low), (0.546, low), (0.546, low + 0.05), (-0.546, low + 0.05)], 1.092, band, at, 0)
+        words("PIZZA", 0.2, 0, red, at @ place((0, -0.543, 0.005)), detail=1)
+    top = place((-0.02, 0, 0.46), (0, 0, 3))
+    lathe([(0.42, 0), (0.39, 0.035), (0.34, 0.03)], crust, top, 14)
+    lathe([(0.345, 0.015), (0, 0.025)], cheese, top, 14)
+    for x, y in ((0.02, -0.19), (0.19, 0.03), (-0.17, -0.02), (0.03, 0.18)):
+        lathe([(0.07, 0.02), (0, 0.035)], red, top @ place((x, y, 0)), 6)
 
 
 def slice_():
@@ -231,6 +236,17 @@ def cart():
     for x in (0.35, 0.58):
         ball((0.17, 0.08, 0.08), paint("#f0b057"), place((x, -0.12, 1.12)), 8, 5)
         ball((0.2, 0.045, 0.05), paint("#d8432b", gloss=0.7), place((x, -0.12, 1.17)), 7, 4)
+    # It rolls about the middle of its box
+    for o in bpy.context.scene.objects:
+        o.matrix_world = place((0, 0, -0.75)) @ o.matrix_world
+
+
+def parasol():
+    o = lathe([(1.05, -0.2), (0.98, -0.07), (0.6, 0.15), (0, 0.3)], paint("#f0322d", gloss=0.6), sides=12)
+    o.data.materials.append(paint("#ffc91f", gloss=0.7))
+    for f in o.data.polygons:
+        f.material_index = int((math.atan2(f.center.x, -f.center.y) / math.tau + 1) * 12) % 2
+    tube([(0, 0, -0.9), (0, 0, 0.2)], 0.04, paint(STEEL, gloss=0.8), sides=6)
 
 
 def sign():
@@ -270,9 +286,13 @@ def bauble():
         lathe([(0.06, 0), (0, 0.035)], band, place((0.425 * math.sin(a), -0.425 * math.cos(a), 0.25), (62, 0, math.degrees(a))), 5)
 
 
+# Stouter than life, to show from down the slide
 def cane():
     red, white = paint("#f3202f", gloss=0.85), paint(WHITE, gloss=0.85)
     dress(fetch("cane.glb"), lambda at, out, c: red if c[1] < 120 else white)
+    for o in bpy.context.scene.objects:
+        for v in o.data.vertices:
+            v.co += v.normal * 0.018 * max(o.dimensions) / max(o.scale)
 
 
 def snowman():
@@ -411,12 +431,19 @@ def leafshape(size):
 def leaves():
     random.seed(3)
     ball((0.6, 0.6, 0.42), paint(AUTUMN[3], gloss=0.15), place((0, 0, 0.02)), 9, 5)
-    for i in range(26):
-        a, up = i * 2.4, math.asin((i + 0.5) / 26)
+    # Only the outer side of each is ever seen
+    for i in range(44):
+        a, up = i * 2.4, math.asin((i + 0.5) / 44)
         n = Vector((math.sin(a) * math.cos(up), -math.cos(a) * math.cos(up), math.sin(up)))
-        at = Vector((n.x * 0.62, n.y * 0.62, 0.02 + n.z * 0.44))
-        turn = (n + Vector((random.uniform(-0.5, 0.5), random.uniform(-0.5, 0.5), 0.25))).to_track_quat("Y", "Z") @ Euler((0, random.random() * 6, 0)).to_quaternion()
-        slab(leafshape(0.42), 0.03, paint(AUTUMN[i % 5], gloss=0.25), Matrix.LocRotScale(at, turn, None), 0)
+        turn = (n + Vector((random.uniform(-0.45, 0.45), random.uniform(-0.45, 0.45), 0.2))).to_track_quat("-Y", "Z") @ Euler((0, random.random() * 6, 0)).to_quaternion()
+        at = Matrix.LocRotScale(Vector((n.x * 0.63, n.y * 0.63, 0.02 + n.z * 0.45)), turn, None)
+        bm = bmesh.new()
+        shape = bm.faces.new([bm.verts.new((x, 0, z)) for x, z in leafshape(random.uniform(0.36, 0.46))])
+        if shape.normal.y > 0:
+            shape.normal_flip()
+        mesh = bpy.data.meshes.new("leaf")
+        bm.to_mesh(mesh)
+        put(mesh, [paint(AUTUMN[i % 5], gloss=0.25)], at)
 
 
 def leaf():
@@ -484,5 +511,5 @@ MAKE = {"crate": crate, "ball": ball_, "duck": duck, "swim": swim, "pin": pin, "
         "bauble": bauble, "cane": cane, "snowman": snowman, "ginger": ginger, "icecream": icecream, "popcorn": popcorn, "kernel": kernel,
         "spotlight": spotlight, "drum": drum, "hat": hat, "letter_n": letter, "letter_y": letter, "letter_c": letter,
         "pumpkin": pumpkin, "leaves": leaves, "leaf": leaf, "basket": basket,
-        "plank": plank, "post": post, "stave": stave, "hoop": hoop, "side": side, "snowball": snowball, "chunk": chunk, "apple": apple}
+        "parasol": parasol, "plank": plank, "post": post, "stave": stave, "hoop": hoop, "side": side, "snowball": snowball, "chunk": chunk, "apple": apple}
 MAKE[entry["name"].removeprefix("prop_")]()
