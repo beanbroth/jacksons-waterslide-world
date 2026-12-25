@@ -1,16 +1,14 @@
 use super::body::{limb_ring, wrap};
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, chip, cup, drum, hoop, loft, round, sculpt, sides, star, tube, turned, v};
-use super::shirts::Dye;
+use super::kit::{Ring, Sheet, chip, cup, drum, hoop, round, sides, star, tube, turned, v};
 use crate::core::Rgb;
 use crate::core::color::STEEL;
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::FRAC_PI_2;
 
 const MAIN: Paint = Paint::A.gloss(0.35);
 const TRIM: Paint = Paint::B.gloss(0.35);
-const BARE: Paint = Paint::B.gloss(0.25);
 const EYE: Paint = Paint::fixed(Rgb::hex(0x1b1a20)).gloss(0.9);
 const METAL: Paint = Paint::fixed(STEEL).gloss(0.95);
 const FOLD: Rgb = Rgb::hex(0xc8c8d0);
@@ -21,17 +19,16 @@ const FLOOR: f32 = -1.025;
 pub struct Shoe {
     pub item: Item,
     pub build: fn(&mut Builder),
-    pub dye: Dye,
     pub fins: bool,
 }
 
 const fn shoe(item: Item, build: fn(&mut Builder)) -> Shoe {
-    Shoe { item, build, dye: Dye::Both, fins: false }
+    Shoe { item, build, fins: false }
 }
 
 pub const SHOES: &[Shoe] = &[
-    Shoe { dye: Dye::MainSkin, ..shoe(item("BARE FEET", 0, &[]), foot) },
-    Shoe { dye: Dye::MainSkin, ..shoe(item("FLIP-FLOPS", 0, &[0xff5a8a]), flip_flops) },
+    shoe(item("NONE", 0, &[]), |_| {}),
+    shoe(item("FLIP-FLOPS", 0, &[0xff5a8a]), flip_flops),
     shoe(item("TRAINERS", 0, &[0xe8263b, 0xffffff]), trainers),
     shoe(item("WELLIES", 0, &[0xffd22e, 0x2f6bff]), wellies),
     shoe(item("STRIPY SOCKS", 0, &[0xffffff, 0xff7a1a]), socks),
@@ -63,41 +60,12 @@ fn mouth(b: &mut Builder, y: f32) {
     hole.fan(b, &[(0.49, 0.34), (0.34, 0.49), (-0.34, 0.49), (-0.49, 0.34), (-0.49, -0.34), (-0.34, -0.49), (0.34, -0.49), (0.49, -0.34)].map(Vec2::from));
 }
 
-fn foot(b: &mut Builder) {
-    bare(b, FLOOR);
-}
-
-// The heel closes over a trouser leg, and the instep slopes down from it to five toes
-fn bare(b: &mut Builder, low: f32) {
-    const COLS: usize = 20;
-    loft(b, &limb_ring(), &[(BARE, &[(-0.07, low), (0.036, low + 0.08), (0.036, low + 0.14), (-0.006, -0.74)])]);
-    b.paint(BARE);
-    let top = |u: f32, v: f32| {
-        // How far back, how high and how much of the gaps between the toes
-        const SIDE: [(f32, f32, f32); 5] = [(-0.05, 0.0, 1.0), (0.0, 0.08, 1.0), (-0.06, 0.17, 1.0), (-0.2, 0.19, 0.0), (-0.42, 0.31, 0.0)];
-        let (back, up, toes) = SIDE[(v * 4.0).round() as usize % 5];
-        let edge = 1.0 - (u * 2.0 - 1.0).abs().powi(7);
-        let gap = toes * (1.0 - (u * 5.0 * PI).sin().abs());
-        let curve = 0.74 - 0.5 * (u - 0.5).powi(2);
-        Vec3::new((u - 0.5) * (0.97 - 0.07 * toes), low + up * edge * (1.0 - gap * 0.45), curve + back - gap * 0.09)
-    };
-    sculpt(b, COLS, 4, &|u, v| {
-        let row = (v * 4.0).clamp(0.0, 4.0);
-        let (low, high) = (row.floor() / 4.0, row.ceil() / 4.0);
-        top(u, low).lerp(top(u, high), row.fract())
-    });
-    b.surface(COLS, 1, |u, v| {
-        let front = top(u, 0.0);
-        (Vec3::new(front.x, low, if v == 0.0 { 0.3 } else { front.z }), Vec3::NEG_Y)
-    });
-}
-
 fn flip_flops(b: &mut Builder) {
-    slab(b, 1.04, 1.34, &[(MAIN.shade(FOLD), &[(-0.05, FLOOR - 0.01), (0.0, FLOOR + 0.02), (0.0, -0.96)]), (MAIN, &[(0.0, -0.96), (0.0, -0.93), (-0.04, -0.91)])]);
-    bare(b, -0.93);
-    b.paint(MAIN);
+    slab(b, 1.06, 1.2, &[(MAIN.shade(FOLD), &[(-0.05, FLOOR - 0.01), (0.0, FLOOR + 0.02), (0.0, -0.96)]), (MAIN, &[(0.0, -0.96), (0.0, -0.93), (-0.04, -0.91)])]);
+    let top = Sheet::flat(turned(0.0, -0.92, 0.07, Quat::from_rotation_x(-FRAC_PI_2)), 0.01);
+    top.fan(b, &[(0.5, 0.3), (0.32, 0.57), (-0.32, 0.57), (-0.5, 0.3), (-0.5, -0.3), (-0.32, -0.57), (0.32, -0.57), (0.5, -0.3)].map(Vec2::from));
     sides(|s| {
-        let strap = [(0.0, -0.9, 0.7), (0.0, -0.72, 0.56), (0.24, -0.68, 0.5), (0.47, -0.78, 0.3), (0.54, -0.92, 0.1)];
+        let strap = [(0.0, -0.92, 0.57), (0.0, -0.74, 0.5), (0.26, -0.7, 0.5), (0.49, -0.78, 0.42), (0.52, -0.93, 0.05)];
         tube(b, &strap.map(|(x, y, z)| (Vec3::new(x * s, y, z), 0.055)), 5);
     });
     b.paint(MAIN.shade(SHADOW));

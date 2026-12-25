@@ -40,6 +40,11 @@ pub const FACES: &[Face] = &[
     (item("ROBOT", 700, &[0x27303d, 0x3dffd0]), robot),
 ];
 
+// A face of one colour has the other free for skin, so the head is part of its mesh
+pub fn with_head(face: usize) -> bool {
+    FACES[face].0.colors.len() < 2
+}
+
 fn on() -> Sheet {
     Sheet::head(LIFT)
 }
