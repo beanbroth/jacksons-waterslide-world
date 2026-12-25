@@ -25,6 +25,9 @@ const AHEAD: f32 = 24.0;
 const GLANCE: f32 = 0.7;
 const GLANCE_NARROW: f32 = 0.25;
 const POOL_BACK: f32 = 7.0;
+const POOL_HIGH: f32 = 3.8;
+// Metres from the middle the eye stays within, clear of the big floats round the edge
+const POOL_CLEAR: f32 = 12.0;
 const RUSH: f32 = 0.012;
 const ROLL: f32 = 0.09;
 
@@ -147,7 +150,8 @@ impl Camera {
             Mode::Pool => {
                 self.orbit += mix(ORBIT_FAST, ORBIT, ramp(ORBIT_FACE * 0.4, ORBIT_FACE, self.orbit)) * dt;
                 let around = Quat::from_rotation_y(self.orbit) * -ahead;
-                let offset = around * POOL_BACK + Vec3::Y * POOL_BACK * 0.42;
+                let out = level(target - course.pool);
+                let offset = (out + around * POOL_BACK).clamp_length_max(POOL_CLEAR) - out + Vec3::Y * POOL_HIGH;
                 (offset, Vec3::Y * 0.5 - offset)
             }
         };
