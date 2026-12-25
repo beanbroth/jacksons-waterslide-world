@@ -1,5 +1,6 @@
 use super::cull::{Frustum, Sight};
 use super::gl::compile;
+use super::land::Land;
 use super::picture::Picture;
 use super::scene::{Lagoon, Scene};
 use super::shadow::ShadowMap;
@@ -7,7 +8,7 @@ use super::slide::Slide;
 use super::sprites::Sprites;
 use super::toys::{Toys, light_box};
 use super::{Meshes, Queue, SlideChunk, View, bake};
-use crate::world::Theme;
+use crate::world::{LandMap, Theme};
 use glam::Vec3;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
@@ -47,6 +48,7 @@ pub struct Renderer {
     shadow: ShadowMap,
     picture: Picture,
     lagoon: Lagoon,
+    land: Land,
 }
 
 impl Renderer {
@@ -79,6 +81,7 @@ impl Renderer {
             shadow: ShadowMap::new(&gl, SHADOW_SIZE),
             picture: Picture::default(),
             lagoon: Lagoon::default(),
+            land: Land::default(),
             gl,
         })
     }
@@ -100,6 +103,10 @@ impl Renderer {
         self.lagoon = Lagoon { center, radius };
     }
 
+    pub fn set_land(&mut self, map: &LandMap) {
+        self.land.set(&self.gl, map);
+    }
+
     // Texels across the shadow map, 0 for no shadows
     pub fn set_shadow(&mut self, size: u32) {
         if self.shadow.size() != size.max(1) as i32 {
@@ -115,7 +122,7 @@ impl Renderer {
         let map = self.shadow.on().then(|| self.shadow.fit(theme.sun_direction, view.focus));
         let light = map.as_ref().map(light_box);
         let scene = Scene::new(view, &matrix, self.aspect(), theme, map.as_ref().map(|m| (&self.shadow, m)));
-        self.share(&scene.lagoon(self.lagoon).wake(queue.wake));
+        self.share(&scene.lagoon(self.lagoon).land(theme, self.land.corner, self.land.size).wake(queue.wake));
         self.toys.upload(gl, queue, Some(&camera), light.as_ref());
 
         if let Some(light) = &light {

@@ -7,7 +7,7 @@ use crate::hud::Hud;
 use crate::props::{Smash, Stars};
 use crate::render::{Library, Meshes, Queue, SlideChunk, View, Wake};
 use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
-use crate::world::{STAGE, Theme, World};
+use crate::world::{LandMap, STAGE, Theme, World};
 use glam::{Affine3A, Vec3};
 
 const LONGEST_FRAME: f32 = 0.05;
@@ -129,6 +129,11 @@ impl Game {
         self.hud.time = 0.0;
         self.steering = Input::default();
         mesh::build(&self.course)
+    }
+
+    // The ground under the level, for the renderer
+    pub fn land(&self) -> &LandMap {
+        &self.world.land
     }
 
     // The wings button was pressed

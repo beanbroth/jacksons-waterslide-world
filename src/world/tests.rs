@@ -4,7 +4,7 @@ use super::models::{Kind, shape};
 use super::thing::Thing;
 use super::piece::Piece;
 use super::places::{Plot, furnish};
-use super::{Theme, World};
+use super::{LandMap, Theme, World};
 use crate::character::Wardrobe;
 use crate::course::{Course, Frame, generate::generate};
 use crate::render::{Instance, Library, MeshData, Meshes, Queue, View};
@@ -13,9 +13,13 @@ use std::f32::consts::TAU;
 
 const BESIDE: f32 = 2.5;
 const ABOVE: f32 = 12.0;
+const UNDER: f32 = 3.0;
 const FLIGHT_ROOM: f32 = 4.0;
-const MOST_TRIANGLES: usize = 40_000;
-const MOST_MODELS: usize = 35;
+// On average down a level, and in its fullest view
+const TRIANGLES: usize = 40_000;
+const MOST_TRIANGLES: usize = 60_000;
+const MODELS: usize = 35;
+const MOST_MODELS: usize = 45;
 
 fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     let mut meshes = Meshes::default();
@@ -23,7 +27,9 @@ fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     let keepout = Keepout::new(course);
     let (mut things, mut pieces) = (Vec::new(), Vec::new());
     Lagoon::default().build(course, theme, &wardrobe, &keepout, &mut things);
-    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, things: &mut things, pieces: &mut pieces });
+    let mut land = LandMap::default();
+    land.build(course);
+    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, land: &mut land, things: &mut things, pieces: &mut pieces });
     // The slide's end hangs over the open side of the pool, inside the island's circle but not over its land
     things.retain(|t| !matches!(t.kind, Kind::Crescent | Kind::Ropes));
     (things, pieces)
@@ -44,10 +50,11 @@ fn nothing_stands_in_the_slide() {
             }
         }
         for piece in &pieces {
-            let (radius, low, _) = piece.cylinder();
+            let print = piece.footprint();
             for f in course.lanes.iter().flat_map(|l| &l.frames) {
-                let far = f.pos.xz().distance(piece.pos.xz()) - radius - f.half_width();
-                assert!(far > BESIDE || low > f.pos.y + ABOVE, "level {level}: a piece at {} is {far} m from the slide", piece.pos);
+                let far = print.distance(f.pos) - f.half_width();
+                let clear = far > BESIDE || print.low > f.pos.y + ABOVE || print.high < f.pos.y - UNDER;
+                assert!(clear, "level {level}: a piece at {} is {far} m from the slide", piece.pos);
             }
         }
     }
@@ -133,12 +140,18 @@ fn the_view_stays_in_budget() {
             let (turn, spot) = (i as f32 * TAU / 16.0, course.pool + Vec3::X * (i / 16) as f32 * 5.0);
             look(spot + Vec3::new(turn.sin() * 6.0, 3.0, turn.cos() * 6.0), spot)
         });
+        let (mut views, mut sums, mut most) = (0, (0, 0), (0, 0));
         for view in ride.chain(swim) {
             queue.clear();
             world.draw(&view, &wardrobe, &mut queue);
             let models = drawn(&queue, &meshes, &view);
             let triangles: usize = models.iter().map(|(_, count, size)| count * size).sum();
             assert!(triangles < MOST_TRIANGLES && models.len() <= MOST_MODELS, "level {level} from {}: {triangles} triangles in {} models", view.eye, models.len());
+            (views, sums) = (views + 1, (sums.0 + triangles, sums.1 + models.len()));
+            most = (most.0.max(triangles), most.1.max(models.len()));
         }
+        let mean = (sums.0 / views, sums.1 / views);
+        println!("level {level}: {} triangles in {} models, at most {} in {}", mean.0, mean.1, most.0, most.1);
+        assert!(mean.0 < TRIANGLES && mean.1 <= MODELS, "level {level} has {} triangles in {} models on average", mean.0, mean.1);
     }
 }

@@ -69,6 +69,7 @@ impl App {
         let slide = self.game.start(level);
         self.renderer.set_slide(&slide);
         self.renderer.set_lagoon(self.game.course.pool, LAGOON);
+        self.renderer.set_land(self.game.land());
     }
 
     // Called by web/js/quality.js. `shadow` is texels across the shadow map, 0 for none

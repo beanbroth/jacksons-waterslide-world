@@ -6,6 +6,28 @@
 | Rubik SemiBold, Copyright 2015 The Rubik Project Authors. A subset | `web/fonts/reading.woff2` | SIL Open Font License 1.1 (`rubik_OFL.txt` beside the font) |
 | Phosphor Icons Fill, Copyright (c) 2020-2021 Phosphor Icons, plus a hair icon of our own | `web/js/icons.js` | MIT (`web/art/icons_LICENSE.txt`) |
 
+## Models
+
+Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creativecommons.org/licenses/by/3.0/
+
+| Model | By | Page | Licence |
+|---|---|---|---|
+| City Builder Bits: shops, houses and cars | Kay Lousberg (www.kaylousberg.com) | https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | CC0 1.0 |
+| Skyscraper (the Empire State Building) | Poly by Google | https://poly.pizza/m/dIsZyy2FUY- | CC BY 3.0 |
+| Lady Liberty | Anna M | https://poly.pizza/m/ef9Yd09Doxh | CC BY 3.0 |
+| Apartment building | Poly by Google | https://poly.pizza/m/01lqee-dZAr | CC BY 3.0 |
+| Brown Building | J-Toastie | https://poly.pizza/m/fGKIlWGDNH | CC BY 3.0 |
+| Building Red | J-Toastie | https://poly.pizza/m/lbNz2dClar | CC BY 3.0 |
+| Building Green | J-Toastie | https://poly.pizza/m/FmjsfA1eHY | CC BY 3.0 |
+| Building Red Corner | J-Toastie | https://poly.pizza/m/9JuFwnivP0 | CC BY 3.0 |
+| tower (a water tower) | Jie gu | https://poly.pizza/m/3YJwqg2HC6k | CC BY 3.0 |
+| Bedford-Nostrand G (a subway entrance) | Anonymous | https://poly.pizza/m/b7KTd-6GZDh | CC BY 3.0 |
+| Traffic Light | Quaternius | https://poly.pizza/m/lg9AKWejnF | CC0 1.0 |
+| Schoolbus | Poly by Google | https://poly.pizza/m/8xacyNqdJ3t | CC BY 3.0 |
+| Helicopter | jeremy | https://poly.pizza/m/eb7b31pjGtQ | CC BY 3.0 |
+
+The towers in `art/models/city/towers.py` are our own.
+
 ## Sounds and music
 
 Every one is CC0 1.0 (public domain): no credit is asked for, and all of it is deserved. The files are in `web/audio/`,
