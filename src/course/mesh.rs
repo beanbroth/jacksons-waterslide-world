@@ -1,6 +1,7 @@
 use super::section::{Rims, THICK, TRIM, WHOLE, inside, outside, section};
 use super::sheet::{Point, Sheet};
-use super::{Course, Flavor, Frame, Lane};
+use super::stream::SURFACE;
+use super::{Course, Flavor, Frame, Lane, water};
 use crate::core::ramp;
 use crate::core::color::{SLIDE_RED, STAR_GOLD, STEEL};
 use crate::render::SlideChunk;
@@ -17,8 +18,15 @@ const PANEL_END: usize = 5;
 // Metres from a fork or join where two branches' walls start and finish coming apart
 const PARTING: [f32; 2] = [1.0, 10.0];
 
-pub fn build(course: &Course) -> Vec<SlideChunk> {
-    let mut chunks = Vec::new();
+// The level's slide and the water on it, in pieces of the same lengths
+#[derive(Default)]
+pub struct Skins {
+    pub slide: Vec<SlideChunk>,
+    pub water: Vec<SlideChunk>,
+}
+
+pub fn build(course: &Course) -> Skins {
+    let mut skins = Skins::default();
     let shifts = shifts(course);
     for (i, lane) in course.lanes.iter().enumerate() {
         let slide = Slide::new(course, i, shifts[i]);
@@ -26,11 +34,12 @@ pub fn build(course: &Course) -> Vec<SlideChunk> {
         while from + 1 < lane.frames.len() {
             let left = lane.frames.len() - 1 - from;
             let to = if left < CHUNK * 3 / 2 { from + left } else { from + CHUNK };
-            chunks.push(slide.chunk(from, to));
+            skins.slide.push(slide.chunk(from, to));
+            skins.water.push(water::chunk(&slide, from, to));
             from = to;
         }
     }
-    chunks
+    skins
 }
 
 // How far each lane sits across from the trunk it left, so the water's pattern runs on through forks and joins
@@ -44,11 +53,11 @@ fn shifts(course: &Course) -> Vec<f32> {
     shifts
 }
 
-struct Slide<'a> {
-    lane: &'a Lane,
-    shift: f32,
+pub struct Slide<'a> {
+    pub lane: &'a Lane,
+    pub shift: f32,
     // Nothing leads into its start
-    open: bool,
+    pub open: bool,
     // Whether its left and right walls are shared with the next branch where it leaves a fork and where it rejoins
     forks: [bool; 2],
     joins: [bool; 2],
@@ -113,46 +122,56 @@ impl<'a> Slide<'a> {
         points.iter_mut().for_each(|p| p.x += self.shift);
     }
 
-    fn along(&self, s: f32) -> f32 {
+    pub fn along(&self, s: f32) -> f32 {
         self.lane.start + s * self.lane.scale
     }
 
-    fn skin(&self, sheet: &mut Sheet, from: usize, to: usize) {
+    // Runs of cross sections with the same number of troughs, for the water too so that it lies on the same facets.
+    // Dividers start and stop where the floor is still flat, so one frame is in both runs there
+    pub fn rows(&self, from: usize, to: usize) -> Vec<Vec<(usize, Frame)>> {
         let frames = &self.lane.frames;
-        let (mut at, mut before) = (from, None);
-        loop {
-            let f = frames[at];
-            let rims = self.rims(at as f32);
-            let points = section(&f, rims);
-            let row = self.row(sheet, points.clone(), at as f32);
-            if let Some(before) = before {
-                sheet.bridge(before, row, &points);
-            }
-            if at == to {
-                break;
-            }
+        let mut at = from;
+        let mut runs = vec![vec![(at, frames[at])]];
+        while at < to {
+            let (f, rims) = (&frames[at], self.rims(at as f32));
+            let parting = |s: usize| (0..2).any(|side| (self.rims(s as f32)[side] - rims[side]).abs() > 0.3);
             let mut next = at + 1;
             let lanes = frames[next].lanes;
-            before = if lanes == f.lanes {
-                let parting = |s: usize| (0..2).any(|side| (self.rims(s as f32)[side] - rims[side]).abs() > 0.3);
+            if lanes > f.lanes {
+                runs.push(vec![(at, Frame { lanes, ridge: 0.0, ..*f })]);
+            } else if lanes < f.lanes {
+                if let Some(run) = runs.last_mut() {
+                    run.push((next, Frame { lanes: f.lanes, ridge: 0.0, ..frames[next] }));
+                }
+                runs.push(Vec::new());
+            } else {
                 while next < to
                     && next - at < LONGEST_ROW
                     && frames[next + 1].lanes == lanes
-                    && near(&f, &frames[next + 1])
+                    && near(f, &frames[next + 1])
                     && !parting(next + 1)
                 {
                     next += 1;
                 }
-                Some(row)
-            } else if lanes > f.lanes {
-                // Dividers start or stop where the floor is still flat, so one row is made again with the other layout
-                Some(self.row(sheet, section(&Frame { lanes, ridge: 0.0, ..f }, WHOLE), at as f32))
-            } else {
-                let end = self.row(sheet, section(&Frame { lanes: f.lanes, ridge: 0.0, ..frames[next] }, WHOLE), next as f32);
-                sheet.bridge(row, end, &points);
-                None
-            };
+            }
+            if let Some(run) = runs.last_mut() {
+                run.push((next, frames[next]));
+            }
             at = next;
+        }
+        runs
+    }
+
+    fn skin(&self, sheet: &mut Sheet, from: usize, to: usize) {
+        for run in self.rows(from, to) {
+            let mut before = None;
+            for (at, f) in run {
+                let points = section(&f, if f.lanes > 1 && f.ridge <= 0.0 { WHOLE } else { self.rims(at as f32) });
+                let row = self.row(sheet, points.clone(), at as f32);
+                if let Some(before) = before.replace(row) {
+                    sheet.bridge(before, row, &points);
+                }
+            }
         }
     }
 
@@ -202,7 +221,6 @@ impl<'a> Slide<'a> {
                 let normal = p.normal * cos + f.tangent * facing * sin;
                 p.pos += normal * round - p.normal * THICK * 0.5;
                 p.normal = normal;
-                p.wet = 0;
             }
             points
         };
@@ -220,7 +238,6 @@ impl<'a> Slide<'a> {
         let mut top = inside(&f, 0.0, SLIDE_RED.scale(0.8));
         for p in &mut top {
             p.normal = f.tangent * facing;
-            p.wet = 0;
             p.cut = false;
         }
         let mut bottom = top.clone();
@@ -242,7 +259,7 @@ impl<'a> Slide<'a> {
                     let x = (i as f32 / HALF as f32 - 1.0) * 2.6;
                     let f = self.lane.frame(s - x.abs() * 0.75 - back);
                     let normal = f.normal(x);
-                    Point { pos: f.point(x) + normal * 0.03, normal, x, color: STAR_GOLD, wet: 90, cut: false }
+                    Point { pos: f.point(x) + normal * SURFACE, normal, x, color: STAR_GOLD, cut: false }
                 })
                 .collect()
         };
@@ -266,8 +283,8 @@ mod tests {
     fn triangles_face_their_normals_and_stay_thrifty() {
         for level in [1, 2, 3, 14, 28] {
             let course = generate(level);
-            let chunks = build(&course);
-            for c in &chunks {
+            let Skins { slide, water } = build(&course);
+            for c in slide.iter().chain(&water) {
                 for t in c.indices.chunks(3) {
                     let v = |i: usize| &c.verts[t[i] as usize];
                     let p = |i: usize| Vec3::from(v(i).pos);
@@ -277,16 +294,16 @@ mod tests {
                     assert!(face.length() < 1e-3 || toward > 0.0, "level {level}: {:?} {:?} faces {face}", v(0).flow, p(0));
                 }
             }
-            let most = (0..course.length as usize)
-                .step_by(20)
-                .map(|at| {
-                    let seen = |c: &&SlideChunk| c.verts.iter().any(|v| (at as f32..at as f32 + 250.0).contains(&v.flow[1]) && v.color[3] > 0);
+            let most = [&slide, &water].map(|chunks| {
+                let ahead = |at: usize| {
+                    let seen = |c: &&SlideChunk| c.verts.iter().any(|v| v.flow[1] > 0.0 && (at as f32..at as f32 + 250.0).contains(&v.flow[1]));
                     chunks.iter().filter(seen).map(|c| c.indices.len() / 3).sum::<usize>()
-                })
-                .max();
-            let all: usize = chunks.iter().map(|c| c.indices.len() / 3).sum();
-            println!("level {level}: {} chunks, {all} triangles, at most {most:?} ahead", chunks.len());
-            assert!(most < Some(40_000));
+                };
+                (0..course.length as usize).step_by(20).map(ahead).max().unwrap()
+            });
+            let count = |chunks: &[SlideChunk]| chunks.iter().map(|c| c.indices.len() / 3).sum::<usize>();
+            println!("level {level}: {} pieces, {} triangles and {} of water, at most {most:?} ahead", slide.len(), count(&slide), count(&water));
+            assert!(most[0] < 40_000 && most[1] < 20_000);
         }
     }
 }

@@ -13,9 +13,10 @@ pub mod world;
 
 use crate::character::Act;
 use crate::core::Rgb;
+use crate::course::mesh::Skins;
 use crate::events::{EVENT_FLOATS, Event};
 use crate::game::{Game, Screen};
-use crate::render::{Library, Meshes, Queue, Renderer, SlideChunk};
+use crate::render::{Library, Meshes, Queue, Renderer};
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
 
@@ -71,7 +72,7 @@ impl App {
         self.build(&slide);
     }
 
-    fn build(&mut self, slide: &[SlideChunk]) {
+    fn build(&mut self, slide: &Skins) {
         self.renderer.set_slide(slide);
         self.renderer.set_hills(&self.game.world.hills);
         self.renderer.set_lagoon(self.game.course.pool, LAGOON);

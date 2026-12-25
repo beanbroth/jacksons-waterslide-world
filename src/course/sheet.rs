@@ -1,5 +1,5 @@
 use crate::core::Rgb;
-use crate::render::{SlideChunk, SlideVertex};
+use crate::render::{SlideChunk, SlideVertex, thin};
 use glam::Vec3;
 
 // A corner of a cross section. `cut` leaves a gap between it and the next one
@@ -9,7 +9,6 @@ pub struct Point {
     pub normal: Vec3,
     pub x: f32,
     pub color: Rgb,
-    pub wet: u8,
     pub cut: bool,
 }
 
@@ -21,7 +20,7 @@ pub struct Sheet {
 
 impl Sheet {
     pub fn vertex(&mut self, p: &Point, s: f32) -> u16 {
-        self.verts.push(SlideVertex::new(p.pos, p.normal, p.x, s, p.color, p.wet));
+        self.verts.push(SlideVertex::new(p.pos, p.normal, p.x, s, p.color));
         (self.verts.len() - 1) as u16
     }
 
@@ -54,12 +53,13 @@ impl Sheet {
         let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalize_or(Vec3::Y);
         let first = self.verts.len() as u16;
         for pos in corners {
-            self.vertex(&Point { pos, normal, x: 0.0, color, wet: 0, cut: false }, 0.0);
+            self.vertex(&Point { pos, normal, x: 0.0, color, cut: false }, 0.0);
         }
         self.indices.extend_from_slice(&[first, first + 1, first + 2]);
     }
 
     pub fn chunk(self) -> SlideChunk {
-        SlideChunk::new(self.verts, self.indices)
+        let far = thin(&self.verts, &self.indices);
+        SlideChunk::new(self.verts, self.indices, far)
     }
 }

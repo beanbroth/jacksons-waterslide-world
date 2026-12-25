@@ -28,10 +28,12 @@ pub enum Waist {
     Briefs,
     Grass,
     Tutu,
+    // What a tutu hangs from, hidden by a loose shirt
+    Sash,
     COUNT,
 }
 
-pub const WAISTS: [fn(&mut Builder); Waist::COUNT as usize] = [cord, belt, briefs, grass, tutu];
+pub const WAISTS: [fn(&mut Builder); Waist::COUNT as usize] = [cord, belt, briefs, grass, tutu, sash];
 
 impl Waist {
     // A skirt shows under any shirt, a waistband only under a tucked one
@@ -295,7 +297,7 @@ fn grass(b: &mut Builder) {
             let (top, out) = ring.along(u);
             let side = Vec3::new(out.y, 0.0, -out.x) * 0.19;
             let out = Vec3::new(out.x, 0.0, out.y);
-            let top = Vec3::new(top.x, -0.84, top.y) + out * 0.02 * layer as f32;
+            let top = Vec3::new(top.x, -0.84, top.y) + out * 0.04 * layer as f32;
             let long = 0.92 + 0.12 * ((i * 7 + layer * 3) % 5) as f32 * 0.5;
             let mid = top + out * 0.13 - Vec3::Y * long * 0.5;
             let tip = top + out * 0.24 - Vec3::Y * long;
@@ -312,8 +314,11 @@ fn grass(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
 }
 
-fn tutu(b: &mut Builder) {
+fn sash(b: &mut Builder) {
     band(b, CLOTH.gloss(0.5), 0.05, -1.02, -0.74);
+}
+
+fn tutu(b: &mut Builder) {
     let ring = Ring::rect(2.0, 1.0, 0.45, 4);
     for (layer, (y, reach, paint)) in [(-0.94, 0.4, TRIM), (-0.8, 0.5, CLOTH)].into_iter().enumerate() {
         let frill = |u: f32, v: f32| {

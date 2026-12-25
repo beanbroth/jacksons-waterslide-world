@@ -1,5 +1,6 @@
 use super::models::{ARCH_HALF, DISC_HEIGHT, GATE_HALF, Models};
 use super::pillars::Pillars;
+use super::stream::SURFACE;
 use super::{Course, Flavor, Frame, Lane};
 use crate::core::color::{INK, STEEL, WHITE};
 use crate::core::{Rgb, wave};
@@ -83,21 +84,21 @@ impl Furniture {
             let f = course.frame(*spot);
             let up = f.normal(spot.x);
             let turned = Mat3::from_cols(f.tangent.cross(up), up, -f.tangent);
-            Affine3A::from_mat3_translation(turned, f.point(spot.x) + up * 0.03)
+            Affine3A::from_mat3_translation(turned, f.point(spot.x) + up * SURFACE)
         }));
 
         let top = course.lanes[0].frames[0];
         let at = Affine3A::from_mat3_translation(standing(&top), top.pos);
         self.still.push(Part { mesh: self.models.deck, at, a: GATE_BLUE, b: STEEL, far: FAR });
         self.gate(&course.lanes[0].frame(16.0));
-        for lane in &course.lanes {
+        for (n, lane) in course.lanes.iter().enumerate() {
             if lane.exits.len() > 1 {
                 for exit in &lane.exits {
                     let branch = &course.lanes[exit.lane];
                     self.arch(&branch.frame(2.0), branch.flavor);
                 }
             }
-            self.boards(lane);
+            self.boards(lane, |s| course.leaps.iter().any(|l| l.spot.lane == n && l.over(s)));
             if lane.jump {
                 self.markers(lane.len(), |s| lane.frame(s));
             }
@@ -127,12 +128,12 @@ impl Furniture {
         self.signs.push(Sign { at, symbol, color, disc, ink });
     }
 
-    fn boards(&mut self, lane: &Lane) {
+    fn boards(&mut self, lane: &Lane, leapt: impl Fn(f32) -> bool) {
         let mut s = BOARDS_APART;
         while s < lane.len() - BOARDS_APART {
             let f = lane.frame(s);
             let bend = f.tangent.cross(lane.frame(s + 4.0).tangent).dot(Vec3::NEG_Y) / 4.0;
-            if bend.abs() > SHARP_BEND && f.lanes < 2 {
+            if bend.abs() > SHARP_BEND && f.lanes < 2 && !leapt(s) {
                 let out = -bend.signum();
                 let facing = Mat3::from_rotation_y(-out * 0.4 + if out > 0.0 { PI } else { 0.0 }) * 0.85;
                 let foot = f.point(out * f.half_width()) + f.right * out * 0.3;

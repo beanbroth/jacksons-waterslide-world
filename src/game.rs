@@ -1,12 +1,12 @@
 use crate::character::{Act, Cast, Drive, Outfit, Part, Puppet, STAND, Wardrobe, wardrobe::Wear};
 use crate::core::{Spring, Tune};
-use crate::course::{Course, Furniture, Spot, generate, mesh};
+use crate::course::{Course, Furniture, Spot, generate, mesh::{self, Skins}};
 use crate::events::Event;
 use crate::fx::Fx;
 use crate::hud::Hud;
 use crate::intro::{Intro, SHOW, Take};
 use crate::props::{Smash, Stars};
-use crate::render::{Library, Meshes, Queue, SlideChunk, View, Wake};
+use crate::render::{Library, Meshes, Queue, View, Wake};
 use crate::sim::{CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World, home};
 use glam::{Affine3A, Vec3};
@@ -114,7 +114,7 @@ impl Game {
     }
 
     // Builds the level's slide and puts everyone at the top. The caller hands the slide to the renderer
-    pub fn start(&mut self, level: u32) -> Vec<SlideChunk> {
+    pub fn start(&mut self, level: u32) -> Skins {
         self.course = generate::generate(level);
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
@@ -137,7 +137,7 @@ impl Game {
         mesh::build(&self.course)
     }
 
-    pub fn intro(&mut self) -> Vec<SlideChunk> {
+    pub fn intro(&mut self) -> Skins {
         let slide = self.start(SHOW);
         self.rest(Screen::Intro);
         self.intro = Intro::new(&self.course);
@@ -300,6 +300,7 @@ impl Game {
         let act = match p.mode {
             Mode::Slide => Act::Belly,
             Mode::Fly => Act::Fly,
+            Mode::Rim => Act::Trick,
             Mode::Pool => Act::Float,
         };
         Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
@@ -313,7 +314,7 @@ impl Game {
         h.stars = self.stars.count as f32;
         h.place = self.crowd.place() as f32;
         h.racers = RACERS as f32;
-        h.airborne = (self.player.mode == Mode::Fly) as u32 as f32;
+        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
         h.wings = 0.0;
