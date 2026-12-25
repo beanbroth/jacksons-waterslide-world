@@ -13,6 +13,9 @@ out vec3 vColor;
 out vec3 vMap;
 out vec2 vLook;
 out vec4 vFog;
+// Metres along and up a wall, and a number of its own for each thing
+out vec3 vWall;
+flat out int vFacade;
 
 void main() {
     vec4 local = vec4(aPos, 1.0);
@@ -21,11 +24,14 @@ void main() {
     vec3 scale = iRow0.xyz * iRow0.xyz + iRow1.xyz * iRow1.xyz + iRow2.xyz * iRow2.xyz;
     vec3 normal = aNormal / max(scale, 1e-8);
     vNormal = normalize(vec3(dot(iRow0.xyz, normal), dot(iRow1.xyz, normal), dot(iRow2.xyz, normal)));
-    float slot = aColor.a * 255.0;
-    vec3 tint = slot < 0.5 ? vec3(1.0) : slot < 1.5 ? iTintA.rgb : iTintB.rgb;
+    int code = int(aColor.a * 255.0 + 0.5), slot = code & 3;
+    vec3 tint = slot == 0 ? vec3(1.0) : slot == 1 ? iTintA.rgb : iTintB.rgb;
     vColor = aColor.rgb * tint;
     vColor *= vColor;
     vLook = aLook.xy;
+    vFacade = code >> 2;
+    vec3 sized = aPos * sqrt(scale);
+    vWall = vec3(abs(aNormal.x) > abs(aNormal.z) ? sized.z : sized.x, sized.y, fract(iRow0.w * 0.0713 + iRow2.w * 0.0391));
     vToEye = uEye.xyz - pos;
     vMap = mapped(pos, vNormal);
     vFog = fogged(pos);

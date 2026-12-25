@@ -1,5 +1,5 @@
 use super::piece::Piece;
-use super::{Scene, Theme};
+use super::{Ground, Scene, Theme};
 use crate::core::{Rgb, color::WHITE, mix, ramp, wave};
 use crate::render::{Library, Queue, Sprite, SpriteShape, View};
 use glam::Vec3;
@@ -41,6 +41,7 @@ pub fn theme() -> Theme {
         night: 0.35,
         snow: 0.5,
         haze: 0.006,
+        ground: Ground::Sea,
     }
 }
 
