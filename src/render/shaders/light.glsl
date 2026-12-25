@@ -1,13 +1,13 @@
 uniform mediump sampler2DShadow uShadowMap;
-uniform sampler2D uNoise;
+uniform mediump sampler2D uNoise;
 
-float shaded(vec3 at) {
+float shaded(highp vec3 at) {
     vec2 edge = abs(at.xy - 0.5);
     float inside = (1.0 - smoothstep(0.4, 0.5, max(edge.x, edge.y))) * uSun.w;
     if (inside <= 0.0) return 1.0;
     float light;
     if (uMap.y > 0.5) {
-        vec2 a = vec2(0.4, 1.0) * uMap.x, b = vec2(1.0, -0.4) * uMap.x;
+        highp vec2 a = vec2(0.4, 1.0) * uMap.x, b = vec2(1.0, -0.4) * uMap.x;
         light = 0.25 * (textureLod(uShadowMap, at + vec3(a, 0.0), 0.0) + textureLod(uShadowMap, at - vec3(a, 0.0), 0.0)
             + textureLod(uShadowMap, at + vec3(b, 0.0), 0.0) + textureLod(uShadowMap, at - vec3(b, 0.0), 0.0));
     } else {

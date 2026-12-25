@@ -1,4 +1,5 @@
 // Four clouds, each a heap of balls on a flat base. rg: which way the surface faces, b: height up the cloud, a: cover
+precision highp float;
 out vec4 color;
 
 float hash(float n) {

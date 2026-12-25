@@ -1,4 +1,4 @@
-use super::cull::Frustum;
+use super::cull::{Frustum, Sight};
 use super::gl::compile;
 use super::picture::Picture;
 use super::scene::{Lagoon, Scene};
@@ -111,7 +111,7 @@ impl Renderer {
     pub fn draw(&mut self, view: &View, theme: &Theme, queue: &Queue) {
         let (gl, programs) = (&self.gl, &self.programs);
         let matrix = view.matrix(self.aspect());
-        let camera = Frustum::of(&matrix);
+        let camera = Sight { frustum: Frustum::of(&matrix), eye: view.eye };
         let map = self.shadow.on().then(|| self.shadow.fit(theme.sun_direction, view.focus));
         let light = map.as_ref().map(light_box);
         let scene = Scene::new(view, &matrix, self.aspect(), theme, map.as_ref().map(|m| (&self.shadow, m)));
@@ -132,7 +132,7 @@ impl Renderer {
         gl.use_program(Some(&programs.toy));
         self.toys.draw(gl);
         gl.use_program(Some(&programs.slide));
-        self.slide.draw(gl, &camera);
+        self.slide.draw(gl, &camera.frustum);
         gl.bind_vertex_array(self.empty.as_ref());
         gl.use_program(Some(&programs.sea));
         gl.draw_arrays(Gl::TRIANGLES, 0, SEA_VERTICES);

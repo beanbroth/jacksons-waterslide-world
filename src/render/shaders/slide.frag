@@ -1,15 +1,15 @@
-in vec3 vToEye;
+in highp vec3 vToEye;
 in vec3 vNormal;
 in vec3 vAlong;
-in vec3 vMap;
+in highp vec3 vMap;
 in vec4 vColor;
 in vec4 vFog;
-in vec2 vFlow;
-in vec2 vWake;
+in highp vec2 vFlow;
+in highp vec2 vWake;
 out vec4 color;
 
 void main() {
-    float far = length(vToEye);
+    highp float far = length(vToEye);
     vec3 n = normalize(vNormal), toEye = vToEye / far;
     vec3 along = normalize(vAlong), across = cross(along, n);
     float wet = smoothstep(0.02, 0.5, vColor.a);

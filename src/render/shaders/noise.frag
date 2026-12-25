@@ -1,4 +1,5 @@
 // Tiles. r: smooth hills, gb: their slope, a: a web of bright lines like light through ripples
+precision highp float;
 out vec4 color;
 
 vec2 hash(ivec2 cell, int period) {

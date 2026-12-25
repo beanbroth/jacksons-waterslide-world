@@ -19,14 +19,15 @@ pub struct Pending {
 // Starts a program without waiting for it, so a browser that compiles on other threads can do them all at once
 pub fn compile(gl: &Gl, name: &'static str, vertex: &str, fragment: &str) -> Result<Pending, JsValue> {
     let program = gl.create_program().ok_or("no program")?;
-    let shader = |kind: u32, body: String| -> Result<WebGlShader, JsValue> {
+    let shader = |kind: u32, precision: &str, body: String| -> Result<WebGlShader, JsValue> {
         let shader = gl.create_shader(kind).ok_or("no shader")?;
-        gl.shader_source(&shader, &format!("#version 300 es\nprecision highp float;\nprecision highp int;\n{SCENE}\n{SKY}\n{body}"));
+        gl.shader_source(&shader, &format!("#version 300 es\nprecision {precision} float;\nprecision highp int;\n{SCENE}\n{SKY}\n{body}"));
         gl.compile_shader(&shader);
         gl.attach_shader(&program, &shader);
         Ok(shader)
     };
-    let shaders = [shader(Gl::VERTEX_SHADER, vertex.into())?, shader(Gl::FRAGMENT_SHADER, format!("{LIGHT}\n{fragment}"))?];
+    // Phones run half precision about twice as fast, so fragment shaders ask for full only where they need it
+    let shaders = [shader(Gl::VERTEX_SHADER, "highp", vertex.into())?, shader(Gl::FRAGMENT_SHADER, "mediump", format!("{LIGHT}\n{fragment}"))?];
     gl.link_program(&program);
     Ok(Pending { name, program, shaders })
 }

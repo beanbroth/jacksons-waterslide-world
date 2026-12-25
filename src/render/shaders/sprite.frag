@@ -1,9 +1,9 @@
-in vec2 vUv;
+in highp vec2 vUv;
 in vec4 vColor;
 in vec4 vFog;
 flat in int vShape;
-flat in float vLong;
-flat in float vSpin;
+flat in highp float vLong;
+flat in highp float vSpin;
 out vec4 color;
 
 float disc(vec2 p, float radius, float soft) {
@@ -36,7 +36,7 @@ float flake(vec2 p) {
 
 // Mirrors SpriteShape in ../queue.rs. Stretched shapes keep round ends: `d` is the distance from a line, not a point
 void main() {
-    vec2 at = vec2(vUv.x, sign(vUv.y) * max(abs(vUv.y) - vLong, 0.0));
+    highp vec2 at = vec2(vUv.x, sign(vUv.y) * max(abs(vUv.y) - vLong, 0.0));
     float d = length(at), t = vUv.y / (1.0 + vLong);
     float soft = min(fwidth(vUv.x) * 1.5, 0.5);
     vec3 c = vColor.rgb;

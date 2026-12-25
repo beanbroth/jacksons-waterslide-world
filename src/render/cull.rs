@@ -17,6 +17,26 @@ impl Ball {
     }
 }
 
+// What the camera can make out: the space inside its projection, less whatever is too small and far to matter
+pub struct Sight {
+    pub frustum: Frustum,
+    pub eye: Vec3,
+}
+
+// Things that look smaller than this are left out. About two pixels of a small screen
+const SPECK: f32 = 0.003;
+
+impl Sight {
+    // How big a thing looks, as a share of its distance
+    pub fn size(&self, ball: Ball) -> f32 {
+        ball.reach / ball.center.distance(self.eye).max(0.01)
+    }
+
+    pub fn sees(&self, ball: Ball) -> bool {
+        self.size(ball) > SPECK && self.frustum.sees(ball)
+    }
+}
+
 // The space inside a projection: planes facing in, each with a unit normal
 pub struct Frustum([Vec4; 6]);
 
@@ -45,5 +65,7 @@ mod tests {
         assert!(frustum.sees(ball(0.0, 5.0, 10.0, 11.0)));
         assert!(!frustum.sees(ball(100.0, 5.0, -50.0, 1.0)));
         assert!(!frustum.sees(ball(0.0, 5.0, -1000.0, 50.0)));
+        let sight = Sight { frustum, eye: Vec3::new(0.0, 5.0, 0.0) };
+        assert!(sight.sees(ball(0.0, 5.0, -100.0, 0.5)) && !sight.sees(ball(0.0, 5.0, -500.0, 0.5)));
     }
 }

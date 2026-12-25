@@ -1,7 +1,7 @@
-in vec3 vToEye;
+in highp vec3 vToEye;
 in vec3 vNormal;
 in vec3 vColor;
-in vec3 vMap;
+in highp vec3 vMap;
 in vec2 vLook;
 in vec4 vFog;
 out vec4 color;

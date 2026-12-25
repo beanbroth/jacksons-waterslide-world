@@ -1,10 +1,10 @@
-in vec3 vPos;
-in vec3 vMap;
+in highp vec3 vPos;
+in highp vec3 vMap;
 out vec4 color;
 
 void main() {
-    vec3 offset = vPos - uEye.xyz;
-    float far = length(offset);
+    highp vec3 offset = vPos - uEye.xyz;
+    highp float far = length(offset);
     vec3 look = offset / far;
     vec4 broad = texture(uNoise, vPos.xz * 0.0045 + uSwell.xy);
     vec4 fine = texture(uNoise, vPos.zx * 0.021 + broad.yz * 0.05 + uSwell.zw);
@@ -15,9 +15,9 @@ void main() {
 
     float shallow = 0.0, rings = 0.0;
     if (uLagoon.w > 0.0) {
-        float d = distance(vPos.xz, uLagoon.xz) / uLagoon.w + (broad.x - 0.5) * 0.5;
+        highp float d = distance(vPos.xz, uLagoon.xz) / uLagoon.w + (broad.x - 0.5) * 0.5;
         shallow = 1.0 - smoothstep(1.0, 3.2, d);
-        float wave = sin(d * 9.0 - uEye.w * 12.0 + fine.x * 1.5);
+        highp float wave = sin(d * 9.0 - uEye.w * 12.0 + fine.x * 1.5);
         rings = smoothstep(0.75, 1.0, wave) * smoothstep(0.9, 1.1, d) * (1.0 - smoothstep(1.6, 3.4, d));
     }
     float patches = smoothstep(0.35, 0.75, broad.x);

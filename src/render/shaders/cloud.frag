@@ -1,5 +1,5 @@
-uniform sampler2D uClouds;
-in vec2 vUv;
+uniform mediump sampler2D uClouds;
+in highp vec2 vUv;
 in vec3 vSun;
 in vec3 vFog;
 in float vLow;

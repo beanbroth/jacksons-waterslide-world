@@ -7,6 +7,7 @@ pub mod queue;
 mod renderer;
 mod scene;
 mod shadow;
+mod simplify;
 mod slide;
 mod sprites;
 mod toys;

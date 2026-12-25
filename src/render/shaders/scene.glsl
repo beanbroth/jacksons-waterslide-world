@@ -1,34 +1,34 @@
-// Mirrored by Scene in ../scene.rs
+// Mirrored by Scene in ../scene.rs. Precisions are spelled out because the two stages have to agree on them
 layout(std140) uniform Scene {
-    mat4 uView;
-    mat4 uShadow;
+    highp mat4 uView;
+    highp mat4 uShadow;
     // w: a clock of 0 to TAU that repeats, so only whole multiples of it may be used
-    vec4 uEye;
+    highp vec4 uEye;
     // The camera's axes, scaled to reach the edges of the screen
-    vec4 uRight;
-    vec4 uUp;
-    vec4 uAhead;
+    highp vec4 uRight;
+    highp vec4 uUp;
+    highp vec4 uAhead;
     // w: shadows on
-    vec4 uSun;
+    mediump vec4 uSun;
     // w: night
-    vec4 uSunColor;
+    mediump vec4 uSunColor;
     // w: snow
-    vec4 uSky;
+    mediump vec4 uSky;
     // w: haze per metre
-    vec4 uHorizon;
-    vec4 uAmbientUp;
-    vec4 uAmbientDown;
-    vec4 uSea;
-    vec4 uShallows;
-    vec4 uCloud;
+    mediump vec4 uHorizon;
+    mediump vec4 uAmbientUp;
+    mediump vec4 uAmbientDown;
+    mediump vec4 uSea;
+    mediump vec4 uShallows;
+    mediump vec4 uCloud;
     // w: radius, 0 for none
-    vec4 uLagoon;
-    vec4 uRush;
-    vec4 uSwell;
+    highp vec4 uLagoon;
+    highp vec4 uRush;
+    highp vec4 uSwell;
     // w: strength
-    vec4 uWake;
-    vec4 uWakeAhead;
-    vec4 uWakeSide;
+    highp vec4 uWake;
+    highp vec4 uWakeAhead;
+    highp vec4 uWakeSide;
     // x: size of a shadow texel, y: filter it softly
-    vec4 uMap;
+    highp vec4 uMap;
 };
