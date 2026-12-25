@@ -70,7 +70,7 @@ fn foot(b: &mut Builder) {
 // The heel closes over a trouser leg, and the instep slopes down from it to five toes
 fn bare(b: &mut Builder, low: f32) {
     const COLS: usize = 20;
-    loft(b, &limb_ring(), &[(BARE, &[(-0.07, low), (0.036, low + 0.08), (0.036, -0.88), (-0.006, -0.74)])]);
+    loft(b, &limb_ring(), &[(BARE, &[(-0.07, low), (0.036, low + 0.08), (0.036, low + 0.14), (-0.006, -0.74)])]);
     b.paint(BARE);
     let top = |u: f32, v: f32| {
         // How far back, how high and how much of the gaps between the toes
@@ -97,7 +97,7 @@ fn flip_flops(b: &mut Builder) {
     bare(b, -0.93);
     b.paint(MAIN);
     sides(|s| {
-        let strap = [(0.0, -0.9, 0.7), (0.0, -0.72, 0.56), (0.24, -0.68, 0.5), (0.44, -0.78, 0.3), (0.5, -0.92, 0.1)];
+        let strap = [(0.0, -0.9, 0.7), (0.0, -0.72, 0.56), (0.24, -0.68, 0.5), (0.47, -0.78, 0.3), (0.54, -0.92, 0.1)];
         tube(b, &strap.map(|(x, y, z)| (Vec3::new(x * s, y, z), 0.055)), 5);
     });
     b.paint(MAIN.shade(SHADOW));

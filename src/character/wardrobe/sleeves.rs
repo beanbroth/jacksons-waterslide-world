@@ -1,4 +1,4 @@
-use super::body::{faces, limb_ring, stack, wrap};
+use super::body::{faces, limb_ring, stack};
 use super::kit::{Sheet, sides, v};
 use super::shirts::{BARE, CLOTH, FOLD, SHADOW, THIN, TRIM, flower, zigzag};
 use crate::render::Builder;
@@ -52,18 +52,18 @@ fn gloved(b: &mut Builder) {
 }
 
 fn striped(b: &mut Builder) {
-    wrap(b, &limb_ring(), 0.02, &[(CLOTH, SLEEVE, 0.2), (TRIM, SLEEVE, 0.36), (CLOTH, SLEEVE, 0.54), (TRIM, SLEEVE, 0.7), (CLOTH, SLEEVE, SHELL_TOP)]);
+    stack(b, &limb_ring(), 0.02, &[(CLOTH, SLEEVE, 0.2), (TRIM, SLEEVE, 0.36), (CLOTH, SLEEVE, 0.54), (TRIM, SLEEVE, 0.7), (CLOTH, SLEEVE, SHELL_TOP)]);
 }
 
 fn flowered(b: &mut Builder) {
-    wrap(b, &limb_ring(), -0.04, &[(CLOTH, 0.05, SHELL_TOP)]);
+    stack(b, &limb_ring(), -0.04, &[(CLOTH, 0.05, SHELL_TOP)]);
     for (i, sheet) in faces(0.05).iter().enumerate() {
         flower(b, sheet, if i % 2 == 0 { 0.12 } else { -0.1 }, 0.42 + 0.12 * (i % 2) as f32, 0.21, i as f32);
     }
 }
 
 fn checked(b: &mut Builder) {
-    wrap(b, &limb_ring(), -0.68, &[
+    stack(b, &limb_ring(), -0.68, &[
         (TRIM, CUFF, -0.52), (CLOTH, SLEEVE, -0.28), (CLOTH.shade(SHADOW), SLEEVE, -0.06), (CLOTH, SLEEVE, 0.2),
         (CLOTH.shade(SHADOW), SLEEVE, 0.42), (CLOTH, SLEEVE, SHELL_TOP),
     ]);
@@ -74,7 +74,7 @@ fn checked(b: &mut Builder) {
 }
 
 fn knitted(b: &mut Builder) {
-    wrap(b, &limb_ring(), -0.68, &[(TRIM, 0.075, -0.5), (CLOTH, 0.045, SHELL_TOP)]);
+    stack(b, &limb_ring(), -0.68, &[(TRIM, 0.075, -0.5), (CLOTH, 0.045, SHELL_TOP)]);
     b.paint(TRIM);
     for sheet in faces(0.045) {
         zigzag(b, &sheet, 0.12, 0.7, 4, 0.13);
