@@ -1,6 +1,7 @@
 use super::{Fx, Look};
 use crate::core::Rgb;
 use crate::core::color::{STAR_GOLD, WHITE};
+use crate::course::{Course, Spot};
 use crate::render::SpriteShape;
 use glam::{Vec2, Vec3};
 use std::f32::consts::TAU;
@@ -17,15 +18,18 @@ pub(super) const PARTY: &[Rgb] = &[
     WHITE,
 ];
 
+// Drops in the hardest landing
+const CROWN: f32 = 34.0;
+
 pub(super) const DROP: Look = Look {
     shape: SpriteShape::Drop,
     colors: WATER,
-    size: (0.035, 0.1),
-    life: (0.35, 0.7),
-    grow: (1.0, 0.3),
-    gravity: 15.0,
+    size: (0.035, 0.09),
+    life: (0.4, 0.8),
+    grow: (1.0, 0.4),
+    gravity: 18.0,
     drag: 0.3,
-    stretch: 0.025,
+    stretch: 0.014,
     ..Look::PLAIN
 };
 pub(super) const FOAM: Look = Look {
@@ -93,8 +97,7 @@ const TWINKLE: Look = Look {
     drag: 1.0,
     ..Look::PLAIN
 };
-const SURGE: Look = Look { colors: &[WHITE.alpha(150)], size: (0.2, 0.5), ..FOAM };
-const PUFF: Look = Look { size: (0.3, 0.6), life: (0.25, 0.5), grow: (0.4, 1.0), drag: 3.0, gravity: -1.0, ..FOAM };
+const PUFF: Look = Look { size: (0.2, 0.42), life: (0.2, 0.4), grow: (0.4, 1.0), drag: 3.0, gravity: -1.0, ..FOAM };
 const JET: Look = Look {
     shape: SpriteShape::Streak,
     colors: &[WHITE, Rgb::hex(0xfff27a), Rgb::hex(0x7ef0ff), Rgb::hex(0x43d4ff)],
@@ -111,7 +114,7 @@ impl Fx {
     // Something drops into water: a crown of drops, froth and a ring on the surface
     pub fn splash(&mut self, at: Vec3, up: Vec3, strength: f32) {
         let (a, b) = up.any_orthonormal_pair();
-        let count = 8 + (16.0 * strength) as usize;
+        let count = 6 + (12.0 * strength) as usize;
         for i in 0..count {
             let turn = Vec2::from_angle((i as f32 + self.rng.unit()) / count as f32 * TAU);
             let out = a * turn.x + b * turn.y;
@@ -125,51 +128,38 @@ impl Fx {
         self.particles.flat(&RIPPLE, up, at + up * 0.05, Vec3::ZERO, &mut self.rng);
     }
 
-    // A sheet of water thrown one way
-    pub fn spray(&mut self, at: Vec3, push: Vec3, strength: f32) {
-        let speed = push.length();
-        for i in 0..4 + (14.0 * strength) as usize {
-            let vel = push * self.rng.range(0.5, 1.15) + self.rng.ball() * speed * 0.22;
-            self.particles.add(&DROP, at, vel, &mut self.rng);
-            if i % 3 == 0 {
-                self.particles.add(&FOAM, at, vel * 0.7, &mut self.rng);
-            }
+    // Drops knocked loose of something moving at `vel`
+    pub fn spray(&mut self, at: Vec3, vel: Vec3, kick: Vec3, strength: f32) {
+        let loose = 1.0 + kick.length() * 0.4;
+        for _ in 0..(10.0 * strength) as usize {
+            let push = vel * self.rng.range(0.92, 1.0) + kick * self.rng.range(0.4, 1.0) + self.rng.ball() * loose;
+            self.particles.add(&DROP, at, push, &mut self.rng);
         }
     }
 
-    // Back on the slide: two walls of water part to the sides
-    pub fn land(&mut self, at: Vec3, up: Vec3, vel: Vec3, strength: f32) {
-        let ahead = vel.normalize_or(Vec3::NEG_Z);
-        let side = ahead.cross(up).normalize_or(Vec3::X);
-        let carry = vel * 0.8;
-        for _ in 0..(70.0 * strength) as usize {
-            let way = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
-            let lean = self.rng.range(0.25, 1.0);
-            let rise = up * lean * self.rng.range(4.0, 9.0) * (0.5 + 0.5 * strength);
-            let vel = carry + side * way * (1.3 - lean) * 9.0 * strength + rise + ahead * self.rng.signed() * 4.0;
-            let from = at + side * way * 0.4 + ahead * self.rng.signed() * 0.9;
-            self.particles.add(&Look { size: (0.07, 0.2), ..DROP }, from, vel, &mut self.rng);
-            if self.rng.chance(0.3) {
-                let slower = carry + (vel - carry) * 0.55;
-                self.particles.add(&SURGE, from, slower, &mut self.rng);
-            }
+    // Down on to the water: a low sheet parts to either side and falls back. `along` and `across` are the rider's own
+    // metres a second
+    pub fn crown(&mut self, course: &Course, spot: Spot, along: f32, across: f32, strength: f32) {
+        for i in 0..(CROWN * strength) as usize {
+            let way = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let lean = self.rng.range(0.3, 1.0);
+            let out = way * (1.4 - lean) * (2.5 + 4.5 * strength);
+            let rise = lean * self.rng.range(3.0, 6.0) * (0.5 + 0.5 * strength);
+            let from = Spot { s: spot.s + self.rng.signed() * 0.6, x: spot.x + way * 0.45, ..spot };
+            let speed = Vec3::new(along * self.rng.range(0.94, 1.02), across * 0.5 + out, rise);
+            self.spray.add(course, from, speed, 1.3, &mut self.rng);
         }
-        self.shake.kick(Vec3::new(-0.05, 0.0, 0.0) * strength);
     }
 
-    // Off a ramp: a sheet of water comes off the lip with the rider
-    pub fn launch(&mut self, at: Vec3, up: Vec3, vel: Vec3) {
+    // Off a ramp: a little water comes off the lip with the rider and falls away under it
+    pub fn launch(&mut self, at: Vec3, up: Vec3, vel: Vec3, wet: f32) {
         let side = vel.cross(up).normalize_or(Vec3::X);
-        for _ in 0..46 {
+        for _ in 0..(16.0 * wet) as usize {
             let across = self.rng.signed();
-            let push = vel * self.rng.range(0.6, 0.98) + side * across * 5.0 + up * self.rng.range(0.5, 4.0);
-            self.particles.add(&Look { life: (0.5, 1.1), ..DROP }, at + side * across * 1.2, push, &mut self.rng);
+            let push = vel * self.rng.range(0.95, 1.0) + side * across * 2.5 + up * self.rng.range(0.0, 2.5);
+            self.particles.add(&DROP, at + side * across * 0.6, push, &mut self.rng);
         }
-        for _ in 0..12 {
-            let push = vel * self.rng.range(0.5, 0.8) + self.rng.ball() * 2.0;
-            self.particles.add(&FOAM, at, push, &mut self.rng);
-        }
-        self.shake.kick(Vec3::new(0.03, 0.0, 0.0));
+        self.shake.kick(Vec3::new(0.02, 0.0, 0.0));
     }
 
     // Paper thrown along `push`, spreading as it goes
@@ -190,9 +180,9 @@ impl Fx {
             let ring = Look { size: (1.0, 1.2), life: (0.25, 0.3), ..SHOCK };
             self.particles.flat(&ring, ahead, at, vel * (0.98 - 0.14 * i as f32), &mut self.rng);
         }
-        for i in 0..28 {
+        for i in 0..14 {
             // Wide of the rider, who stays in view through it
-            let turn = Vec2::from_angle(i as f32 / 28.0 * TAU) * self.rng.range(1.1, 1.5);
+            let turn = Vec2::from_angle(i as f32 / 14.0 * TAU) * self.rng.range(1.1, 1.5);
             self.jet(at + a * turn.x + b * turn.y, vel);
         }
         self.shake.kick(Vec3::new(0.035, 0.0, 0.0));
@@ -207,7 +197,7 @@ impl Fx {
 
     // A soft cloud
     pub fn poof(&mut self, at: Vec3, push: Vec3, color: Rgb, strength: f32) {
-        for _ in 0..5 + (9.0 * strength) as usize {
+        for _ in 0..3 + (7.0 * strength) as usize {
             let out = self.rng.ball();
             let vel = push + out * (3.0 + 4.0 * strength);
             self.particles.tinted(&PUFF, color, at + out * 0.3, vel, &mut self.rng);

@@ -364,7 +364,7 @@ impl Smash {
             }
             PropKind::Balloon => fx.pop(at, carry * 0.8, body.tints[0]),
             PropKind::Pin => fx.sparkle(at, carry, WHITE, 0.1),
-            _ => fx.spray(at, carry + Vec3::Y * 4.0, 0.1),
+            _ => {}
         }
     }
 

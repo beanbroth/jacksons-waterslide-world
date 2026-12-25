@@ -68,6 +68,7 @@ impl App {
     pub fn start(&mut self, level: u32) {
         let slide = self.game.start(level);
         self.renderer.set_slide(&slide);
+        self.renderer.set_hills(&self.game.world.hills);
         self.renderer.set_lagoon(self.game.course.pool, LAGOON);
     }
 

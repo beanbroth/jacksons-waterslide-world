@@ -59,11 +59,12 @@ impl Scatter<'_> {
         if self.rng.chance(0.5) { 1.0 } else { -1.0 }
     }
 
+    // `x` is metres from the middle of the stream
     fn line(&mut self, lane: usize, s: f32, count: usize, x: impl Fn(f32) -> f32) {
         let l = &self.lanes[lane];
         for i in 0..count {
             let s = s + (i as f32 - (count - 1) as f32 * 0.5) * STARS_APART;
-            let x = x(i as f32 / (count - 1).max(1) as f32);
+            let x = l.stream(s).x + x(i as f32 / (count - 1).max(1) as f32);
             let f = l.frame(s);
             let up = f.normal(x);
             self.stars.push(StarSpot { pos: f.point(x) + up * HOVER, up, spot: Spot { lane, s, x } });
@@ -72,12 +73,12 @@ impl Scatter<'_> {
 
     fn treat(&mut self, lane: usize, s: f32, count: usize) {
         let l = &self.lanes[lane];
-        let (bend, reach) = (turn(l, s), l.frame(s).flat + 1.2);
+        let (bend, reach) = (turn(l, s), l.stream(s).half * 0.75);
         let side = self.side();
         if bend.abs() > 0.012 {
-            // Riders swing up the outside of a bend, and so do its stars
+            // Riders swing up the outside of a bend with the water, and so do its stars
             let out = -bend.signum() * reach;
-            self.line(lane, s, count, move |t| out * (0.35 + 0.65 * wave(t * 0.5)));
+            self.line(lane, s, count, move |t| out * (0.6 * wave(t * 0.5) - 0.1));
         } else {
             match self.rng.below(3) {
                 0 => self.line(lane, s, count, move |_| side * reach * 0.5),
@@ -92,7 +93,7 @@ impl Scatter<'_> {
         let f = l.frame(s);
         let calm = f.right.y.abs() < STEEPEST_STACK && turn(l, s).abs() < 0.008 && f.tangent.y.abs() < 0.32;
         let shape = if calm { Shape::STACKED[self.rng.below(Shape::STACKED.len())] } else { Shape::LOOSE[self.rng.below(Shape::LOOSE.len())] };
-        stack(&mut self.props, l, Spot { lane, s, x: 0.0 }, side, shape, &mut self.rng);
+        stack(&mut self.props, l, Spot { lane, s, x: l.stream(s).x }, side, shape, &mut self.rng);
     }
 
     fn flight(&mut self, lane: usize) {
@@ -141,7 +142,8 @@ impl Scatter<'_> {
                 let count = ((to - from) / 17.0) as usize;
                 let side = self.side();
                 for i in 0..count {
-                    self.boosts.push(Spot { lane, s: spread(i, count), x: side * 0.9 * [0.0, 1.0, 0.0, -1.0][i % 4] });
+                    let s = spread(i, count);
+                    self.boosts.push(Spot { lane, s, x: l.stream(s).x + side * 0.9 * [0.0, 1.0, 0.0, -1.0][i % 4] });
                 }
                 self.treat(lane, spread(1, 3) - 8.5, 5);
             }
@@ -189,14 +191,14 @@ impl Scatter<'_> {
                 self.stack(lane, s, side);
             }
             if treat && crash {
-                let reach = self.lanes[lane].frame(s).flat + 1.0;
+                let reach = self.lanes[lane].stream(s).half * 0.75;
                 self.line(lane, s, LINE, move |_| -side * reach);
             } else if treat {
                 self.treat(lane, s, LINE);
             }
             if idle && boosted[lane] < MOST_BOOSTS && turn(&self.lanes[lane], s).abs() < 0.02 {
                 boosted[lane] += 1;
-                self.boosts.push(Spot { lane, s, x: 0.0 });
+                self.boosts.push(Spot { lane, s, x: self.lanes[lane].stream(s).x });
             }
         }
     }

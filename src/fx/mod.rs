@@ -3,9 +3,9 @@ mod finale;
 mod particles;
 mod rush;
 mod shake;
+mod spray;
 mod styles;
 mod trail;
-mod wake;
 
 pub use particles::{Look, Particles};
 pub use shake::Shake;
@@ -16,8 +16,8 @@ use crate::render::{Queue, View};
 use finale::Finale;
 use glam::Vec3;
 use rush::Rush;
+use spray::Spray;
 use trail::Trail;
-use wake::Wake;
 
 const STOP_PACE: f32 = 0.08;
 // Between hit stops, or a long row of things to smash would crawl
@@ -39,7 +39,7 @@ pub struct Fx {
     slow: f32,
     pace: Spring,
     trail: Trail,
-    wake: Wake,
+    spray: Spray,
     rush: Rush,
     finale: Finale,
 }
@@ -59,7 +59,7 @@ impl Default for Fx {
             slow: 0.0,
             pace: Spring::at(1.0),
             trail: Trail::default(),
-            wake: Wake::default(),
+            spray: Spray::default(),
             finale: Finale::default(),
         }
     }
@@ -69,7 +69,7 @@ impl Fx {
     // Before a race, so nothing carries over from the last
     pub fn reset(&mut self) {
         self.particles.clear();
-        self.wake.clear();
+        self.spray.clear();
         self.stop = 0.0;
         self.slow = 0.0;
         self.pace = Spring::at(1.0);
@@ -110,7 +110,7 @@ impl Fx {
     }
 
     pub fn draw(&self, view: &View, queue: &mut Queue) {
-        self.wake.draw(view, queue);
+        self.spray.draw(view, self.particles.drift, queue);
         self.particles.draw(view, queue);
         self.rush.draw(view, queue);
     }

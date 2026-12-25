@@ -1,10 +1,98 @@
-use super::{Course, Stream};
+use super::{Course, Frame, Lane, STEP, Stream};
+use crate::core::{Spring, Tune, mix, ramp, wave};
 
+// Share of the slide's width under water, how much that breathes, and the metres between two breaths
 const SHARE: f32 = 0.6;
+const BREATH: f32 = 0.05;
+const BREATHS: f32 = 47.0;
+// The water is a heavy body thrown about by the bends: its speed, what pulls it down the banks, and how it swings back
+const SPEED: f32 = 30.0;
+const GRAVITY: f32 = 22.0;
+const SWING: Tune = Tune::new(0.42, 0.35);
+// Metres of dry wall always left under the rim
+const RIM: f32 = 0.3;
+// Metres from a fork or a join in which the water finds the middle again
+const STEADY: f32 = 24.0;
+// Metres from a fork or a join where the water starts to widen over the whole floor and where it is done
+const WIDEN: [f32; 2] = [54.0, 22.0];
+// Metres past the edge of the water where a rider is quite dry, and metres in where it is quite wet
+const SHORE: [f32; 2] = [-0.4, 0.5];
 
 // Runs the water down every lane
 pub fn pour(course: &mut Course) {
-    for lane in &mut course.lanes {
-        lane.stream = lane.frames.iter().map(|f| Stream { x: 0.0, half: f.half_width() * SHARE }).collect();
+    let mut fed = vec![false; course.lanes.len()];
+    for lane in course.lanes.iter().filter(|l| !l.jump) {
+        lane.exits.iter().for_each(|e| fed[e.lane] = true);
+    }
+    for (lane, fed) in course.lanes.iter_mut().zip(fed) {
+        lane.stream = run(lane, fed);
+    }
+}
+
+// `fed`: another lane's water runs straight into its start, in the middle of the trough
+fn run(lane: &Lane, fed: bool) -> Vec<Stream> {
+    let last = lane.frames.len() - 1;
+    let ends = [lane.frames[0], lane.frames[last]];
+    let (joins, forks) = (ends[0].lanes > 1, lane.exits.len() > 1);
+    let feeds = !lane.jump && !lane.exits.is_empty();
+    let mut middle = Spring::default();
+    (0..=last)
+        .map(|i| {
+            let f = &lane.frames[i];
+            let (s, left) = (i as f32, (last - i) as f32);
+            let (a, b) = (i.saturating_sub(1), (i + 1).min(last));
+            let bend = (lane.frames[b].tangent - lane.frames[a].tangent).dot(f.right) / ((b - a) as f32 * STEP);
+            let push = -SPEED * SPEED * bend - GRAVITY * f.right.y;
+            middle.step(push / SWING.stiffness(), SWING, STEP / SPEED);
+
+            let calm = [(fed, s), (feeds, left)].iter().filter(|c| c.0).map(|c| ramp(0.0, STEADY, c.1)).product::<f32>();
+            let share = SHARE + BREATH * wave((lane.start + s * lane.scale) / BREATHS) * calm;
+            let mut half = f.half_width() * share;
+            for (wide, far, end) in [(joins, s, &ends[0]), (forks, left, &ends[1])] {
+                if wide {
+                    half = mix(half, f.half_width() - dry(end), ramp(WIDEN[0], WIDEN[1], far));
+                }
+            }
+            let room = f.half_width() - RIM - half;
+            Stream { x: room * (middle.value / room).tanh() * calm, half }
+        })
+        .collect()
+}
+
+// Metres of dry wall between a trough's water and its rim where it leaves a fork or meets a join
+fn dry(f: &Frame) -> f32 {
+    f.lane_width() * 0.5 * (1.0 - SHARE)
+}
+
+// Metres either side of a rising divider that the water has drawn back
+fn parted(f: &Frame) -> f32 {
+    dry(f) * ramp(0.0, 1.0, f.ridge)
+}
+
+impl Lane {
+    // The water's edges across a slice, left and right: one pair, or one for each trough that dividers part it into
+    pub fn waters(&self, s: f32) -> impl Iterator<Item = [f32; 2]> {
+        let (f, water) = (self.frame(s), self.stream(s));
+        let (lanes, gap) = (f.lanes.max(1) as usize, parted(&f));
+        (0..lanes).map(move |i| {
+            let (middle, half) = (f.lane_center(i), f.lane_width() * 0.5 - gap);
+            [
+                if i == 0 { water.x - water.half } else { middle - half },
+                if i + 1 == lanes { water.x + water.half } else { middle + half },
+            ]
+        })
+    }
+
+    // How far into the water a spot is, 0 on dry plastic to 1
+    pub fn wet(&self, s: f32, x: f32) -> f32 {
+        let (f, water) = (self.frame(s), self.stream(s));
+        let shore = |deep: f32| ramp(SHORE[0], SHORE[1], deep);
+        let wet = shore(water.half - (x - water.x).abs());
+        if f.lanes < 2 {
+            return wet;
+        }
+        let divider = |i: usize| i as f32 * f.lane_width() - f.half_width();
+        let nearest = (1..f.lanes as usize).map(|i| (x - divider(i)).abs()).fold(f32::MAX, f32::min);
+        wet * mix(1.0, shore(nearest - parted(&f)), (f.ridge * 4.0).min(1.0))
     }
 }
