@@ -1,4 +1,4 @@
-use super::stance::{Cue, LEFT, STAGE, Stance, hop};
+use super::stance::{Cue, LEFT, RIGHT, STAGE, Stance, hop};
 use crate::core::wave;
 use glam::Vec3;
 use std::f32::consts::TAU;
@@ -245,5 +245,33 @@ pub fn admire(cue: &Cue) -> Stance {
             s.head = Vec3::new(-0.15, 0.5 * side, 0.0);
         }
     }
+    s
+}
+
+pub fn hail(cue: &Cue) -> Stance {
+    let mut s = stand(cue);
+    let c = cue.clock;
+    let (swing, bounce) = (wave(c * 1.5), (c * 1.5).fract());
+    s.arms[LEFT] = Vec3::new(0.12, 2.5 + 0.5 * swing, 0.0);
+    s.arms[RIGHT] = Vec3::new(0.0, 0.5 + 0.12 * wave(c * 0.75), 0.0);
+    s.shift = Vec3::new(0.16 + 0.08 * swing, hop(bounce, 0.1, 0.6, 0.32), 0.0);
+    s.legs = [Vec3::new(0.0, 0.14, 0.0); 2];
+    s.body = Vec3::new(-0.04, 0.0, 0.1 + 0.07 * swing);
+    s.head = Vec3::new(-0.1, 0.0, -0.14 - 0.08 * swing);
+    s.squash = if bounce < 0.1 { 0.95 } else { 1.0 };
+    s
+}
+
+pub fn point(cue: &Cue) -> Stance {
+    let mut s = stand(cue);
+    let c = cue.clock;
+    let jab = wave(c * 1.6);
+    s.arms[RIGHT] = Vec3::new(1.05 + 0.2 * jab, 0.1, 0.0);
+    s.arms[LEFT] = Vec3::new(-0.15, 0.7, 0.0);
+    s.shift = Vec3::new(-0.1, 0.12 * wave(c * 0.8).max(0.0), 0.15 + 0.12 * jab);
+    s.legs[RIGHT] = Vec3::new(0.12, 0.12, 0.0);
+    s.legs[LEFT] = Vec3::new(-0.1, 0.16, 0.0);
+    s.body = Vec3::new(0.1 + 0.04 * jab, 0.12, -0.05);
+    s.head = Vec3::new(0.02, -0.1, 0.14 * wave(c * 0.4));
     s
 }
