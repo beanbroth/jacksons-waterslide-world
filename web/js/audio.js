@@ -10,6 +10,8 @@ const MUFFLE_AFTER = 200;
 const WOAH_AFTER = 700;
 const PLACE_REST = 600;
 const NEAR_END = 0.85;
+// Milliseconds from one beat of the wings to the next, as BEAT in src/character/wings.rs
+const BEAT = 1000 / 2.7;
 // Steps up a major pentatonic scale, in semitones
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21].map(step => 2 ** (step / 12));
 // What each PropKind in src/course/mod.rs sounds like, as sound and pitch
@@ -26,7 +28,7 @@ const SMASHES = [
 
 let racing = false, frames = 0, refreshed = 0;
 let clock = 0, aloft = 0, muffled = false, woahed = false;
-let place = 0, placed = 0;
+let place = 0, placed = 0, flapped = 0;
 
 export function music(name) {
   racing = name === 'race';
@@ -50,6 +52,15 @@ on(EVENT.Fly, ({ a, x }) => play('fly', { volume: 0.6 + 0.4 * Math.min(a / FAST,
 on(EVENT.Rim, ({ x }) => {
   play('fly', { volume: 0.7, pitch: 1.2, x });
   play('dodge', { x });
+});
+on(EVENT.Wings, () => {
+  play('present');
+  play('buy', { volume: 0.7, pitch: 1.2 });
+});
+on(EVENT.Soar, ({ x }) => {
+  play('boost', { pitch: 0.85, x });
+  play('woah', { wait: 0.15 });
+  play('cheer', { volume: 0.5, wait: 0.3 });
 });
 on(EVENT.Land, ({ a, x }) => play(a < 0.3 ? 'splash' : 'land', { volume: 0.5 + a * 0.5, x }));
 on(EVENT.Smash, ({ a, b, x }) => {
@@ -79,7 +90,11 @@ function follow(now) {
   const paused = hud.phase === PHASE.Run && hud.time === clock;
   clock = hud.time;
   const live = racing && !paused;
-  const flying = live && hud.airborne > 0;
+  const flying = live && hud.airborne > 0, soaring = live && hud.soar > 0;
+  if (soaring && now - flapped > BEAT) {
+    flapped = now;
+    play('dodge', { volume: 0.8, pitch: 0.55 });
+  }
   if (!flying) {
     aloft = now;
     woahed = false;
@@ -92,9 +107,9 @@ function follow(now) {
   if (muffling !== muffled) muffle(muffled = muffling);
 
   const pace = Math.min(hud.speed / FAST, 1);
-  const rush = live ? (flying ? 0.12 : 0.18 + 0.5 * pace * pace) : 0;
+  const rush = live ? (flying || soaring ? 0.12 : 0.18 + 0.5 * pace * pace) : 0;
   flow('water', rush, 0.8 + 0.45 * pace, flying ? 400 : 700 + 9000 * pace, hud.steer * 0.25);
-  const gale = live ? (flying ? 0.35 + 0.25 * pace : 0.3 * Math.max(0, pace * 2.5 - 1.5)) : 0;
+  const gale = live ? (soaring ? 0.7 : flying ? 0.35 + 0.25 * pace : 0.3 * Math.max(0, pace * 2.5 - 1.5)) : 0;
   flow('wind', gale, 0.8 + 0.6 * pace, 9000, 0);
   const swimming = hud.phase === PHASE.Pool || hud.phase === PHASE.Done;
   const near = swimming ? 1 : Math.max(0, (hud.progress - NEAR_END) / (1 - NEAR_END));

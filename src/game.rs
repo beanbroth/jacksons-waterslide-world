@@ -1,4 +1,4 @@
-use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe, wardrobe::Wear};
+use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe, Wings, wardrobe::Wear};
 use crate::core::{Spring, Tune};
 use crate::course::{Course, Furniture, Spot, generate, mesh};
 use crate::events::Event;
@@ -67,12 +67,13 @@ pub struct Game {
     phase_clock: f32,
     counted: u32,
     place: u32,
+    power: Power,
     wings: Wings,
 }
 
 // The level's wings, from the first star to the button
 #[derive(Clone, Copy, PartialEq)]
-enum Wings {
+enum Power {
     Earning,
     // Seconds the button has been up
     Ready(f32),
@@ -113,7 +114,8 @@ impl Game {
             phase_clock: 0.0,
             counted: 4,
             place: 1,
-            wings: Wings::Earning,
+            power: Power::Earning,
+            wings: Wings::new(meshes),
         };
         game.start(1);
         game.screen = Screen::Title;
@@ -133,13 +135,14 @@ impl Game {
         self.world.build(&self.course, &self.theme, &self.wardrobe, &self.library);
         self.fx.reset();
         self.camera.cut(&self.player);
+        self.wings.fold();
         let drive = self.drive();
         self.puppet.place(&drive);
         self.screen = Screen::Race;
         self.phase = Phase::Count;
         self.phase_clock = 0.0;
         self.counted = 4;
-        self.wings = if self.course.wings.is_some() { Wings::Earning } else { Wings::Spent };
+        self.power = if self.course.wings.is_some() { Power::Earning } else { Power::Spent };
         self.hud.time = 0.0;
         self.steering = Input::default();
         mesh::build(&self.course)
@@ -147,8 +150,8 @@ impl Game {
 
     // The wings button was pressed
     pub fn soar(&mut self) {
-        if matches!(self.wings, Wings::Ready(_)) && self.phase == Phase::Run && self.player.can_soar(&self.course) {
-            self.wings = Wings::Spent;
+        if matches!(self.power, Power::Ready(_)) && self.phase == Phase::Run && self.player.can_soar(&self.course) {
+            self.power = Power::Spent;
             self.player.soar(&self.course, &mut self.fx);
         }
     }
@@ -159,15 +162,15 @@ impl Game {
     }
 
     fn earn(&mut self, dt: f32) {
-        match self.wings {
-            Wings::Ready(shown) => {
-                self.wings = Wings::Ready(shown + dt);
+        match self.power {
+            Power::Ready(shown) => {
+                self.power = Power::Ready(shown + dt);
                 if self.autopilot && shown > BUTTON_SEEN {
                     self.soar();
                 }
             }
-            Wings::Earning if self.earned() >= 1.0 => {
-                self.wings = Wings::Ready(0.0);
+            Power::Earning if self.earned() >= 1.0 => {
+                self.power = Power::Ready(0.0);
                 self.fx.say(Event::Wings, self.player.pos, 0.0, 0.0, 0.0);
             }
             _ => {}
@@ -205,6 +208,7 @@ impl Game {
         } else {
             self.run(dt);
         }
+        self.wings.step(self.player.mode == Mode::Soar, dt);
         let drive = self.drive();
         let knock = std::mem::take(&mut self.player.knock);
         if knock != Vec3::ZERO {
@@ -269,6 +273,15 @@ impl Game {
         aim(eye, target, fov, STAGE, self.clock, &self.fx.shake)
     }
 
+    // Whatever is on the back makes way for the wings
+    fn worn(&self) -> Outfit {
+        let mut outfit = self.outfit;
+        if self.wings.out() {
+            outfit.items[Wear::Back as usize] = 0;
+        }
+        outfit
+    }
+
     fn drive(&self) -> Drive {
         let p = &self.player;
         let act = match p.mode {
@@ -278,11 +291,12 @@ impl Game {
             Mode::Soar => Act::Soar,
             Mode::Pool => Act::Float,
         };
-        Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
+        let root = Affine3A::from_translation(Vec3::Y * self.wings.lift()) * p.root();
+        Drive { act, root, velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
     }
 
     fn fill_hud(&mut self) {
-        let earned = if self.wings == Wings::Spent || !self.player.can_soar(&self.course) { 0.0 } else { self.earned() };
+        let earned = if self.power == Power::Spent || !self.player.can_soar(&self.course) { 0.0 } else { self.earned() };
         let h = &mut self.hud;
         h.phase = self.phase as u32 as f32;
         h.progress = self.player.progress(&self.course).clamp(0.0, 1.0);
@@ -306,7 +320,8 @@ impl Game {
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         queue.staged = self.screen != Screen::Race;
         self.world.draw(view, &self.wardrobe, queue);
-        self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
+        self.wardrobe.draw(&self.worn(), self.puppet.parts(), queue);
+        self.wings.draw(self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if self.screen == Screen::Race {
             if self.player.mode == Mode::Slide {

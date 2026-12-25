@@ -3,6 +3,7 @@ mod finale;
 mod particles;
 mod rush;
 mod shake;
+mod soar;
 mod spray;
 mod styles;
 mod trail;

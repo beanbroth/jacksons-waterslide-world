@@ -23,7 +23,7 @@ const FOLLOW_NARROW: f32 = 0.9;
 const AHEAD: f32 = 24.0;
 // On wings it looks further ahead, from further back
 const SOAR_AHEAD: f32 = 46.0;
-const SOAR_BACK: f32 = 1.12;
+const SOAR_BACK: f32 = 1.0;
 // Share of a jump over the rim that the camera goes up with
 const RISE: f32 = 0.6;
 // How far the view turns from the rider's way to the road ahead

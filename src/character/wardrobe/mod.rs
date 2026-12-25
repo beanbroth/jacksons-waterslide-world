@@ -112,7 +112,7 @@ pub struct Wardrobe {
 }
 
 // Poles and pointed ends leave triangles with no area
-fn strip(mesh: &mut MeshData) {
+pub fn strip(mesh: &mut MeshData) {
     let corner = |i: u16| Vec3::from(mesh.verts[i as usize].pos);
     let whole = |t: &&[u16]| (corner(t[1]) - corner(t[0])).cross(corner(t[2]) - corner(t[0])).length_squared() > 1e-12;
     mesh.indices = mesh.indices.chunks_exact(3).filter(whole).flatten().copied().collect();
