@@ -1,6 +1,5 @@
 import { icon } from './icons.js';
 
-// el('div', 'row wide', child, 'text', ...)
 export function el(tag, className, ...children) {
   const element = document.createElement(tag);
   if (className) element.className = className;

@@ -209,7 +209,6 @@ export function kick(element, strength = 1) {
   wake(m.step);
 }
 
-// A shake of the head: no
 export function refuse(element) {
   const m = motion(element);
   m.shake.kick(SHAKE);
@@ -234,7 +233,6 @@ export function enter(element, from = 'in-pop', delay = 0) {
   wake(m.step);
 }
 
-// Everything under `layer` with an entrance class comes in one after the other
 export function enterAll(layer, wait = 0) {
   let count = 0;
   for (const element of layer.querySelectorAll(ENTRANCES.map(name => '.' + name).join())) {
@@ -265,7 +263,6 @@ function hover(control, x, quiet) {
   m.angle.kick(x < box.left + box.width / 2 ? -WIGGLE : WIGGLE);
 }
 
-// A hovered row of a .menu-list steps to the right
 function slideRow(control) {
   const row = control?.closest('.menu-list > *') ?? null;
   if (row === slid) return;

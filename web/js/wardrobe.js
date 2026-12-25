@@ -29,7 +29,6 @@ function put(slot, item) {
   paintsOf(slot, item).forEach((color, which) => app.paint(slot, which, color));
 }
 
-// Puts the saved outfit on the character
 export function dress() {
   catalog = JSON.parse(app.catalog());
   save.worn.forEach((item, slot) => {
@@ -49,6 +48,8 @@ export function wardrobe(air) {
     tab.setAttribute('role', 'tab');
     return tab;
   });
+  const tablist = el('div', 'tabs', ...tabs);
+  tablist.setAttribute('role', 'tablist');
   const name = el('span', 'name label');
   const parts = [0, 1].map(i => button('part', () => { play('click'); which = i; draw(); }, String(i + 1)));
   parts.forEach((part, i) => part.setAttribute('aria-label', `Colour ${i + 1}`));
@@ -65,7 +66,7 @@ export function wardrobe(air) {
   done.dataset.main = '';
   const stars = el('span'), purse = el('div', 'chip in-top', star(), stars);
   const root = el('section', 'screen',
-    el('div', 'panel closet in-bottom', el('div', 'tabs', ...tabs), el('div', 'bar row', name, ...parts, dice), grid, skinPage, palette),
+    el('div', 'panel closet in-bottom', tablist, el('div', 'bar row', name, ...parts, dice), grid, skinPage, palette),
     el('div', 'purse', purse), done, buy);
 
   function turnTo(to) {
@@ -224,7 +225,6 @@ function swatch(color, act) {
   return root;
 }
 
-// The browser's own colour picker, behind a rainbow
 function rainbow(act) {
   const input = el('input'), root = el('label', 'btn swatch tight rainbow', icon('check'), input);
   input.type = 'color';

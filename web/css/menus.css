@@ -8,10 +8,10 @@
 #sorry { max-width: 34rem; padding: 1.4rem 2rem; border-radius: var(--r-sheet); background: var(--dark); box-shadow: 0 0.5rem 0 var(--line); font-size: 1.8rem; text-align: center; }
 
 /* The wave that covers a change of place: its body is a screen and a half high, foam on top and bottom */
-#wipe { --foam: 7rem; position: fixed; left: 0; right: 0; top: calc(-1 * var(--foam)); height: calc(100% + 2 * var(--foam)); transform: translateY(100%); background: linear-gradient(#59c8ff, #2f9ff0); will-change: transform; }
+#wipe { --foam: 7rem; position: fixed; left: 0; right: 0; top: calc(-1 * var(--foam)); height: calc(100% + 2 * var(--foam)); transform: translateY(100%); background: linear-gradient(#59c8ff, #2f9ff0, #59c8ff); will-change: transform; }
 #wipe::before, #wipe::after { content: ''; position: absolute; left: 0; right: 0; height: 4rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V22C20 22 28 4 50 4s28 20 46 20 18-14 34-14 18 12 30 12v18z' fill='%23fff'/%3E%3Cpath d='M0 40V32C20 32 28 15 50 15s28 20 46 20 18-14 34-14 18 11 30 11v8z' fill='%2359c8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 16rem 100%; }
 #wipe::before { bottom: calc(100% - 1px); }
-#wipe::after { top: calc(100% - 1px); rotate: 180deg; filter: hue-rotate(0deg); }
+#wipe::after { top: calc(100% - 1px); rotate: 180deg; }
 #air, #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .flier { position: absolute; left: 0; top: 0; will-change: transform; }
 .sticker { position: absolute; left: 0; top: 0; will-change: transform; }

@@ -1,6 +1,5 @@
 import { Spring, calm, wake } from './feel.js';
 
-// A wave sweeps up over the screen, the slow work happens behind it, and it drains away upwards
 const RISE = [1.9, 1];
 const DRAIN = [1.5, 1];
 const SETTLE = 0.08;

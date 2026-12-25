@@ -9,7 +9,6 @@ export const SKINS = [
 
 const SHADE = 0.7;
 
-// '#rrggbb' to its number
 export const hex = text => parseInt(text.slice(1), 16);
 
 export function lip(color) {

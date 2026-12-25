@@ -1,9 +1,9 @@
 import { play } from './audio.js';
 import { Spring, calm, clamp, wake } from './feel.js';
-import { BLUE, INK, LAYERS, ORANGE, RED, advance, cut, letter } from './sticker.js';
+import { BLUE, LAYERS, ORANGE, RED, advance, cut, letter } from './sticker.js';
 
 // Lengths are in the art's own units
-export const ART = { width: 1240, height: 690 };
+const ART = { width: 1240, height: 690 };
 const BLEED = 110;
 const MIDDLE = ART.width / 2;
 const TRACK = 5;
@@ -35,7 +35,6 @@ const LINES = [
 const TURN = 180 / Math.PI;
 const wave = turns => Math.sin(turns * Math.PI * 2);
 
-// A rubber ring for the O
 function ring(size) {
   const out = size * 0.41, hole = size * 0.15, middle = (out + hole) / 2, tube = out - hole;
   const circle = (pen, r) => {
@@ -77,13 +76,11 @@ function ring(size) {
   };
 }
 
-// A water drop for the apostrophe
 function drop(size) {
   const r = size * 0.105, path = new Path2D(`M0 ${-r * 1.9}C${r * 0.35} ${-r * 0.9} ${r} ${-r * 0.35} ${r} ${r * 0.35}A${r} ${r} 0 0 1 ${-r} ${r * 0.35}C${-r} ${-r * 0.35} ${-r * 0.35} ${-r * 0.9} 0 ${-r * 1.9}Z`);
   return { size, width: r * 2, height: r * 3.2, lit: [[r * 0.6, r * 0.3, size * 0.07]], paint: BLUE, fill: pen => pen.fill(path), line: pen => pen.stroke(path) };
 }
 
-// The splash WORLD lands in
 function splash() {
   const half = 'M-30 104H0C90 128 150 92 236 106C330 122 420 118 500 92C566 74 604 28 590 -32C578 -6 556 2 530 -4C544 -52 530 -92 492 -118C500 -72 484 -44 446 -38C440 -68 420 -90 388 -98C396 -66 376 -48 330 -50H-30Z';
   const right = new Path2D(half), left = new Path2D(), beads = new Path2D();
@@ -181,7 +178,6 @@ export function drawLogo(pen, x, y, width) {
   pen.restore();
 }
 
-// The app's icon: the J, with the sky and the water behind it when it must fill the square
 export function drawIcon(pen, size, full) {
   pen.save();
   pen.scale(size / 512, size / 512);
@@ -294,7 +290,6 @@ export function logo(holder) {
   new ResizeObserver(fit).observe(holder);
   addEventListener('pointermove', event => { if (open && event.pointerType === 'mouse') pointer = local(event); });
   document.documentElement.addEventListener('pointerleave', () => { pointer = null; });
-  // Every letter jumps, the one hit first and hardest
   canvas.addEventListener('pointerdown', event => {
     const at = local(event);
     play('pop');

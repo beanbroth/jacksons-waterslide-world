@@ -1,6 +1,5 @@
 import { calm, px, wake } from './feel.js';
 
-// Ported from Car Hunters' coins: out in a burst, then ever harder towards where they are counted
 const BURST = 260;
 const FASTEST = 1500;
 const CLIMB = 2600;
@@ -11,7 +10,6 @@ const SIZE = 26;
 
 const spare = [];
 
-// Flies one star from a place to another, in real pixels. `landed` runs as it arrives
 export function fly(layer, from, to, landed, { wait = 0, burst = 1, size = SIZE } = {}) {
   if (calm.matches) return landed();
   const star = spare.pop() ?? Object.assign(document.createElement('i'), { className: 'star flier' });

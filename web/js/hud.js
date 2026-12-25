@@ -1,5 +1,5 @@
 import { app, hud, PHASE } from './bridge.js';
-import { button, el, iconButton, star, write } from './dom.js';
+import { el, iconButton, star, write } from './dom.js';
 import { EVENT, on } from './events.js';
 import { Spring, clamp, enter, enterAll, kick, px } from './feel.js';
 import { fly, middle } from './flight.js';

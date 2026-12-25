@@ -61,7 +61,6 @@ export function keep() {
   }
 }
 
-// Progress goes, the settings stay
 export function forget() {
   const { maths, music, sounds, shake } = save;
   Object.assign(save, fresh(), { maths, music, sounds, shake });

@@ -25,7 +25,6 @@ function freshen() {
   cached = ratio();
 }
 
-// A word as a sticker, `size` design pixels high
 export function sticker(text, size, paint) {
   freshen();
   const key = name(text, size, paint);

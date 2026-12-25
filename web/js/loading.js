@@ -4,7 +4,7 @@ import { logo } from './logo.js';
 const FILL = [1.6, 1];
 const GONE = [3, 1];
 // Roughly the wasm's size, only to pace the bar
-const EXPECTED = 700_000;
+const EXPECTED = 1_000_000;
 
 const root = document.getElementById('loading');
 const fill = root.querySelector('.loading-bar i');
@@ -21,7 +21,6 @@ export function loading() {
   });
 }
 
-// The file as it comes in, told to the bar
 export async function download(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} ${response.status}`);

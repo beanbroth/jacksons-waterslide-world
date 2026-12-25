@@ -62,7 +62,6 @@ export function letter(text, size, paint) {
 
 const blank = ({ width, height }) => pencil(width, height);
 
-// Units from the middle of the canvas, leaning with the shape
 function aim(pen, scale, turn) {
   pen.translate(pen.canvas.width / 2, pen.canvas.height / 2);
   pen.rotate(turn);
@@ -79,7 +78,6 @@ function sheet(shape, scale, turn) {
   return { canvas: pen.canvas, pen };
 }
 
-// The shape in one colour, `grow` fatter all round
 function fat(shape, scale, turn, grow, color) {
   const on = sheet(shape, scale, turn), { pen } = on;
   pen.fillStyle = pen.strokeStyle = color;
@@ -149,7 +147,6 @@ function shine(shape, scale, turn) {
   return lit.canvas;
 }
 
-// A word as one flat canvas, its letters a little out of line
 export function flat(text, size, paint, scale) {
   let x = 0;
   const letters = [...text].map((glyph, i) => {

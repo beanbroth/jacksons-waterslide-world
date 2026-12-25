@@ -20,7 +20,6 @@ const LAND = ['SPLAT!', 'WHUMP!'];
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
-// The words that pop up where things happen. One kind waits its turn, and so do they all
 export function calls(air, open) {
   let clock = 0, next = 0;
   const after = {};

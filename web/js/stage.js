@@ -4,7 +4,6 @@ import { where } from './flow.js';
 const TAP_PIXELS = 10;
 const TURN = 0.011;
 
-// On the title and in the wardrobe a tap on the world pokes the character and a drag turns it
 export function stage(canvas) {
   let pointer = null, x = 0, y = 0, far = 0;
   canvas.addEventListener('pointerdown', event => {
