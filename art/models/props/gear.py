@@ -284,6 +284,6 @@ MAKE = {
     "steel_leg": steel_leg, "steel_beam": steel_beam, "steel_brace": steel_brace, "steel_joint": steel_joint, "steel_foot": steel_foot,
     "gate_tower": tower, "gate_girder": girder, "gate_start": start, "gate_finish": finish, "fork_arch": arch, "fork_sign": bulletin,
     "mark_star": mark_star, "mark_arrow": mark_arrow, "mark_chevron": mark_chevron, "mark_burst": mark_burst,
-    "board": board, "boost": boost, "boost_chevron": boost_chevron, "marker": marker, "flag": flag, "deck": deck,
+    "board": board, "boost": boost, "boost_chevron": boost_chevron, "marker": marker, "pennant": flag, "deck": deck,
 }
 MAKE[entry["name"]]()

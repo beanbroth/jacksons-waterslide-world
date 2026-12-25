@@ -58,7 +58,7 @@
   {"name": "boost", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
   {"name": "boost_chevron", "script": "gear.py", "origin": "keep"},
   {"name": "marker", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
-  {"name": "flag", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
+  {"name": "pennant", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
   {"name": "deck", "script": "gear.py", "origin": "keep"},
   {"name": "steel_leg", "script": "gear.py", "origin": "keep"},
   {"name": "steel_beam", "script": "gear.py", "origin": "keep"},

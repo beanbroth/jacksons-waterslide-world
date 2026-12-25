@@ -121,7 +121,7 @@ impl Furniture {
                 boost: get("boost"),
                 boost_chevron: get("boost_chevron"),
                 marker: get("marker"),
-                flag: get("flag"),
+                flag: get("pennant"),
                 deck: get("deck"),
                 stacked: WORLDS.map(|scene| {
                     get(match scene {
