@@ -1,5 +1,6 @@
 mod keepout;
 mod lagoon;
+mod footprint;
 mod hills;
 mod models;
 mod piece;
