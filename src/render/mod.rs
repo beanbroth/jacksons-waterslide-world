@@ -1,7 +1,7 @@
 mod bake;
 mod cull;
 mod gl;
-mod land;
+mod hills;
 mod library;
 pub mod mesh;
 mod picture;
@@ -16,7 +16,7 @@ mod thin;
 mod toys;
 
 pub use cull::Ball;
-pub use land::{LandMesh, LandVertex};
+pub use hills::{HillMesh, HillVertex};
 pub use library::{Library, Model};
 pub use mesh::{Builder, MeshData, Paint, Slot};
 pub use queue::{Instance, MeshId, Meshes, Queue, Sprite, SpriteShape};
