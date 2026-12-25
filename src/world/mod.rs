@@ -1,5 +1,6 @@
 mod keepout;
 mod lagoon;
+mod hills;
 mod models;
 mod piece;
 mod places;
@@ -12,7 +13,7 @@ pub use theme::{Scene, Theme, WORLDS};
 
 use crate::character::Wardrobe;
 use crate::course::Course;
-use crate::render::{Library, Meshes, Queue, View};
+use crate::render::{HillMesh, Library, Meshes, Queue, View};
 use glam::Vec3;
 use keepout::Keepout;
 use lagoon::Lagoon;
@@ -31,6 +32,7 @@ pub struct World {
     stage: Vec<Thing>,
     lagoon: Lagoon,
     fan: Fan,
+    pub hills: HillMesh,
 }
 
 // Where the character stands on the title and wardrobe screens, facing +z: over open sea, out of sight of any slide
@@ -47,6 +49,7 @@ impl World {
             stage: Vec::new(),
             lagoon: Lagoon::default(),
             fan: Fan::new(meshes),
+            hills: HillMesh::default(),
         }
     }
 
@@ -57,7 +60,9 @@ impl World {
         self.pieces.clear();
         let keepout = Keepout::new(course);
         self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
-        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, things: &mut self.things, pieces: &mut self.pieces });
+        self.hills = HillMesh::default();
+        let (things, pieces, hills) = (&mut self.things, &mut self.pieces, &mut self.hills);
+        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, things, pieces, hills });
     }
 
     // `player` is where the player's body is

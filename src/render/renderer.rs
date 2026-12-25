@@ -1,5 +1,6 @@
 use super::cull::{Frustum, Sight};
 use super::gl::compile;
+use super::hills::{Hillside, HillMesh};
 use super::picture::Picture;
 use super::scene::{Lagoon, Scene};
 use super::shadow::ShadowMap;
@@ -29,6 +30,7 @@ struct Programs {
     slide: WebGlProgram,
     slide_depth: WebGlProgram,
     water: WebGlProgram,
+    hills: WebGlProgram,
     sea: WebGlProgram,
     sky: WebGlProgram,
     cloud: WebGlProgram,
@@ -46,6 +48,7 @@ pub struct Renderer {
     toys: Toys,
     slide: Slide,
     water: Slide,
+    hills: Hillside,
     sprites: Sprites,
     shadow: ShadowMap,
     picture: Picture,
@@ -79,6 +82,7 @@ impl Renderer {
             toys: Toys::new(&gl, meshes),
             slide: Slide::default(),
             water: Slide::default(),
+            hills: Hillside::default(),
             sprites: Sprites::new(&gl),
             shadow: ShadowMap::new(&gl, SHADOW_SIZE),
             picture: Picture::default(),
@@ -98,6 +102,10 @@ impl Renderer {
     pub fn set_slide(&mut self, skins: &Skins) {
         self.slide.set(&self.gl, &skins.slide);
         self.water.set(&self.gl, &skins.water);
+    }
+
+    pub fn set_hills(&mut self, mesh: &HillMesh) {
+        self.hills.set(&self.gl, mesh);
     }
 
     // Where the sea turns shallow round the pool at the slide's end
@@ -138,6 +146,8 @@ impl Renderer {
         self.toys.draw(gl);
         gl.use_program(Some(&programs.slide));
         self.slide.draw(gl, &camera.frustum, Some(view.eye));
+        gl.use_program(Some(&programs.hills));
+        self.hills.draw(gl, &camera.frustum);
         gl.bind_vertex_array(self.empty.as_ref());
         gl.use_program(Some(&programs.sea));
         gl.draw_arrays(Gl::TRIANGLES, 0, SEA_VERTICES);
@@ -203,6 +213,7 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
     let slide = compile(gl, "slide", include_str!("shaders/slide.vert"), include_str!("shaders/slide.frag"))?;
     let slide_depth = compile(gl, "slide depth", include_str!("shaders/slide_depth.vert"), nothing)?;
     let water = compile(gl, "water", include_str!("shaders/water.vert"), include_str!("shaders/water.frag"))?;
+    let hills = compile(gl, "hills", include_str!("shaders/hills.vert"), include_str!("shaders/hills.frag"))?;
     let sea = compile(gl, "sea", include_str!("shaders/sea.vert"), include_str!("shaders/sea.frag"))?;
     let sky = compile(gl, "sky", include_str!("shaders/sky.vert"), include_str!("shaders/sky.frag"))?;
     let cloud = compile(gl, "cloud", include_str!("shaders/cloud.vert"), include_str!("shaders/cloud.frag"))?;
@@ -215,6 +226,7 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
         slide: slide.ready(gl)?,
         slide_depth: slide_depth.ready(gl)?,
         water: water.ready(gl)?,
+        hills: hills.ready(gl)?,
         sea: sea.ready(gl)?,
         sky: sky.ready(gl)?,
         cloud: cloud.ready(gl)?,

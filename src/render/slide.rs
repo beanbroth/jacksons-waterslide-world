@@ -66,7 +66,7 @@ impl Slide {
     }
 }
 
-fn runs<'a>(gl: &Gl, ranges: impl Iterator<Item = &'a Range<i32>>) {
+pub fn runs<'a>(gl: &Gl, ranges: impl Iterator<Item = &'a Range<i32>>) {
     let mut run = 0..0;
     for range in ranges {
         if range.start != run.end {
