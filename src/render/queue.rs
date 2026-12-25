@@ -1,4 +1,4 @@
-use super::MeshData;
+use super::{MeshData, Wake};
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, Vec3};
@@ -31,16 +31,18 @@ pub struct Instance {
 pub struct Queue {
     pub buckets: Vec<Vec<Instance>>,
     pub sprites: Vec<Sprite>,
+    pub wake: Wake,
 }
 
 impl Queue {
     pub fn new(meshes: usize) -> Self {
-        Self { buckets: vec![Vec::new(); meshes], sprites: Vec::new() }
+        Self { buckets: vec![Vec::new(); meshes], ..Self::default() }
     }
 
     pub fn clear(&mut self) {
         self.buckets.iter_mut().for_each(Vec::clear);
         self.sprites.clear();
+        self.wake = Wake::default();
     }
 
     pub fn push(&mut self, mesh: MeshId, at: Affine3A, a: Rgb, b: Rgb) {

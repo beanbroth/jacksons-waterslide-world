@@ -18,6 +18,9 @@ use crate::render::{Meshes, Queue, Renderer};
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
 
+// Metres across the pool at the slide's end, from its middle
+const LAGOON: f32 = 22.0;
+
 #[wasm_bindgen]
 pub struct App {
     game: Game,
@@ -63,6 +66,13 @@ impl App {
     pub fn start(&mut self, level: u32) {
         let slide = self.game.start(level);
         self.renderer.set_slide(&slide);
+        self.renderer.set_lagoon(self.game.course.pool, LAGOON);
+    }
+
+    // Called by web/js/quality.js. `shadow` is texels across the shadow map, 0 for none
+    pub fn quality(&mut self, shadow: u32, particles: usize) {
+        self.renderer.set_shadow(shadow);
+        self.game.fx.particles.limit = particles;
     }
 
     pub fn title(&mut self) {
@@ -77,6 +87,10 @@ impl App {
 
     pub fn pause(&mut self, paused: bool) {
         self.game.paused = paused;
+    }
+
+    pub fn shake(&mut self, on: bool) {
+        self.game.fx.shake.off = !on;
     }
 
     pub fn steer(&mut self, axis: f32) {

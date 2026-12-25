@@ -231,3 +231,32 @@ fn the_crowd_races() {
         assert!(flying > 3, "level {}: only {flying} flew together", course.level);
     }
 }
+
+// The eye goes under every arch it comes to, not through its top or legs, and stays by the rider
+#[test]
+fn the_camera_ducks_under_arches() {
+    for course in [1, 2, 4, 6, 9].map(generate::generate) {
+        for (aspect, axis) in [(0.43, 0.0), (0.46, 1.0), (1.0, -1.0), (1.78, 0.0), (1.78, 1.0), (2.33, -1.0)] {
+            let mut rider = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
+            let mut camera = Camera::default();
+            camera.cut(&rider);
+            let mut fx = Fx::default();
+            let mut last = None;
+            while rider.mode != Mode::Pool {
+                rider.step(&course, Input { axis, drag: 0.0 }, SUBSTEP, &mut fx);
+                let eye = camera.follow(&course, &rider, aspect, 0.0, &Default::default(), SUBSTEP).eye;
+                let what = format!("level {} at {aspect}, {:?} {:?}", course.level, rider.spot, rider.mode);
+                assert!(eye.distance(rider.pos) < 20.0, "{what}: the eye is {:.0} m away", eye.distance(rider.pos));
+                let Some(last) = last.replace(eye) else { continue };
+                assert!(eye.distance(last) < 70.0 * SUBSTEP, "{what}: the eye jumped {:.2} m", eye.distance(last));
+                for (_, f) in super::camera::arches(&course) {
+                    let (off, along) = (eye - f.pos, (last - f.pos).dot(f.tangent));
+                    let (x, y) = (off.dot(f.right).abs() / f.half_width(), off.dot(f.up));
+                    if along < 0.0 && off.dot(f.tangent) >= 0.0 && x < 1.3 && y < 14.0 {
+                        assert!(x < 0.55 && y < 4.8, "{what}: through an arch, {x:.2} of the way to its leg and {y:.1} m up");
+                    }
+                }
+            }
+        }
+    }
+}

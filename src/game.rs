@@ -5,7 +5,7 @@ use crate::events::Event;
 use crate::fx::Fx;
 use crate::hud::Hud;
 use crate::props::{Smash, Stars};
-use crate::render::{Meshes, Queue, SlideChunk, View};
+use crate::render::{Meshes, Queue, SlideChunk, View, Wake};
 use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World};
 use glam::{Affine3A, Vec3};
@@ -46,7 +46,7 @@ pub struct Game {
     pub autopilot: bool,
     // Radians the wardrobe's character is turned by a finger
     pub turn: f32,
-    course: Course,
+    pub course: Course,
     player: Rider,
     puppet: Puppet,
     crowd: Crowd,
@@ -255,6 +255,9 @@ impl Game {
         self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if self.screen == Screen::Race {
+            if self.player.mode == Mode::Slide {
+                queue.wake = Wake { at: self.player.pos, up: self.player.up, velocity: self.player.vel };
+            }
             self.crowd.draw(&self.wardrobe, view.eye, queue);
             self.stars.draw(view.eye, queue);
             self.furniture.draw(view.eye, queue);

@@ -1,6 +1,6 @@
 use super::{Mode, Rider};
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp};
-use crate::course::{Course, Step};
+use crate::course::{Course, Frame, Spot, Step};
 use crate::fx::Shake;
 use crate::render::View;
 use glam::{Quat, Vec3};
@@ -28,6 +28,10 @@ const POOL_BACK: f32 = 7.0;
 const POOL_HIGH: f32 = 3.8;
 // Metres from the middle the eye stays within, clear of the big floats round the edge
 const POOL_CLEAR: f32 = 12.0;
+// From this far off the eye eases into an arch's opening: metres above the slide's floor, and a share of half its width
+const DUCK: f32 = 18.0;
+const DUCK_HIGH: f32 = 4.5;
+const DUCK_WIDE: f32 = 0.45;
 const RUSH: f32 = 0.012;
 const ROLL: f32 = 0.09;
 
@@ -82,6 +86,37 @@ impl Default for Camera {
 
 fn flat(v: Vec3) -> Vec3 {
     Vec3::new(v.x, 0.0, v.z).normalize_or(Vec3::NEG_Z)
+}
+
+// Where arches stand over the slide: the start, the mouths of each fork's branches and the finish
+pub fn arches(course: &Course) -> impl Iterator<Item = (Spot, Frame)> {
+    let ends = course.lanes.iter().enumerate().filter(|(_, l)| l.exits.is_empty()).map(|(lane, l)| (lane, l.len() - 1.0));
+    let forks = course.lanes.iter().filter(|l| l.exits.len() > 1).flat_map(|l| &l.exits).map(|e| (e.lane, 2.0));
+    let spots = [(0, 16.0)].into_iter().chain(forks).chain(ends).map(|(lane, s)| Spot { lane, s, x: 0.0 });
+    spots.map(|spot| (spot, course.frame(spot)))
+}
+
+// How far the eye has to move to go under the arches near it
+fn duck(course: &Course, rider: &Rider, eye: Vec3) -> Vec3 {
+    let mut by = Vec3::ZERO;
+    for (spot, f) in arches(course) {
+        let (off, half) = (eye - f.pos, f.half_width());
+        let (x, y) = (off.dot(f.right), off.dot(f.up));
+        // A lane that winds back comes level with its own arch again, far to the side
+        let near = ramp(DUCK, 1.0, off.dot(f.tangent).abs()) * ramp(2.6, 1.7, x.abs() / half) * ramp(20.0, 13.0, y.abs());
+        if near <= 0.0 {
+            continue;
+        }
+        let coming = course.lanes[rider.spot.lane].exits.iter().any(|e| e.lane == spot.lane);
+        let own = match rider.spot.lane == spot.lane {
+            true => 1.0,
+            false if coming => ramp(1.15, 0.95, (rider.pos - f.pos).dot(f.right).abs() / half),
+            false => 0.0,
+        };
+        let room = half * DUCK_WIDE;
+        by += (f.right * (x.clamp(-room, room) - x) + f.up * (y.min(DUCK_HIGH) - y)) * near * own;
+    }
+    by
 }
 
 impl Camera {
@@ -182,6 +217,8 @@ impl Camera {
         from.y = from.y.max(3.2 * front);
         let eye = self.anchor.value + from + Vec3::Y * thump;
         let look = (around * self.look.value).lerp((-from).normalize_or(ahead), front);
+        let duck = duck(course, rider, eye);
+        let (eye, look) = (eye + duck, look - duck * 0.8 / from.length().max(1.0));
 
         let fov = 2.0 * tall.atan();
         self.span = 2.0 * from.length() * tall * aspect.min(1.0);

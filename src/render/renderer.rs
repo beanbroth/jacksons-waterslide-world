@@ -1,44 +1,52 @@
-use super::gl::{attributes, buffer, program, uniform};
-use super::{Instance, Meshes, Queue, SlideChunk, SlideVertex, Sprite, View, mesh::Vertex};
+use super::cull::{Frustum, Sight};
+use super::gl::compile;
+use super::picture::Picture;
+use super::scene::{Lagoon, Scene};
+use super::shadow::ShadowMap;
+use super::slide::Slide;
+use super::sprites::Sprites;
+use super::toys::{Toys, light_box};
+use super::{Meshes, Queue, SlideChunk, View, bake};
 use crate::world::Theme;
+use glam::Vec3;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
     HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlBuffer, WebGlContextAttributes, WebGlPowerPreference,
-    WebGlProgram, WebGlUniformLocation, WebGlVertexArrayObject,
+    WebGlProgram, WebGlVertexArrayObject,
 };
 
-struct Program {
-    program: WebGlProgram,
-    view: Option<WebGlUniformLocation>,
-    eye: Option<WebGlUniformLocation>,
-    sun: Option<WebGlUniformLocation>,
-    sun_color: Option<WebGlUniformLocation>,
-    sky_color: Option<WebGlUniformLocation>,
-    ground_color: Option<WebGlUniformLocation>,
-    fog: Option<WebGlUniformLocation>,
-    time: Option<WebGlUniformLocation>,
-}
+const SHADOW_SIZE: u32 = 1024;
+// Vertices these make up out of their numbers, with no buffers. Mirrored in shaders/sea.vert, stars.vert and snow.vert
+const SEA_VERTICES: i32 = 6 * 48 * 5;
+const CLOUDS: i32 = 18;
+const STARS: i32 = 260;
+const SNOW: i32 = 700;
 
-struct Model {
-    vao: Option<WebGlVertexArrayObject>,
-    instances: Option<WebGlBuffer>,
-    count: i32,
-}
-
-struct Chunk {
-    vao: Option<WebGlVertexArrayObject>,
-    count: i32,
+struct Programs {
+    toy: WebGlProgram,
+    toy_depth: WebGlProgram,
+    slide: WebGlProgram,
+    slide_depth: WebGlProgram,
+    sea: WebGlProgram,
+    sky: WebGlProgram,
+    cloud: WebGlProgram,
+    stars: WebGlProgram,
+    snow: WebGlProgram,
+    sprite: WebGlProgram,
 }
 
 pub struct Renderer {
     gl: Gl,
     size: (i32, i32),
-    toy: Program,
-    slide: Program,
-    sprite: Program,
-    models: Vec<Model>,
-    chunks: Vec<Chunk>,
-    sprites: Model,
+    programs: Programs,
+    scene: Option<WebGlBuffer>,
+    empty: Option<WebGlVertexArrayObject>,
+    toys: Toys,
+    slide: Slide,
+    sprites: Sprites,
+    shadow: ShadowMap,
+    picture: Picture,
+    lagoon: Lagoon,
 }
 
 impl Renderer {
@@ -48,14 +56,31 @@ impl Renderer {
         options.set_antialias(true);
         options.set_power_preference(WebGlPowerPreference::HighPerformance);
         let gl: Gl = canvas.get_context_with_context_options("webgl2", &options)?.ok_or("WebGL2 is not available")?.dyn_into()?;
+        let programs = programs(&gl)?;
+        // Before anything draws: a program whose block has no buffer draws nothing
+        let scene = gl.create_buffer();
+        gl.bind_buffer(Gl::UNIFORM_BUFFER, scene.as_ref());
+        gl.buffer_data_with_i32(Gl::UNIFORM_BUFFER, size_of::<Scene>() as i32, Gl::DYNAMIC_DRAW);
+        gl.bind_buffer_base(Gl::UNIFORM_BUFFER, 0, scene.as_ref());
+        let empty = gl.create_vertex_array();
+        bake::textures(&gl, empty.as_ref())?;
         gl.enable(Gl::DEPTH_TEST);
+        gl.depth_func(Gl::LEQUAL);
         gl.enable(Gl::CULL_FACE);
-        let toy = load(&gl, "toy", include_str!("shaders/toy.vert"), include_str!("shaders/toy.frag"))?;
-        let slide = load(&gl, "slide", include_str!("shaders/slide.vert"), include_str!("shaders/slide.frag"))?;
-        let sprite = load(&gl, "sprite", include_str!("shaders/sprite.vert"), include_str!("shaders/sprite.frag"))?;
-        let models = meshes.0.iter().map(|m| model(&gl, m)).collect();
-        let sprites = sprite_model(&gl);
-        Ok(Self { gl, size: (1, 1), toy, slide, sprite, models, chunks: Vec::new(), sprites })
+        gl.blend_func(Gl::ONE, Gl::ONE_MINUS_SRC_ALPHA);
+        Ok(Self {
+            size: (1, 1),
+            programs,
+            scene,
+            empty,
+            toys: Toys::new(&gl, meshes),
+            slide: Slide::default(),
+            sprites: Sprites::new(&gl),
+            shadow: ShadowMap::new(&gl, SHADOW_SIZE),
+            picture: Picture::default(),
+            lagoon: Lagoon::default(),
+            gl,
+        })
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -67,141 +92,124 @@ impl Renderer {
     }
 
     pub fn set_slide(&mut self, chunks: &[SlideChunk]) {
-        let gl = &self.gl;
-        for old in self.chunks.drain(..) {
-            gl.delete_vertex_array(old.vao.as_ref());
+        self.slide.set(&self.gl, chunks);
+    }
+
+    // Where the sea turns shallow round the pool at the slide's end
+    pub fn set_lagoon(&mut self, center: Vec3, radius: f32) {
+        self.lagoon = Lagoon { center, radius };
+    }
+
+    // Texels across the shadow map, 0 for no shadows
+    pub fn set_shadow(&mut self, size: u32) {
+        if self.shadow.size() != size.max(1) as i32 {
+            self.shadow.delete(&self.gl);
+            self.shadow = ShadowMap::new(&self.gl, size);
         }
-        for c in chunks {
-            let vao = gl.create_vertex_array();
-            gl.bind_vertex_array(vao.as_ref());
-            buffer(gl, Gl::ARRAY_BUFFER, bytemuck::cast_slice(&c.verts));
-            let stride = size_of::<SlideVertex>();
-            attributes(gl, stride, 0, &[
-                (0, 3, Gl::FLOAT, false, 0),
-                (1, 2, Gl::FLOAT, false, 12),
-                (2, 3, Gl::BYTE, true, 20),
-                (3, 4, Gl::UNSIGNED_BYTE, true, 24),
-            ]);
-            buffer(gl, Gl::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&c.indices));
-            self.chunks.push(Chunk { vao, count: c.indices.len() as i32 });
-        }
-        gl.bind_vertex_array(None);
     }
 
     pub fn draw(&mut self, view: &View, theme: &Theme, queue: &Queue) {
-        let gl = &self.gl;
-        gl.viewport(0, 0, self.size.0, self.size.1);
-        let [r, g, b] = theme.horizon.linear().map(f32::sqrt);
-        gl.clear_color(r, g, b, 1.0);
-        gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
+        let (gl, programs) = (&self.gl, &self.programs);
         let matrix = view.matrix(self.aspect());
+        let camera = Sight { frustum: Frustum::of(&matrix), eye: view.eye };
+        let map = self.shadow.on().then(|| self.shadow.fit(theme.sun_direction, view.focus));
+        let light = map.as_ref().map(light_box);
+        let scene = Scene::new(view, &matrix, self.aspect(), theme, map.as_ref().map(|m| (&self.shadow, m)));
+        self.share(&scene.lagoon(self.lagoon).wake(queue.wake));
+        self.toys.upload(gl, queue, Some(&camera), light.as_ref());
 
-        self.bind(&self.toy, view, theme, &matrix);
-        for (model, bucket) in self.models.iter().zip(&queue.buckets) {
-            if bucket.is_empty() {
-                continue;
-            }
-            gl.bind_vertex_array(model.vao.as_ref());
-            gl.bind_buffer(Gl::ARRAY_BUFFER, model.instances.as_ref());
-            gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, bytemuck::cast_slice(bucket), Gl::STREAM_DRAW);
-            gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, model.count, Gl::UNSIGNED_SHORT, 0, bucket.len() as i32);
+        if let Some(light) = &light {
+            self.shadow.begin(gl);
+            gl.use_program(Some(&programs.toy_depth));
+            self.toys.cast(gl);
+            gl.use_program(Some(&programs.slide_depth));
+            self.slide.draw(gl, light, None);
+            self.shadow.end(gl);
         }
 
-        self.bind(&self.slide, view, theme, &matrix);
-        for chunk in &self.chunks {
-            gl.bind_vertex_array(chunk.vao.as_ref());
-            gl.draw_elements_with_i32(Gl::TRIANGLES, chunk.count, Gl::UNSIGNED_SHORT, 0);
-        }
+        gl.viewport(0, 0, self.size.0, self.size.1);
+        gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
+        gl.use_program(Some(&programs.toy));
+        self.toys.draw(gl);
+        gl.use_program(Some(&programs.slide));
+        self.slide.draw(gl, &camera.frustum, Some(view.eye));
+        gl.bind_vertex_array(self.empty.as_ref());
+        gl.use_program(Some(&programs.sea));
+        gl.draw_arrays(Gl::TRIANGLES, 0, SEA_VERTICES);
+        gl.use_program(Some(&programs.sky));
+        gl.draw_arrays(Gl::TRIANGLES, 0, 3);
 
-        if !queue.sprites.is_empty() {
-            self.bind(&self.sprite, view, theme, &matrix);
-            gl.enable(Gl::BLEND);
-            gl.blend_func(Gl::ONE, Gl::ONE_MINUS_SRC_ALPHA);
-            gl.depth_mask(false);
-            gl.disable(Gl::CULL_FACE);
-            gl.bind_vertex_array(self.sprites.vao.as_ref());
-            gl.bind_buffer(Gl::ARRAY_BUFFER, self.sprites.instances.as_ref());
-            gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, bytemuck::cast_slice(&queue.sprites), Gl::STREAM_DRAW);
-            gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, queue.sprites.len() as i32);
-            gl.enable(Gl::CULL_FACE);
-            gl.depth_mask(true);
-            gl.disable(Gl::BLEND);
+        gl.enable(Gl::BLEND);
+        gl.depth_mask(false);
+        gl.disable(Gl::CULL_FACE);
+        if theme.night > 0.0 {
+            gl.use_program(Some(&programs.stars));
+            gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, STARS);
         }
+        gl.use_program(Some(&programs.cloud));
+        gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, CLOUDS);
+        gl.use_program(Some(&programs.sprite));
+        self.sprites.draw(gl, &queue.sprites);
+        if theme.snow > 0.0 {
+            gl.bind_vertex_array(self.empty.as_ref());
+            gl.use_program(Some(&programs.snow));
+            gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, (SNOW as f32 * theme.snow) as i32);
+        }
+        gl.enable(Gl::CULL_FACE);
+        gl.depth_mask(true);
+        gl.disable(Gl::BLEND);
         gl.bind_vertex_array(None);
     }
 
     // A square picture of the queue on nothing, as RGBA rows from the top
-    pub fn thumbnail(&mut self, _view: &View, _theme: &Theme, _queue: &Queue, size: u32) -> Vec<u8> {
-        vec![0; (size * size * 4) as usize]
-    }
-
-    fn bind(&self, p: &Program, view: &View, theme: &Theme, matrix: &glam::Mat4) {
+    pub fn thumbnail(&mut self, view: &View, theme: &Theme, queue: &Queue, size: u32) -> Vec<u8> {
         let gl = &self.gl;
-        gl.use_program(Some(&p.program));
-        gl.uniform_matrix4fv_with_f32_array(p.view.as_ref(), false, &matrix.to_cols_array());
-        gl.uniform3fv_with_f32_array(p.eye.as_ref(), &view.eye.to_array());
-        gl.uniform3fv_with_f32_array(p.sun.as_ref(), &theme.sun_direction.to_array());
-        gl.uniform3fv_with_f32_array(p.sun_color.as_ref(), &theme.sun.linear());
-        gl.uniform3fv_with_f32_array(p.sky_color.as_ref(), &theme.sky.linear());
-        gl.uniform3fv_with_f32_array(p.ground_color.as_ref(), &theme.bounce.linear());
-        let [r, g, b] = theme.horizon.linear();
-        gl.uniform4f(p.fog.as_ref(), r, g, b, theme.haze);
-        gl.uniform1f(p.time.as_ref(), view.time);
+        self.share(&Scene::new(view, &view.matrix(1.0), 1.0, theme, None).clear_air());
+        self.toys.upload(gl, queue, None, None);
+        self.picture.begin(gl, size.max(1) as i32);
+        gl.use_program(Some(&self.programs.toy));
+        self.toys.draw(gl);
+        if !queue.sprites.is_empty() {
+            gl.enable(Gl::BLEND);
+            gl.disable(Gl::CULL_FACE);
+            gl.use_program(Some(&self.programs.sprite));
+            self.sprites.draw(gl, &queue.sprites);
+            gl.enable(Gl::CULL_FACE);
+            gl.disable(Gl::BLEND);
+        }
+        gl.bind_vertex_array(None);
+        self.picture.end(gl)
+    }
+
+    fn share(&self, scene: &Scene) {
+        self.gl.bind_buffer(Gl::UNIFORM_BUFFER, self.scene.as_ref());
+        self.gl.buffer_sub_data_with_i32_and_u8_array(Gl::UNIFORM_BUFFER, 0, bytemuck::bytes_of(scene));
     }
 }
 
-fn load(gl: &Gl, name: &str, vertex: &str, fragment: &str) -> Result<Program, JsValue> {
-    let light = include_str!("shaders/light.glsl");
-    let program = program(gl, name, vertex, &format!("{light}\n{fragment}"))?;
-    let at = |n: &str| uniform(gl, &program, n);
-    Ok(Program {
-        view: at("uView"),
-        eye: at("uEye"),
-        sun: at("uSun"),
-        sun_color: at("uSunColor"),
-        sky_color: at("uSkyColor"),
-        ground_color: at("uGroundColor"),
-        fog: at("uFog"),
-        time: at("uTime"),
-        program,
+fn programs(gl: &Gl) -> Result<Programs, JsValue> {
+    let speck = include_str!("shaders/speck.frag");
+    let nothing = "void main() {}";
+    let toy = compile(gl, "toy", include_str!("shaders/toy.vert"), include_str!("shaders/toy.frag"))?;
+    let toy_depth = compile(gl, "toy depth", include_str!("shaders/toy_depth.vert"), nothing)?;
+    let slide = compile(gl, "slide", include_str!("shaders/slide.vert"), include_str!("shaders/slide.frag"))?;
+    let slide_depth = compile(gl, "slide depth", include_str!("shaders/slide_depth.vert"), nothing)?;
+    let sea = compile(gl, "sea", include_str!("shaders/sea.vert"), include_str!("shaders/sea.frag"))?;
+    let sky = compile(gl, "sky", include_str!("shaders/sky.vert"), include_str!("shaders/sky.frag"))?;
+    let cloud = compile(gl, "cloud", include_str!("shaders/cloud.vert"), include_str!("shaders/cloud.frag"))?;
+    let stars = compile(gl, "stars", include_str!("shaders/stars.vert"), speck)?;
+    let snow = compile(gl, "snow", include_str!("shaders/snow.vert"), speck)?;
+    let sprite = compile(gl, "sprite", include_str!("shaders/sprite.vert"), include_str!("shaders/sprite.frag"))?;
+    Ok(Programs {
+        toy: toy.ready(gl)?,
+        toy_depth: toy_depth.ready(gl)?,
+        slide: slide.ready(gl)?,
+        slide_depth: slide_depth.ready(gl)?,
+        sea: sea.ready(gl)?,
+        sky: sky.ready(gl)?,
+        cloud: cloud.ready(gl)?,
+        stars: stars.ready(gl)?,
+        snow: snow.ready(gl)?,
+        sprite: sprite.ready(gl)?,
     })
-}
-
-fn model(gl: &Gl, mesh: &super::MeshData) -> Model {
-    let vao = gl.create_vertex_array();
-    gl.bind_vertex_array(vao.as_ref());
-    buffer(gl, Gl::ARRAY_BUFFER, bytemuck::cast_slice(&mesh.verts));
-    attributes(gl, size_of::<Vertex>(), 0, &[
-        (0, 3, Gl::FLOAT, false, 0),
-        (1, 3, Gl::BYTE, true, 12),
-        (2, 4, Gl::UNSIGNED_BYTE, true, 16),
-        (3, 4, Gl::UNSIGNED_BYTE, true, 20),
-    ]);
-    buffer(gl, Gl::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&mesh.indices));
-    let instances = gl.create_buffer();
-    gl.bind_buffer(Gl::ARRAY_BUFFER, instances.as_ref());
-    attributes(gl, size_of::<Instance>(), 1, &[
-        (4, 4, Gl::FLOAT, false, 0),
-        (5, 4, Gl::FLOAT, false, 16),
-        (6, 4, Gl::FLOAT, false, 32),
-        (7, 4, Gl::UNSIGNED_BYTE, true, 48),
-        (8, 4, Gl::UNSIGNED_BYTE, true, 52),
-    ]);
-    gl.bind_vertex_array(None);
-    Model { vao, instances, count: mesh.indices.len() as i32 }
-}
-
-fn sprite_model(gl: &Gl) -> Model {
-    let vao = gl.create_vertex_array();
-    gl.bind_vertex_array(vao.as_ref());
-    let instances = gl.create_buffer();
-    gl.bind_buffer(Gl::ARRAY_BUFFER, instances.as_ref());
-    attributes(gl, size_of::<Sprite>(), 1, &[
-        (0, 4, Gl::FLOAT, false, 0),
-        (1, 4, Gl::FLOAT, false, 16),
-        (2, 4, Gl::UNSIGNED_BYTE, true, 32),
-        (3, 4, Gl::UNSIGNED_BYTE, false, 36),
-    ]);
-    gl.bind_vertex_array(None);
-    Model { vao, instances, count: 4 }
 }

@@ -7,19 +7,27 @@ layout(location = 5) in vec4 iRow1;
 layout(location = 6) in vec4 iRow2;
 layout(location = 7) in vec4 iTintA;
 layout(location = 8) in vec4 iTintB;
-uniform mat4 uView;
-out vec3 vPos;
+out vec3 vToEye;
 out vec3 vNormal;
 out vec3 vColor;
+out vec3 vMap;
 out vec2 vLook;
+out vec4 vFog;
 
 void main() {
     vec4 local = vec4(aPos, 1.0);
-    vPos = vec3(dot(iRow0, local), dot(iRow1, local), dot(iRow2, local));
-    vNormal = vec3(dot(iRow0.xyz, aNormal), dot(iRow1.xyz, aNormal), dot(iRow2.xyz, aNormal));
+    vec3 pos = vec3(dot(iRow0, local), dot(iRow1, local), dot(iRow2, local));
+    // Divided by the scale squared so a stretched model's normals stay square to its faces
+    vec3 scale = iRow0.xyz * iRow0.xyz + iRow1.xyz * iRow1.xyz + iRow2.xyz * iRow2.xyz;
+    vec3 normal = aNormal / max(scale, 1e-8);
+    vNormal = normalize(vec3(dot(iRow0.xyz, normal), dot(iRow1.xyz, normal), dot(iRow2.xyz, normal)));
     float slot = aColor.a * 255.0;
     vec3 tint = slot < 0.5 ? vec3(1.0) : slot < 1.5 ? iTintA.rgb : iTintB.rgb;
     vColor = aColor.rgb * tint;
+    vColor *= vColor;
     vLook = aLook.xy;
-    gl_Position = uView * vec4(vPos, 1.0);
+    vToEye = uEye.xyz - pos;
+    vMap = mapped(pos, vNormal);
+    vFog = fogged(pos);
+    gl_Position = uView * vec4(pos, 1.0);
 }
