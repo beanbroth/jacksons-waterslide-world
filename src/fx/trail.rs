@@ -56,7 +56,7 @@ impl Fx {
         self.trail.vel = rider.vel;
         self.trail.clock += dt;
         // Sideways moves are the rider's own: the camera only drifts after them
-        self.particles.drift = if matches!(rider.mode, Mode::Slide | Mode::Rim) { rider.along * rider.speed } else { rider.vel };
+        self.particles.drift = if matches!(rider.mode, Mode::Slide | Mode::Rim | Mode::Soar) { rider.along * rider.speed } else { rider.vel };
         self.spray.step(course, dt);
         match (before, rider.mode) {
             (Mode::Slide, Mode::Fly) => {
@@ -66,8 +66,8 @@ impl Fx {
                 }
             }
             (Mode::Slide, Mode::Rim) => self.launch(rider.ground, rider.up, rider.vel, self.trail.soaked * 0.6),
-            (Mode::Fly | Mode::Rim, Mode::Slide) => {
-                let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0) * if before == Mode::Rim { 0.6 } else { 1.0 };
+            (Mode::Fly | Mode::Rim | Mode::Soar, Mode::Slide) => {
+                let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0) * if before == Mode::Fly { 1.0 } else { 0.6 };
                 self.crown(course, rider.spot, rider.speed, rider.drift, strength * rider.wet);
                 self.shake.kick(Vec3::new(-0.05, 0.0, 0.0) * strength);
             }

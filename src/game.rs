@@ -14,6 +14,8 @@ const LONGEST_FRAME: f32 = 0.05;
 pub const SUBSTEP: f32 = 1.0 / 90.0;
 const COUNT_SECONDS: f32 = 2.4;
 const FINISH_WAIT: f32 = 2.2;
+// Seconds the autopilot lets the wings button be seen before it presses it
+const BUTTON_SEEN: f32 = 1.2;
 const TURN: Tune = Tune::new(1.4, 0.6);
 
 // Mirrored by SCREEN in web/js/bridge.js
@@ -65,6 +67,16 @@ pub struct Game {
     phase_clock: f32,
     counted: u32,
     place: u32,
+    wings: Wings,
+}
+
+// The level's wings, from the first star to the button
+#[derive(Clone, Copy, PartialEq)]
+enum Wings {
+    Earning,
+    // Seconds the button has been up
+    Ready(f32),
+    Spent,
 }
 
 impl Game {
@@ -101,6 +113,7 @@ impl Game {
             phase_clock: 0.0,
             counted: 4,
             place: 1,
+            wings: Wings::Earning,
         };
         game.start(1);
         game.screen = Screen::Title;
@@ -126,13 +139,40 @@ impl Game {
         self.phase = Phase::Count;
         self.phase_clock = 0.0;
         self.counted = 4;
+        self.wings = if self.course.wings.is_some() { Wings::Earning } else { Wings::Spent };
         self.hud.time = 0.0;
         self.steering = Input::default();
         mesh::build(&self.course)
     }
 
     // The wings button was pressed
-    pub fn soar(&mut self) {}
+    pub fn soar(&mut self) {
+        if matches!(self.wings, Wings::Ready(_)) && self.phase == Phase::Run && self.player.can_soar(&self.course) {
+            self.wings = Wings::Spent;
+            self.player.soar(&self.course, &mut self.fx);
+        }
+    }
+
+    // Share of the stars the wings need
+    fn earned(&self) -> f32 {
+        self.course.wings.map_or(0.0, |target| (self.stars.count as f32 / target as f32).min(1.0))
+    }
+
+    fn earn(&mut self, dt: f32) {
+        match self.wings {
+            Wings::Ready(shown) => {
+                self.wings = Wings::Ready(shown + dt);
+                if self.autopilot && shown > BUTTON_SEEN {
+                    self.soar();
+                }
+            }
+            Wings::Earning if self.earned() >= 1.0 => {
+                self.wings = Wings::Ready(0.0);
+                self.fx.say(Event::Wings, self.player.pos, 0.0, 0.0, 0.0);
+            }
+            _ => {}
+        }
+    }
 
     // Plays an act on the title or wardrobe stage, then goes back to idling
     pub fn act(&mut self, act: Act, seconds: f32) {
@@ -186,7 +226,8 @@ impl Game {
             self.player.step(&self.course, input, dt, &mut self.fx);
             self.crowd.step(&self.course, &mut self.player, dt, &mut self.fx);
         }
-        self.stars.step(self.player.pos, dt, &mut self.fx);
+        self.stars.step(self.player.pos, self.player.mode == Mode::Soar, dt, &mut self.fx);
+        self.earn(dt);
         self.bodies.clear();
         self.bodies.push((self.player.pos, self.player.vel));
         self.crowd.bodies(&mut self.bodies);
@@ -234,12 +275,14 @@ impl Game {
             Mode::Slide => Act::Belly,
             Mode::Fly => Act::Fly,
             Mode::Rim => Act::Trick,
+            Mode::Soar => Act::Soar,
             Mode::Pool => Act::Float,
         };
         Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
     }
 
     fn fill_hud(&mut self) {
+        let earned = if self.wings == Wings::Spent || !self.player.can_soar(&self.course) { 0.0 } else { self.earned() };
         let h = &mut self.hud;
         h.phase = self.phase as u32 as f32;
         h.progress = self.player.progress(&self.course).clamp(0.0, 1.0);
@@ -250,7 +293,7 @@ impl Game {
         h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
-        h.wings = 0.0;
+        h.wings = earned;
         h.soar = self.player.soar;
         h.wet = self.player.wet;
     }

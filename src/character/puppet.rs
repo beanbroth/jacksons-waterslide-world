@@ -25,6 +25,8 @@ pub enum Act {
     Admire,
     // Up over the rim of the slide, showing off
     Trick,
+    // On wings, like a superhero
+    Soar,
 }
 
 // What moves a character this frame. `root` is the torso's middle, facing +z, with no scale
@@ -164,7 +166,7 @@ impl Puppet {
     }
 
     fn change(&mut self, act: Act) {
-        if matches!(self.act, Act::Fly | Act::Trick) && act == Act::Belly {
+        if matches!(self.act, Act::Fly | Act::Trick | Act::Soar) && act == Act::Belly {
             self.splat = SPLAT_SECONDS;
             self.squash.kick(SQUASH_KICK, SQUASH);
         }
@@ -202,6 +204,7 @@ impl Puppet {
             Act::Dance => dances::dance(&cue),
             Act::Admire => emotes::admire(&cue),
             Act::Trick => moves::trick(&cue),
+            Act::Soar => moves::soar(&cue),
         }
     }
 
@@ -326,8 +329,8 @@ mod tests {
     use super::super::rig::SIZE;
     use super::*;
 
-    const ACTS: [Act; 11] =
-        [Act::Trick, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire];
+    const ACTS: [Act; 12] =
+        [Act::Trick, Act::Soar, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire];
 
     // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step
     fn thrash(seed: u32, seconds: f32, check: impl Fn(&Puppet, &Drive)) {
