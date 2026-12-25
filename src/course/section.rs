@@ -15,8 +15,6 @@ const BEAD_STEPS: usize = 5;
 const WALL_STEPS: usize = 5;
 const FLOOR_STEPS: usize = 2;
 const OUTER_STEPS: usize = 3;
-// Height up the wall where the water starts to thin out
-const WATERLINE: f32 = 0.9;
 
 fn steepest() -> f32 {
     let f = Frame { pos: Vec3::ZERO, tangent: Vec3::NEG_Z, up: Vec3::Y, right: Vec3::X, flat: 0.0, radius: 1.0, lanes: 1, ridge: 0.0 };
@@ -31,10 +29,6 @@ fn across(flat: f32, radius: f32, wall: usize, floor: usize) -> impl Iterator<It
     left.chain(middle).chain((1..=wall).map(side))
 }
 
-fn wet(height: f32) -> u8 {
-    (255.0 - 200.0 * ramp(WATERLINE, 2.2, height)) as u8
-}
-
 pub fn inside(f: &Frame, lift: f32, color: Rgb) -> Vec<Point> {
     let lanes = f.lanes.max(1) as usize;
     let wide = f.lane_width();
@@ -46,13 +40,18 @@ pub fn inside(f: &Frame, lift: f32, color: Rgb) -> Vec<Point> {
             // Just inside its own trough, as the profile has a corner on the divider
             let at = middle + x.clamp(0.001 - wide * 0.5, wide * 0.5 - 0.001);
             let normal = f.normal(at);
-            points.push(Point { pos: f.point(at) + normal * lift, normal, x: middle + x, color, wet: wet(f.profile(at).0), cut: false });
+            points.push(Point { pos: f.point(at) + normal * lift, normal, x: middle + x, color, cut: false });
         }
         if let Some(last) = points.last_mut() {
             last.cut = true;
         }
     }
     points
+}
+
+// Where the slide's own flat facets meet, for things that have to lie on them and not on the true curve
+pub fn facets(f: &Frame) -> Vec<(f32, Vec3)> {
+    inside(f, 0.0, SLIDE_RED).iter().map(|p| (p.x, p.pos)).collect()
 }
 
 // How much of its own thickness and lip the left and right wall have, 0 where a wall is shared with the next trough
@@ -67,7 +66,7 @@ pub fn outside(f: &Frame, rims: Rims, depth: f32, color: Rgb) -> Vec<Point> {
             let normal = shell.normal(x);
             let up_wall = (x.abs() - f.flat).max(0.0) / (f.half_width() - f.flat);
             let depth = depth * mix(1.0, rims[(x > 0.0) as usize].max(0.1), up_wall);
-            Point { pos: shell.point(x) - normal * depth, normal: -normal, x, color, wet: 0, cut: false }
+            Point { pos: shell.point(x) - normal * depth, normal: -normal, x, color, cut: false }
         })
         .collect();
     points.reverse();
@@ -78,7 +77,7 @@ fn bead(out: &mut Vec<Point>, middle: Vec3, from: Vec3, over: Vec3, radius: f32,
     for i in 0..=BEAD_STEPS {
         let (sin, cos) = (PI * (1.4 * i as f32 / BEAD_STEPS as f32 - 0.2)).sin_cos();
         let normal = from * cos + over * sin;
-        out.push(Point { pos: middle + normal * radius, normal, x, color: TRIM, wet: 0, cut: i == BEAD_STEPS });
+        out.push(Point { pos: middle + normal * radius, normal, x, color: TRIM, cut: i == BEAD_STEPS });
     }
 }
 

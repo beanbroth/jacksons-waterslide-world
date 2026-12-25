@@ -1,6 +1,5 @@
 use super::cull::{Ball, Frustum};
 use super::gl::{attributes, buffer};
-use super::thin::thin;
 use super::{SlideChunk, SlideVertex};
 use glam::Vec3;
 use std::ops::Range;
@@ -15,7 +14,7 @@ struct Piece {
     thin: Range<i32>,
 }
 
-// The level's slide in one pair of buffers, so neighbouring chunks in view go in one draw
+// The level's slide, or the water on it, in one pair of buffers, so neighbouring chunks in view go in one draw
 #[derive(Default)]
 pub struct Slide {
     vao: Option<WebGlVertexArrayObject>,
@@ -40,7 +39,7 @@ impl Slide {
         let mut first = 0;
         for (piece, chunk) in self.pieces.iter_mut().zip(chunks) {
             let from = indices.len() as i32;
-            indices.extend(thin(chunk).into_iter().map(|i| first + i as u32));
+            indices.extend(chunk.far.iter().map(|&i| first + i as u32));
             piece.thin = from..indices.len() as i32;
             first += chunk.verts.len() as u32;
         }
