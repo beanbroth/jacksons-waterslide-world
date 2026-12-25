@@ -1,0 +1,43 @@
+[package]
+name = "waterslide"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+glam = { version = "0.30", default-features = false, features = ["std", "bytemuck"] }
+bytemuck = { version = "1", features = ["derive"] }
+# The CLI in tools/build.sh and deploy.yml has to be this exact version
+wasm-bindgen = "=0.2.129"
+js-sys = "0.3"
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+    "HtmlCanvasElement",
+    "WebGl2RenderingContext",
+    "WebGlBuffer",
+    "WebGlContextAttributes",
+    "WebGlFramebuffer",
+    "WebGlPowerPreference",
+    "WebGlProgram",
+    "WebGlRenderbuffer",
+    "WebGlShader",
+    "WebGlTexture",
+    "WebGlUniformLocation",
+    "WebGlVertexArrayObject",
+    "console",
+]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 1

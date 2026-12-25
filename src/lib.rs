@@ -1,0 +1,150 @@
+pub mod character;
+pub mod core;
+pub mod course;
+pub mod events;
+pub mod fx;
+pub mod game;
+pub mod hud;
+pub mod props;
+pub mod render;
+pub mod sim;
+pub mod world;
+
+use crate::character::Act;
+use crate::core::Rgb;
+use crate::events::{EVENT_FLOATS, Event};
+use crate::game::{Game, Screen};
+use crate::render::{Meshes, Queue, Renderer};
+use glam::Vec3;
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub struct App {
+    game: Game,
+    renderer: Renderer,
+    queue: Queue,
+}
+
+#[wasm_bindgen]
+impl App {
+    #[wasm_bindgen(constructor)]
+    pub fn new(canvas: web_sys::HtmlCanvasElement) -> Result<App, JsValue> {
+        std::panic::set_hook(Box::new(|info| web_sys::console::error_1(&info.to_string().into())));
+        let mut meshes = Meshes::default();
+        let game = Game::new(&mut meshes);
+        let renderer = Renderer::new(&canvas, &meshes)?;
+        Ok(App { game, renderer, queue: Queue::new(meshes.0.len()) })
+    }
+
+    // In real pixels
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.renderer.resize(width, height);
+    }
+
+    pub fn frame(&mut self, dt: f32) {
+        self.game.fx.events.clear();
+        let aspect = self.renderer.aspect();
+        let view = self.game.step(dt, aspect);
+        self.queue.clear();
+        self.game.draw(&view, &mut self.queue);
+        self.renderer.draw(&view, &self.game.theme, &self.queue);
+
+        let matrix = view.matrix(aspect);
+        let events = &mut self.game.fx.events;
+        for (at, event) in events.places.iter().zip(events.floats.chunks_mut(EVENT_FLOATS)) {
+            let clip = matrix * at.extend(1.0);
+            if clip.w > 0.0 {
+                event[4] = clip.x / clip.w * 0.5 + 0.5;
+                event[5] = 0.5 - clip.y / clip.w * 0.5;
+            }
+        }
+    }
+
+    pub fn start(&mut self, level: u32) {
+        let slide = self.game.start(level);
+        self.renderer.set_slide(&slide);
+    }
+
+    pub fn title(&mut self) {
+        self.game.screen = Screen::Title;
+        self.game.turn = 0.0;
+    }
+
+    pub fn wardrobe(&mut self) {
+        self.game.screen = Screen::Wardrobe;
+        self.game.turn = 0.0;
+    }
+
+    pub fn pause(&mut self, paused: bool) {
+        self.game.paused = paused;
+    }
+
+    pub fn steer(&mut self, axis: f32) {
+        self.game.steering.axis = axis.clamp(-1.0, 1.0);
+    }
+
+    pub fn drag(&mut self, across: f32) {
+        self.game.steering.drag += across;
+    }
+
+    // Turns the stage's character, in radians
+    pub fn turn(&mut self, by: f32) {
+        self.game.turn += by;
+    }
+
+    // The character on the stage was tapped
+    pub fn poke(&mut self) {
+        let acts = [Act::Wave, Act::Cheer, Act::Dance];
+        let act = acts[self.game.fx.rng.below(acts.len())];
+        self.game.act(act, 2.0);
+        self.game.fx.say(Event::Poke, world::STAGE + Vec3::Y, 0.0, 0.0, 0.0);
+    }
+
+    pub fn admire(&mut self) {
+        self.game.act(Act::Admire, 1.4);
+    }
+
+    pub fn wear(&mut self, slot: usize, item: u8) {
+        if let Some(worn) = self.game.outfit.items.get_mut(slot) {
+            *worn = item;
+        }
+    }
+
+    // `which` is 0 or 1, a colour is 0xrrggbb
+    pub fn paint(&mut self, slot: usize, which: usize, color: u32) {
+        if let Some(c) = self.game.outfit.colors.get_mut(slot).and_then(|c| c.get_mut(which)) {
+            *c = Rgb::hex(color);
+        }
+    }
+
+    pub fn skin(&mut self, color: u32) {
+        self.game.outfit.skin = Rgb::hex(color);
+    }
+
+    pub fn catalog(&self) -> String {
+        self.game.wardrobe.catalog()
+    }
+
+    // RGBA rows for an ImageData, `size` pixels square
+    pub fn thumbnail(&mut self, slot: usize, item: u8, a: u32, b: u32, size: u32) -> Vec<u8> {
+        self.queue.clear();
+        let view = self.game.wardrobe.icon(slot, item, Rgb::hex(a), Rgb::hex(b), &mut self.queue);
+        self.renderer.thumbnail(&view, &crate::world::Theme::of(1), &self.queue, size)
+    }
+
+    pub fn theme(&self) -> String {
+        self.game.theme.name.into()
+    }
+
+    pub fn hud(&self) -> *const f32 {
+        (&raw const self.game.hud).cast()
+    }
+
+    pub fn events(&self) -> *const f32 {
+        self.game.fx.events.floats.as_ptr()
+    }
+
+    pub fn event_floats(&self) -> usize {
+        self.game.fx.events.floats.len()
+    }
+}

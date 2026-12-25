@@ -1,0 +1,7 @@
+@font-face { font-family: 'Lilita One'; src: url('../fonts/lilitaone_regular.ttf'); font-display: swap; }
+@font-face { font-family: 'Rubik'; src: url('../fonts/rubik_semibold.ttf'); font-display: swap; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #4fb8ff; font-family: 'Lilita One', sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ui { position: fixed; inset: 0; pointer-events: none; }

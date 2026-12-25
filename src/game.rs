@@ -1,0 +1,241 @@
+use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe};
+use crate::core::{Spring, Tune, wave};
+use crate::course::{Course, Spot, generate, mesh};
+use crate::events::Event;
+use crate::fx::Fx;
+use crate::hud::Hud;
+use crate::props::{Smash, Stars};
+use crate::render::{Meshes, Queue, SlideChunk, View};
+use crate::sim::{Camera, Crowd, Input, Mode, Rider, aim};
+use crate::world::{STAGE, Theme, World};
+use glam::{Affine3A, Vec3};
+
+const LONGEST_FRAME: f32 = 0.05;
+const SUBSTEP: f32 = 1.0 / 90.0;
+const COUNT_SECONDS: f32 = 2.4;
+const FINISH_WAIT: f32 = 2.2;
+const TURN: Tune = Tune::new(1.4, 0.6);
+
+// Mirrored by SCREEN in web/js/bridge.js
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Screen {
+    Title,
+    Wardrobe,
+    Race,
+}
+
+// Mirrored by PHASE in web/js/bridge.js
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Phase {
+    Count,
+    Run,
+    Pool,
+    Done,
+}
+
+pub struct Game {
+    pub screen: Screen,
+    pub phase: Phase,
+    pub theme: Theme,
+    pub hud: Hud,
+    pub fx: Fx,
+    pub outfit: Outfit,
+    pub wardrobe: Wardrobe,
+    pub steering: Input,
+    pub paused: bool,
+    // Radians the wardrobe's character is turned by a finger
+    pub turn: f32,
+    course: Course,
+    player: Rider,
+    puppet: Puppet,
+    crowd: Crowd,
+    stars: Stars,
+    smash: Smash,
+    world: World,
+    camera: Camera,
+    bodies: Vec<(Vec3, Vec3)>,
+    turning: Spring,
+    act: Act,
+    act_left: f32,
+    clock: f32,
+    phase_clock: f32,
+    counted: u32,
+    place: u32,
+}
+
+impl Game {
+    pub fn new(meshes: &mut Meshes) -> Self {
+        let course = generate::generate(1);
+        let player = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
+        let mut game = Self {
+            screen: Screen::Title,
+            phase: Phase::Count,
+            theme: Theme::of(1),
+            hud: Hud::default(),
+            fx: Fx::default(),
+            outfit: Outfit::default(),
+            wardrobe: Wardrobe::new(meshes),
+            steering: Input::default(),
+            paused: false,
+            turn: 0.0,
+            course,
+            player,
+            puppet: Puppet::new(0),
+            crowd: Crowd::new(meshes),
+            stars: Stars::new(meshes),
+            smash: Smash::new(meshes),
+            world: World::new(meshes),
+            camera: Camera::default(),
+            bodies: Vec::new(),
+            turning: Spring::default(),
+            act: Act::Idle,
+            act_left: 0.0,
+            clock: 0.0,
+            phase_clock: 0.0,
+            counted: 4,
+            place: 1,
+        };
+        game.start(1);
+        game.screen = Screen::Title;
+        game
+    }
+
+    // Builds the level's slide and puts everyone at the top. The caller hands the slide to the renderer
+    pub fn start(&mut self, level: u32) -> Vec<SlideChunk> {
+        self.course = generate::generate(level);
+        self.theme = Theme::of(level);
+        self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
+        self.crowd.reset(&self.course, &self.wardrobe);
+        self.stars.reset(&self.course);
+        self.smash.reset(&self.course);
+        self.world.build(&self.course, &self.theme);
+        self.camera.cut(&self.player);
+        let drive = self.drive();
+        self.puppet.place(&drive);
+        self.screen = Screen::Race;
+        self.phase = Phase::Count;
+        self.phase_clock = 0.0;
+        self.counted = 4;
+        self.hud.time = 0.0;
+        self.steering = Input::default();
+        mesh::build(&self.course)
+    }
+
+    // Plays an act on the title or wardrobe stage, then goes back to idling
+    pub fn act(&mut self, act: Act, seconds: f32) {
+        self.act = act;
+        self.act_left = seconds;
+    }
+
+    pub fn step(&mut self, real: f32, aspect: f32) -> View {
+        let real = if self.paused { 0.0 } else { real.min(LONGEST_FRAME) };
+        self.clock += real;
+        let dt = self.fx.step(real);
+        self.world.step(dt);
+        if self.screen == Screen::Race { self.race(dt, real, aspect) } else { self.stage(real, aspect) }
+    }
+
+    fn race(&mut self, dt: f32, real: f32, aspect: f32) -> View {
+        self.phase_clock += dt;
+        if self.phase == Phase::Count {
+            let left = (COUNT_SECONDS - self.phase_clock) / COUNT_SECONDS * 3.0;
+            if left <= 0.0 {
+                self.phase = Phase::Run;
+                self.fx.say(Event::Go, self.player.pos, 0.0, 0.0, 0.0);
+            } else if (left.ceil() as u32) < self.counted {
+                self.counted = left.ceil() as u32;
+                self.fx.say(Event::Count, self.player.pos, self.counted as f32, 0.0, 0.0);
+            }
+        } else {
+            self.run(dt);
+        }
+        let drive = self.drive();
+        self.puppet.step(&drive, dt);
+        self.fill_hud();
+        self.camera.follow(&self.player, aspect, self.clock, &self.fx.shake, real)
+    }
+
+    fn run(&mut self, dt: f32) {
+        let steps = (dt / SUBSTEP).ceil().max(1.0);
+        let input = Input { axis: self.steering.axis, drag: self.steering.drag / steps };
+        self.steering.drag = 0.0;
+        for _ in 0..steps as usize {
+            let dt = dt / steps;
+            self.player.step(&self.course, input, dt, &mut self.fx);
+            self.crowd.step(&self.course, &mut self.player, dt, &mut self.fx);
+        }
+        self.stars.step(self.player.pos, dt, &mut self.fx);
+        self.bodies.clear();
+        self.bodies.push((self.player.pos, self.player.vel));
+        self.crowd.bodies(&mut self.bodies);
+        self.player.speed *= self.smash.step(&self.course, &self.bodies, dt, &mut self.fx);
+
+        if self.phase == Phase::Run {
+            self.hud.time += dt;
+            if self.crowd.place() != self.place {
+                self.place = self.crowd.place();
+                self.fx.say(Event::Place, self.player.pos, self.place as f32, 0.0, 0.0);
+            }
+            if self.player.mode == Mode::Pool {
+                self.phase = Phase::Pool;
+                self.phase_clock = 0.0;
+            }
+        } else if self.phase == Phase::Pool && self.phase_clock > FINISH_WAIT {
+            self.phase = Phase::Done;
+            self.fx.say(Event::Finish, self.player.pos, self.place as f32, self.stars.count as f32, 0.0);
+        }
+    }
+
+    fn stage(&mut self, dt: f32, aspect: f32) -> View {
+        self.act_left -= dt;
+        if self.act_left <= 0.0 {
+            self.act = Act::Idle;
+        }
+        let turn = self.turning.step(self.turn, TURN, dt);
+        let root = Affine3A::from_rotation_y(turn);
+        let root = Affine3A::from_translation(STAGE + Vec3::Y * STAND) * root;
+        let act = self.act;
+        self.puppet.step(&Drive { act, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y }, dt);
+        self.fill_hud();
+
+        // The menu's column takes the left of a wide screen and the bottom of a tall one
+        let middle = STAGE + Vec3::Y * 1.0;
+        let (side, drop, back) = if aspect > 1.0 { (-1.1, 0.0, 4.4) } else { (0.0, -0.9, 6.2) };
+        let drift = Vec3::new(0.12 * wave(self.clock * 0.05), 0.06 * wave(self.clock * 0.08), 0.0);
+        let target = middle + Vec3::new(side, drop, 0.0);
+        aim(target + Vec3::new(0.0, 0.5, back) + drift, target, 0.75, STAGE, self.clock, &self.fx.shake)
+    }
+
+    fn drive(&self) -> Drive {
+        let p = &self.player;
+        let act = match p.mode {
+            Mode::Slide => Act::Belly,
+            Mode::Fly => Act::Fly,
+            Mode::Pool => Act::Float,
+        };
+        Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
+    }
+
+    fn fill_hud(&mut self) {
+        let h = &mut self.hud;
+        h.phase = self.phase as u32 as f32;
+        h.progress = self.player.progress(&self.course).clamp(0.0, 1.0);
+        h.speed = self.player.vel.length();
+        h.stars = self.stars.count as f32;
+        h.place = self.crowd.place() as f32;
+        h.airborne = (self.player.mode == Mode::Fly) as u32 as f32;
+        h.steer = self.player.steer;
+        h.length = self.course.length;
+    }
+
+    pub fn draw(&self, view: &View, queue: &mut Queue) {
+        self.world.draw(view.eye, queue);
+        self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
+        self.fx.draw(queue);
+        if self.screen == Screen::Race {
+            self.crowd.draw(&self.wardrobe, view.eye, queue);
+            self.stars.draw(view.eye, queue);
+            self.smash.draw(view.eye, queue);
+        }
+    }
+}
