@@ -91,7 +91,7 @@ fn run(course: &Course, hand: Hand, fps: f32) -> f32 {
         assert!(rider.seam() < 1.0, "level {} {hand:?}: {:.1} m off its seat at {:?}", course.level, rider.seam(), rider.spot);
         let off = (moved - rider.vel * dt).length().min((moved - vel * dt).length());
         assert!(
-            rider.pos.is_finite() && (off < POP || rider.mode != mode),
+            rider.pos.is_finite() && off < if rider.mode == mode { POP } else { 0.3 },
             "level {} {hand:?} {fps} fps: popped {off:.2} m at {time:.2} s, {:?} {:?}",
             course.level, rider.spot, rider.mode
         );
@@ -117,7 +117,6 @@ fn every_hand_reaches_the_pool() {
                 let least = if course.level > 0 { 45.0 } else { 20.0 };
                 assert!((least..85.0).contains(&time), "level {} {hand:?} took {time:.1} s over {:.0} m", course.level, course.length);
             }
-            println!("level {} {hand:?} {:.0} m: {times:.1?}", course.level, course.length);
         }
     }
 }
@@ -227,11 +226,8 @@ fn the_crowd_races() {
             }
             time += dt;
         }
-        let count = |event: Event| fx.events.floats.chunks(crate::events::EVENT_FLOATS).filter(|e| e[0] == event as u32 as f32).count();
-        println!(
-            "level {}: place {} in {time:.1} s, {} bumps, {} dodges, {flying} flew together",
-            course.level, crowd.place(), count(Event::Bump), count(Event::Dodge)
-        );
         assert!(player.mode == Mode::Pool);
+        assert!(crowd.place() <= 3, "level {}: place {}", course.level, crowd.place());
+        assert!(flying > 3, "level {}: only {flying} flew together", course.level);
     }
 }
