@@ -41,7 +41,7 @@ export function results(air) {
   });
   answers[0].dataset.main = '';
   const go = act => () => { play('click'); cover(act); };
-  const next = button('play primary', go(() => race(save.level)), 'NEXT SLIDE');
+  const next = button('play primary', go(() => race(level() + 1)), 'NEXT SLIDE');
   next.dataset.main = '';
   const after = el('div', 'after', next,
     el('div', 'row pair', button('menu', go(() => race(level())), icon('restart'), 'REPLAY'), button('menu', go(() => show('title')), icon('home'), 'HOME')));
@@ -164,6 +164,7 @@ export function results(air) {
     write(banked, String(save.stars));
     save.stars += total;
     save.level = Math.max(save.level, level() + 1);
+    save.best[level() - 1] = Math.min(save.best[level() - 1] || place, place);
     keep();
 
     const art = sticker(text, 104, paint);

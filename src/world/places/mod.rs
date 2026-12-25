@@ -10,7 +10,7 @@ use super::piece::Piece;
 use super::thing::Thing;
 use super::{LandMap, Scene, Theme};
 use crate::course::Course;
-use crate::render::Library;
+use crate::render::{HillMesh, Library};
 
 // What a world has to work with as it sets up round a level's slide
 pub struct Plot<'a> {
@@ -22,6 +22,7 @@ pub struct Plot<'a> {
     pub land: &'a mut LandMap,
     pub things: &'a mut Vec<Thing>,
     pub pieces: &'a mut Vec<Piece>,
+    pub hills: &'a mut HillMesh,
 }
 
 pub fn theme(scene: Scene) -> Theme {

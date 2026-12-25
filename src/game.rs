@@ -1,13 +1,13 @@
 use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe, wardrobe::Wear};
-use crate::core::{Spring, Tune, wave};
-use crate::course::{Course, Furniture, Spot, generate, mesh};
+use crate::core::{Spring, Tune};
+use crate::course::{Course, Furniture, Spot, generate, mesh::{self, Skins}};
 use crate::events::Event;
 use crate::fx::Fx;
 use crate::hud::Hud;
 use crate::props::{Smash, Stars};
-use crate::render::{Library, Meshes, Queue, SlideChunk, View, Wake};
+use crate::render::{Library, Meshes, Queue, View, Wake};
 use crate::sim::{Camera, Crowd, Input, Mode, RACERS, Rider, aim};
-use crate::world::{LandMap, STAGE, Theme, World};
+use crate::world::{LandMap, STAGE, Theme, World, home};
 use glam::{Affine3A, Vec3};
 
 const LONGEST_FRAME: f32 = 0.05;
@@ -54,7 +54,7 @@ pub struct Game {
     stars: Stars,
     furniture: Furniture,
     smash: Smash,
-    world: World,
+    pub world: World,
     library: Library,
     camera: Camera,
     bodies: Vec<(Vec3, Vec3)>,
@@ -90,7 +90,7 @@ impl Game {
             stars: Stars::new(meshes),
             furniture: Furniture::new(meshes),
             smash: Smash::new(meshes),
-            world: World::new(meshes),
+            world: World::new(meshes, &library),
             library,
             camera: Camera::default(),
             bodies: Vec::new(),
@@ -108,7 +108,7 @@ impl Game {
     }
 
     // Builds the level's slide and puts everyone at the top. The caller hands the slide to the renderer
-    pub fn start(&mut self, level: u32) -> Vec<SlideChunk> {
+    pub fn start(&mut self, level: u32) -> Skins {
         self.course = generate::generate(level);
         self.theme = Theme::of(level);
         self.player = Rider::new(&self.course, Spot { lane: 0, s: 4.0, x: 0.0 });
@@ -197,7 +197,6 @@ impl Game {
         self.crowd.bodies(&mut self.bodies);
         self.player.speed *= self.smash.step(&self.course, &self.bodies, dt, &mut self.fx);
         self.fx.trail(&self.course, &self.player, self.outfit.items[Wear::Trail as usize], dt);
-        self.fx.wakes(&self.bodies[1..], dt);
 
         if self.phase == Phase::Run {
             self.hud.time += dt;
@@ -230,12 +229,8 @@ impl Game {
         self.puppet.step(&Drive { act, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y }, dt);
         self.fill_hud();
 
-        // The menu's column takes the left of a wide screen and the bottom of a tall one
-        let middle = STAGE + Vec3::Y * 1.0;
-        let (side, drop, back, lift) = if aspect > 1.0 { (-1.1, 0.0, 4.4, 0.7) } else { (0.0, -0.9, 6.8, 1.4) };
-        let drift = Vec3::new(0.12 * wave(self.clock * 0.05), 0.06 * wave(self.clock * 0.08), 0.0);
-        let target = middle + Vec3::new(side, drop, 0.0);
-        aim(target + Vec3::new(0.0, lift, back) + drift, target, 0.75, STAGE, self.clock, &self.fx.shake)
+        let (eye, target, fov) = self.world.stage.frame(aspect, self.clock);
+        aim(eye, target, fov, STAGE, self.clock, &self.fx.shake)
     }
 
     fn drive(&self) -> Drive {
@@ -243,6 +238,7 @@ impl Game {
         let act = match p.mode {
             Mode::Slide => Act::Belly,
             Mode::Fly => Act::Fly,
+            Mode::Rim => Act::Trick,
             Mode::Pool => Act::Float,
         };
         Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
@@ -256,7 +252,7 @@ impl Game {
         h.stars = self.stars.count as f32;
         h.place = self.crowd.place() as f32;
         h.racers = RACERS as f32;
-        h.airborne = (self.player.mode == Mode::Fly) as u32 as f32;
+        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
         h.wings = 0.0;
@@ -264,7 +260,13 @@ impl Game {
         h.wet = self.player.wet;
     }
 
+    // The menus have their own light, whatever level is next
+    pub fn light(&self) -> Theme {
+        if self.screen == Screen::Race { self.theme } else { home() }
+    }
+
     pub fn draw(&self, view: &View, queue: &mut Queue) {
+        queue.staged = self.screen != Screen::Race;
         self.world.draw(view, &self.wardrobe, queue);
         self.wardrobe.draw(&self.outfit, self.puppet.parts(), queue);
         self.fx.draw(view, queue);

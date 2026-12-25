@@ -2,6 +2,7 @@
 const PACKS = [
   'basics',
   'city',
+  'stage',
 ];
 
 // Every pack end to end, as Library::read in src/render/library.rs takes them

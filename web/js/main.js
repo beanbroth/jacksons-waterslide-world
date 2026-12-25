@@ -6,6 +6,7 @@ import { hudScreen } from './hud.js';
 import { listen } from './input.js';
 import './lost.js';
 import { listenKeys } from './keys.js';
+import { levels } from './levels.js';
 import { download, loaded, loading, sorry } from './loading.js';
 import { pause } from './pause.js';
 import { models } from './models.js';
@@ -41,6 +42,7 @@ function begin() {
   const display = hudScreen(air);
   add('title', title());
   add('wardrobe', wardrobe(air));
+  add('levels', levels());
   add('settings', settings(() => { dress(); show('title'); }));
   add('pause', pause());
   add('results', results(air));

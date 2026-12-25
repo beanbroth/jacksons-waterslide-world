@@ -8,7 +8,7 @@ use std::f32::consts::TAU;
 // Seconds after which the shaders' clock starts again. Everything they animate by it repeats in this time
 const LOOP: f32 = 64.0;
 // Pattern repeats a second that each layer of water on the slide runs down it, then turns a second of the clouds
-const RUSH: [f64; 4] = [0.27, 0.3, 0.9, 0.0016];
+const RUSH: [f64; 4] = [0.18, 0.38, 0.5, 0.0016];
 // Pattern repeats a second that the sea's two layers drift, x and z of each
 const SWELL: [f64; 4] = [0.0065, 0.004, -0.009, 0.013];
 const AMBIENT: f32 = 0.6;

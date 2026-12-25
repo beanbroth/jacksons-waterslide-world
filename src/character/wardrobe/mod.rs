@@ -3,8 +3,11 @@ mod beasts;
 mod body;
 mod cast;
 mod catalog;
+mod crop;
 mod crowd;
 mod faces;
+#[cfg(test)]
+mod fights;
 mod hair;
 mod hats;
 mod icon;
@@ -25,7 +28,9 @@ use crate::core::Rgb;
 use crate::render::{Builder, MeshData, MeshId, Meshes, Queue};
 use glam::{Affine3A, Vec3};
 use hats::Under;
+use pants::Waist;
 use shirts::Dye;
+use shoes::Shaft;
 
 // Mirrored by SLOTS in web/js/wardrobe.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -102,7 +107,9 @@ pub struct Wardrobe {
     propeller: Model,
     shirts: Vec<Model>,
     sleeves: Vec<Model>,
-    legs: Vec<Model>,
+    // Whole, then cut to stop inside a boot
+    legs: [Vec<Model>; 3],
+    shins: [Model; 2],
     waists: Vec<Model>,
     shoes: Vec<Model>,
     fin: Model,
@@ -120,10 +127,7 @@ fn strip(mesh: &mut MeshData) {
 
 impl Wardrobe {
     pub fn new(meshes: &mut Meshes) -> Self {
-        let mut add = |build: &dyn Fn(&mut Builder)| {
-            let mut b = Builder::new();
-            build(&mut b);
-            let mut mesh = b.done();
+        let mut keep = |mut mesh: MeshData| {
             strip(&mut mesh);
             let points = || mesh.verts.iter().map(|v| Vec3::from(v.pos));
             let low = points().reduce(Vec3::min).unwrap_or(Vec3::ZERO);
@@ -132,6 +136,17 @@ impl Wardrobe {
             let reach = points().map(|p| p.distance(middle)).fold(0.0, f32::max);
             Model { mesh: meshes.add(mesh), bounds: (middle, reach) }
         };
+        let built = |build: &dyn Fn(&mut Builder)| {
+            let mut b = Builder::new();
+            build(&mut b);
+            b.done()
+        };
+        let legs = [None, Some(Shaft::Ankle), Some(Shaft::Calf)].map(|shaft| {
+            let cut = |mesh: MeshData| shaft.map_or(mesh.clone(), |s| crop::above(&mesh, s.hem()));
+            pants::PANTS.iter().map(|p| keep(cut(built(&p.leg)))).collect()
+        });
+        let shins = Shaft::ALL.map(|s| keep(crop::above(&built(&body::limb), s.hem())));
+        let mut add = |build: &dyn Fn(&mut Builder)| keep(built(build));
         Self {
             head: add(&|b| body::head(b, body::SKIN)),
             limb: add(&body::limb),
@@ -147,7 +162,8 @@ impl Wardrobe {
             propeller: add(&hats::propeller),
             shirts: shirts::SHIRTS.iter().map(|s| add(&s.torso)).collect(),
             sleeves: sleeves::SLEEVES.iter().map(|s| add(&s.0)).collect(),
-            legs: pants::PANTS.iter().map(|p| add(&p.leg)).collect(),
+            legs,
+            shins,
             waists: pants::WAISTS.iter().map(|w| add(w)).collect(),
             shoes: shoes::SHOES.iter().map(|s| add(&s.build)).collect(),
             fin: add(&shoes::fin),
@@ -253,16 +269,24 @@ impl Wardrobe {
 
     fn legs(&self, outfit: &Outfit, parts: &Parts, tucked: bool, queue: &mut Queue) {
         let [torso, .., right_leg, left_leg] = parts;
-        let item = outfit.item(Wear::Pants, self.legs.len());
+        let item = outfit.item(Wear::Pants, pants::PANTS.len());
         let pants = &pants::PANTS[item];
+        let (limb, legs) = match shoes::SHOES[outfit.item(Wear::Shoes, self.shoes.len())].shaft {
+            None => (&self.limb, &self.legs[0]),
+            Some(shaft) => (&self.shins[shaft as usize], &self.legs[1 + shaft as usize]),
+        };
         for leg in [right_leg, left_leg] {
             if pants.shell {
-                self.put(&self.limb, *leg, [outfit.skin; 2], queue);
+                self.put(limb, *leg, [outfit.skin; 2], queue);
             }
-            self.put(&self.legs[item], *leg, outfit.tints(Wear::Pants, pants.dye), queue);
+            self.put(&legs[item], *leg, outfit.tints(Wear::Pants, pants.dye), queue);
         }
+        let colors = outfit.colors[Wear::Pants as usize];
         if tucked || pants.waist.skirt() {
-            self.put(&self.waists[pants.waist as usize], *torso, outfit.colors[Wear::Pants as usize], queue);
+            self.put(&self.waists[pants.waist as usize], *torso, colors, queue);
+        }
+        if tucked && pants.waist == Waist::Tutu {
+            self.put(&self.waists[Waist::Sash as usize], *torso, colors, queue);
         }
     }
 
