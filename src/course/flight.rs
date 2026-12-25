@@ -34,10 +34,6 @@ impl Flight {
         self.from + self.speed * time - Vec3::Y * 0.5 * GRAVITY * time * time
     }
 
-    pub fn time_to(&self, level_metres: f32) -> f32 {
-        level_metres / self.speed.with_y(0.0).length()
-    }
-
     // When it comes down through height `y`
     pub fn time_down_to(&self, y: f32) -> f32 {
         let up = self.speed.y;

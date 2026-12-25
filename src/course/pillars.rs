@@ -1,0 +1,207 @@
+use super::flight::{Flight, SPEED};
+use super::furniture::Part;
+use super::models::Models;
+use super::pen::RADIUS;
+use super::section::THICK;
+use super::{Course, Frame};
+use crate::core::Rgb;
+use crate::core::color::STEEL;
+use crate::render::Queue;
+use glam::{Affine3A, Mat3, Quat, Vec3};
+
+const APART: f32 = 20.0;
+const FOOT: f32 = -4.0;
+const FAR: f32 = 260.0;
+// Joints and braces are too small to see from further than this
+const DETAIL_FAR: f32 = 120.0;
+const MARGIN: f32 = 1.0;
+const BEAM: f32 = 0.45;
+const BAY: f32 = 15.0;
+const BAYS: usize = 14;
+const JOINT_STEEL: Rgb = Rgb::hex(0x646b73);
+// Metres to move along the slide looking for a clear way down
+const SHIFTS: [f32; 7] = [0.0, 3.0, -3.0, 6.0, -6.0, 8.0, -8.0];
+
+struct Pillar {
+    top: Vec3,
+    from: usize,
+    details: usize,
+    to: usize,
+}
+
+#[derive(Default)]
+pub struct Pillars {
+    pillars: Vec<Pillar>,
+    parts: Vec<Part>,
+}
+
+// Somewhere the slide or a flying rider is, for legs to keep out of
+struct Block {
+    pos: Vec3,
+    half: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Leg {
+    top: Vec3,
+    foot: Vec3,
+    radius: f32,
+}
+
+impl Leg {
+    fn at(&self, y: f32) -> Vec3 {
+        self.top.lerp(self.foot, ((self.top.y - y) / (self.top.y - self.foot.y)).clamp(0.0, 1.0))
+    }
+
+    fn clear(&self, blocks: &[Block]) -> bool {
+        blocks.iter().all(|b| {
+            let near = b.half + self.radius + MARGIN;
+            b.pos.y > self.top.y - 3.0 || (self.at(b.pos.y + 1.0) - b.pos).with_y(0.0).length_squared() > near * near
+        })
+    }
+}
+
+impl Pillars {
+    pub fn reset(&mut self, course: &Course, models: &Models) {
+        self.pillars.clear();
+        self.parts.clear();
+        let blocks = blocks(course);
+        for (n, lane) in course.lanes.iter().enumerate() {
+            let count = (lane.len() / APART).floor().max(1.0) as usize;
+            let apart = lane.len() / count as f32;
+            for i in 0..count {
+                let s = (i as f32 + 0.5) * apart;
+                let slim = (i + n) % 3 == 0;
+                let found = SHIFTS.iter().find_map(|by| {
+                    let f = lane.frame((s + by).clamp(1.0, lane.len() - 1.0));
+                    [slim, !slim].into_iter().find_map(|slim| {
+                        let legs = if slim { mast(&f) } else { pair(&f) };
+                        legs.iter().flatten().all(|leg| leg.clear(&blocks)).then_some((f, legs))
+                    })
+                });
+                if let Some((f, legs)) = found {
+                    self.raise(&f, legs, models);
+                }
+            }
+        }
+        let deck = Frame { pos: course.lanes[0].frames[0].pos - course.lanes[0].frames[0].tangent * 4.5, ..course.lanes[0].frames[0] };
+        self.raise(&deck, pair(&deck), models);
+    }
+
+    fn raise(&mut self, f: &Frame, legs: [Option<Leg>; 2], models: &Models) {
+        let from = self.parts.len();
+        let turned = Mat3::from_cols(f.right, f.up, -f.tangent);
+        let under = f.pos - f.up * (THICK + BEAM * 0.5);
+        let wide = 2.0 * (f.flat + 0.5);
+        self.add(models.beam, Affine3A::from_mat3_translation(turned * Mat3::from_diagonal(Vec3::new(wide, BEAM, 0.5)), under), JOINT_STEEL);
+        for (side, half_turn) in [(1.0, 0.0), (-1.0, std::f32::consts::PI)] {
+            let at = Affine3A::from_mat3_translation(turned * Mat3::from_rotation_y(half_turn), f.pos + f.right * f.flat * side);
+            self.add(models.rib, at, JOINT_STEEL);
+        }
+        for leg in legs.iter().flatten() {
+            self.add(models.tube, rod(leg.top, leg.foot, leg.radius), STEEL);
+            // A sleeve at the waterline
+            self.add(models.collar, rod(leg.at(1.6), leg.at(-1.0), leg.radius * 1.3), JOINT_STEEL);
+        }
+
+        let details = self.parts.len();
+        for bay in 1..BAYS {
+            let y = f.pos.y - bay as f32 * BAY + BAY - 4.0;
+            if y < 6.0 {
+                break;
+            }
+            for leg in legs.iter().flatten() {
+                self.add(models.collar, rod(leg.at(y + 0.4), leg.at(y - 0.4), leg.radius), JOINT_STEEL);
+            }
+            if let [Some(a), Some(b)] = legs {
+                self.add(models.tube, rod(a.at(y), b.at(y), 0.16), STEEL);
+                let low = y - BAY;
+                if bay < 3 && low > 4.0 {
+                    self.add(models.tube, rod(a.at(y), b.at(low), 0.13), STEEL);
+                    self.add(models.tube, rod(b.at(y), a.at(low), 0.13), STEEL);
+                }
+            }
+        }
+        self.pillars.push(Pillar { top: f.pos, from, details, to: self.parts.len() });
+    }
+
+    fn add(&mut self, mesh: crate::render::MeshId, at: Affine3A, tint: Rgb) {
+        self.parts.push(Part { mesh, at, a: tint, b: tint });
+    }
+
+    pub fn draw(&self, eye: Vec3, queue: &mut Queue) {
+        for p in &self.pillars {
+            let nearest = p.top.with_y(eye.y.min(p.top.y));
+            let far = nearest.distance_squared(eye);
+            if far > FAR * FAR {
+                continue;
+            }
+            let to = if far > DETAIL_FAR * DETAIL_FAR { p.details } else { p.to };
+            for part in self.parts.get(p.from..to).unwrap_or_default() {
+                queue.push(part.mesh, part.at, part.a, part.b);
+            }
+        }
+    }
+}
+
+// A unit tube from one place to another
+fn rod(from: Vec3, to: Vec3, radius: f32) -> Affine3A {
+    let along = to - from;
+    let length = along.length();
+    Affine3A::from_scale_rotation_translation(
+        Vec3::new(radius, length, radius),
+        Quat::from_rotation_arc(Vec3::Y, along / length.max(1e-3)),
+        from,
+    )
+}
+
+fn thick(height: f32) -> f32 {
+    0.34 + height * 0.0012
+}
+
+fn mast(f: &Frame) -> [Option<Leg>; 2] {
+    let top = f.pos - f.up * (THICK + BEAM * 0.6);
+    [Some(Leg { top, foot: top.with_y(FOOT), radius: thick(top.y) * 1.35 }), None]
+}
+
+fn pair(f: &Frame) -> [Option<Leg>; 2] {
+    let level = f.right.with_y(0.0).normalize_or(Vec3::X);
+    let out = f.flat * 0.5 + RADIUS * 0.3;
+    let leg = |side: f32| {
+        let top = f.pos - f.up * (THICK + BEAM * 0.6) + f.right * out * side;
+        let spread = (top.y * 0.05).min(7.0);
+        Some(Leg { top, foot: (top + level * spread * side).with_y(FOOT), radius: thick(top.y) })
+    };
+    [leg(-1.0), leg(1.0)]
+}
+
+fn blocks(course: &Course) -> Vec<Block> {
+    let mut blocks = Vec::new();
+    for lane in &course.lanes {
+        blocks.extend(lane.frames.iter().step_by(3).map(|f| Block { pos: f.pos, half: f.half_width() }));
+        if lane.jump {
+            let flight = Flight::off(lane);
+            blocks.extend((1..20).map(|i| Block { pos: flight.at(i as f32 * 3.0 / SPEED) - Vec3::Y, half: 4.0 }));
+        }
+    }
+    blocks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::generate::generate;
+    use super::*;
+    use crate::render::Meshes;
+
+    #[test]
+    fn most_of_the_slide_is_held_up() {
+        for level in 1..=40 {
+            let course = generate(level);
+            let models = Models::new(&mut Meshes::default());
+            let mut pillars = Pillars::default();
+            pillars.reset(&course, &models);
+            let wanted: f32 = course.lanes.iter().map(|l| l.len() / APART).sum();
+            assert!(pillars.pillars.len() as f32 > wanted * 0.8, "level {level} has {} pillars of {wanted}", pillars.pillars.len());
+        }
+    }
+}

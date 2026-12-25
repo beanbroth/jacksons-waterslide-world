@@ -1,6 +1,6 @@
 use super::flight::{Flight, GRAVITY, SPEED};
 use super::generate::generate;
-use super::{Course, Lane, STEP};
+use super::{Course, Lane, PropKind, STEP};
 use glam::Vec3;
 
 const LEVELS: std::ops::RangeInclusive<u32> = 1..=40;
@@ -151,9 +151,46 @@ fn levels_are_the_right_size() {
         );
         assert!((1250.0..=1950.0).contains(&course.length), "level {level} is {} m", course.length);
         assert!((1..=3).contains(&forks));
+        assert!((90..=160).contains(&course.stars.len()), "level {level} has {} stars", course.stars.len());
+        assert!((80..=160).contains(&course.props.len()), "level {level} has {} props", course.props.len());
         let lowest = course.lanes.iter().flat_map(|l| &l.frames).map(|f| f.pos.y).fold(f32::MAX, f32::min);
         assert!(lowest > 7.0, "level {level} dips to {lowest}");
         let end = Flight::off(course.lanes.last().unwrap()).at(0.0);
         assert!(course.lanes[0].frames[0].pos.y > end.y + 60.0);
+    }
+}
+
+#[test]
+fn props_keep_out_of_the_way() {
+    for level in LEVELS {
+        let course = generate(level);
+        let standing: Vec<_> = course.props.iter().filter(|p| p.kind != PropKind::Balloon).collect();
+        for p in &standing {
+            let (lane, s) = (&course.lanes[p.spot.lane], p.spot.s);
+            let f = course.frame(p.spot);
+            assert!(s >= 0.0 && s <= lane.len() && p.spot.x.abs() < f.half_width() - 0.5, "level {level} {p:?} is off the slide");
+            assert!(p.spot.lane > 0 || s > 60.0, "level {level} {p:?} is in the way of the start");
+            assert!(!lane.jump || s < lane.len() - 25.0, "level {level} {p:?} is on a ramp");
+            assert!(f.ridge <= 0.0, "level {level} {p:?} is on a divider");
+
+            let mut taken: Vec<(f32, f32)> = standing
+                .iter()
+                .filter(|o| o.spot.lane == p.spot.lane && (o.spot.s - s).abs() < 2.0)
+                .map(|o| (o.spot.x - o.kind.size().0 * 0.5, o.spot.x + o.kind.size().0 * 0.5))
+                .collect();
+            taken.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let edge = f.half_width() - 0.6;
+            let (mut open, mut from) = (0.0_f32, -edge);
+            for (a, b) in taken {
+                open = open.max(a - from);
+                from = from.max(b);
+            }
+            open = open.max(edge - from);
+            assert!(open > 1.7, "level {level} leaves only {open} m past {p:?}");
+        }
+        for star in &course.stars {
+            let nearest = course.props.iter().map(|p| p.pos.distance(star.pos)).fold(f32::MAX, f32::min);
+            assert!(nearest > 1.0, "level {level} has a star in a prop");
+        }
     }
 }
