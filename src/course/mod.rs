@@ -13,6 +13,7 @@ mod section;
 mod sheet;
 mod stacks;
 mod stream;
+mod water;
 
 pub use frame::Frame;
 pub use furniture::Furniture;

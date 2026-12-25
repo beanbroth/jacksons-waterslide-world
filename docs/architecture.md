@@ -21,6 +21,7 @@ it; `bridge.js` copies `Hud` out and passes the events on.
 | `src/world/` | Themes, one file a world in `places/`, the lagoon, the title stage. A `Thing` is built and moved in code, a `Piece` is a model from a pack |
 | `src/render/` | WebGL2: `mesh.rs` builds models, `queue.rs` is what to draw, `shaders/` |
 | `web/js/` | One file a screen or service, `events.js` to listen to the game |
+| `tools/art.mjs`, `tools/worlds.mjs` | Draw the logo, the icons and the level pictures in `web/art/` |
 
 ## Conventions
 

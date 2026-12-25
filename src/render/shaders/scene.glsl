@@ -25,10 +25,6 @@ layout(std140) uniform Scene {
     highp vec4 uLagoon;
     highp vec4 uRush;
     highp vec4 uSwell;
-    // w: strength
-    highp vec4 uWake;
-    highp vec4 uWakeAhead;
-    highp vec4 uWakeSide;
     // x: size of a shadow texel, y: filter it softly
     highp vec4 uMap;
 };

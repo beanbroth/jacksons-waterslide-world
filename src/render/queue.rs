@@ -1,4 +1,4 @@
-use super::{Foam, MeshData, Wake};
+use super::{Foam, MeshData};
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, Vec3};
@@ -32,7 +32,6 @@ pub struct Queue {
     pub buckets: Vec<Vec<Instance>>,
     pub sprites: Vec<Sprite>,
     pub foam: Foam,
-    pub wake: Wake,
     // On the title stage, with no slide, land, sea or clouds to draw
     pub staged: bool,
 }
@@ -46,7 +45,6 @@ impl Queue {
         self.buckets.iter_mut().for_each(Vec::clear);
         self.sprites.clear();
         self.foam.clear();
-        self.wake = Wake::default();
         self.staged = false;
     }
 

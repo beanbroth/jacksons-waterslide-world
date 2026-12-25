@@ -26,8 +26,8 @@ void main() {
         float thread = cut(web - 0.72 - age * 0.5) * cut(0.72 - side) * strength;
         body = max(body, thread * 0.9);
     } else {
-        float lumps = texture(uNoise, vec2(vUv.x * 0.5 - uRush.z, vUv.y * 0.12 + seed)).x;
-        float streak = texture(uNoise, vec2(vUv.x * 0.8 - uRush.z, vUv.y * 0.1 + seed)).a;
+        float lumps = texture(uNoise, vec2(vUv.x * 0.5 - uRush.z * 2.0, vUv.y * 0.12 + seed)).x;
+        float streak = texture(uNoise, vec2(vUv.x * 0.8 - uRush.z * 2.0, vUv.y * 0.1 + seed)).a;
         float top = (0.7 + (lumps - 0.5) * 1.5) * strength;
         body = cut(top - vUv.y);
         crest = body * max(max(cut(vUv.y - top + 0.24), cut(0.1 - vUv.y)), cut(streak - 0.8));
