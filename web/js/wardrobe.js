@@ -21,7 +21,7 @@ let catalog = [];
 const key = (slot, item) => `${slot}:${item}`;
 const itemOf = (slot, item) => catalog[slot]?.items[item];
 const owned = (slot, item) => !itemOf(slot, item)?.price || save.owned.includes(key(slot, item));
-const paintsOf = (slot, item) => save.paints[key(slot, item)] ?? itemOf(slot, item).colors.map(hex);
+const paintsOf = (slot, item) => itemOf(slot, item).colors.map((color, i) => save.paints[key(slot, item)]?.[i] ?? hex(color));
 
 function put(slot, item) {
   if (!itemOf(slot, item)) return;
@@ -106,7 +106,7 @@ export function wardrobe(air) {
       save.skin = color;
       app.skin(color);
     } else {
-      const pair = [...paintsOf(slot, worn())];
+      const pair = paintsOf(slot, worn());
       pair[which] = color;
       save.paints[key(slot, worn())] = pair;
       app.paint(slot, which, color);
@@ -161,7 +161,8 @@ export function wardrobe(air) {
     const pick = list => list[Math.floor(Math.random() * list.length)];
     catalog.forEach(({ items }, s) => {
       save.worn[s] = pick(items.map((_, i) => i).filter(i => owned(s, i)));
-      save.paints[key(s, save.worn[s])] = items[save.worn[s]].colors.map(() => pick(SWATCHES));
+      const { colors } = items[save.worn[s]];
+      if (colors.length) save.paints[key(s, save.worn[s])] = colors.map(() => pick(SWATCHES));
       put(s, save.worn[s]);
     });
     save.skin = pick(SKINS);
@@ -180,6 +181,7 @@ export function wardrobe(air) {
     });
     const item = itemOf(slot, worn()), colors = slot === SKIN ? [save.skin ?? SKINS[0]] : item ? paintsOf(slot, worn()) : [];
     write(name, slot === SKIN ? 'SKIN' : item?.name ?? '');
+    name.style.setProperty('--letters', name.textContent.length || 1);
     parts.forEach((part, i) => {
       part.hidden = colors.length < 2;
       part.classList.toggle('picked', i === which);
@@ -187,9 +189,9 @@ export function wardrobe(air) {
     });
     const now = colors[which];
     for (const s of [...swatches, ...skins]) s.classList.toggle('picked', s.color === now);
-    custom.show(now, !SWATCHES.includes(now));
+    custom.show(now, key(slot, worn()) in save.paints && !SWATCHES.includes(now));
     customSkin.show(now, !SKINS.includes(now));
-    palette.classList.toggle('plain', !colors.length);
+    palette.inert = !colors.length;
     cards.forEach((c, i) => c.root.classList.toggle('selected', i === worn()));
     buy.hidden = trying === null;
     if (trying === null) return;
@@ -240,10 +242,13 @@ function rainbow(act) {
 function card(slot, item, index, act) {
   const canvas = el('canvas'), locked = !owned(slot, index);
   const tag = locked ? el('span', 'tag', star(), String(item.price)) : null, lock = locked ? icon('lock') : null;
-  const root = button(locked ? 'card locked' : 'card', act, canvas, tag, lock);
+  // Stands in for an empty picture, as of wearing nothing
+  const word = el('span', 'word', item.name), longest = Math.max(...item.name.split(/[ -]/).map(part => part.length));
+  word.style.fontSize = Math.min(1.4, 10.6 / longest) + 'rem';
+  const root = button(locked ? 'card locked' : 'card', act, canvas, word, tag, lock);
   root.setAttribute('aria-label', item.name);
   const draw = () => {
-    const [a, b = a] = paintsOf(slot, index);
+    const [a = 0xffffff, b = a] = paintsOf(slot, index);
     thumbnail(canvas, slot, index, a, b);
   };
   draw();

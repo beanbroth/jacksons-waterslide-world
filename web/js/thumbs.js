@@ -18,10 +18,15 @@ function work() {
     const key = [slot, item, a, b, size].join();
     if (!kept.has(key)) {
       if (kept.size > MOST_KEPT) kept.clear();
-      kept.set(key, new ImageData(new Uint8ClampedArray(app.thumbnail(slot, item, a, b, size)), size, size));
+      const bytes = new Uint8ClampedArray(app.thumbnail(slot, item, a, b, size));
+      kept.set(key, bytes.some(byte => byte) ? new ImageData(bytes, size, size) : null);
     }
-    canvas.width = canvas.height = size;
-    canvas.getContext('2d').putImageData(kept.get(key), 0, 0);
+    const picture = kept.get(key);
+    canvas.hidden = !picture;
+    if (picture) {
+      canvas.width = canvas.height = size;
+      canvas.getContext('2d').putImageData(picture, 0, 0);
+    }
     if (performance.now() - start > BUDGET) break;
   }
   return !waiting.size;

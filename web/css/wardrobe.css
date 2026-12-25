@@ -7,7 +7,7 @@
 .btn.tab.selected { --fg: var(--orange); --face: var(--dark); }
 .keys .btn.tab:focus { box-shadow: inset 0 0 0 0.3rem var(--yellow); }
 .bar { flex: none; gap: 1.2rem; height: 5.6rem; }
-.bar > .name { flex: 1; min-width: 0; font-size: 2rem; overflow: hidden; text-overflow: ellipsis; padding: 0.4rem 0; }
+.bar > .name { flex: 1; min-width: 0; font-size: min(2rem, 27rem / var(--letters)); overflow: hidden; text-overflow: ellipsis; padding: 0.4rem 0; }
 .btn.part { width: 4.4rem; min-height: 4rem; padding: 0; font-size: 0; }
 .btn.part.picked { --thick: 0.35rem; --rim: var(--white); }
 .btn.dice { font-size: 2.8rem; min-height: 4rem; }
@@ -16,12 +16,17 @@
 .btn.card { aspect-ratio: 1; min-height: 0; padding: 0; touch-action: pan-y; }
 .card > canvas { width: 86%; height: 86%; pointer-events: none; }
 .locked > canvas { width: 74%; height: 74%; margin-bottom: 1.4rem; }
+.card > .word { display: none; max-width: 94%; line-height: 1.1; letter-spacing: 0; white-space: normal; color: var(--off); }
+.card > [hidden] + .word { display: block; }
+.locked > .word { margin-bottom: 1.8rem; }
+.card > [hidden] ~ .icon { display: none; }
+.card.selected > .word { color: var(--white); }
 .card > .icon { position: absolute; right: 0.5rem; top: 0.5rem; font-size: 1.6rem; color: var(--line); opacity: 0.75; }
 .card > .tag { position: absolute; left: 50%; bottom: 0.4rem; translate: -50% 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.7rem; border-radius: var(--r-key); background: var(--dark); color: var(--white); font-size: 1.4rem; }
 .card.selected > .icon { color: var(--white); opacity: 1; }
 
 .palette { flex: none; display: grid; grid-template-columns: repeat(8, 1fr); gap: 1.1rem 0.9rem; padding: 1.2rem 0 0.4rem; border-top: 1px solid var(--rule); }
-.palette.plain { opacity: 0.3; pointer-events: none; }
+.palette[inert] { opacity: 0.3; }
 .btn.swatch { --drop: 0.3rem; min-width: 0; min-height: 3.4rem; height: 3.4rem; padding: 0; border-radius: var(--r-small); touch-action: pan-y; }
 .btn.swatch::after { inset: -0.55rem -0.45rem; }
 .swatch > .icon { font-size: 2rem; color: var(--white); stroke: var(--line); stroke-width: 40; paint-order: stroke; stroke-linejoin: round; overflow: visible; opacity: 0; }
@@ -39,7 +44,6 @@
   .closet { --side: max(var(--left), (100vw - 200vh) / 2); padding: 0 1.2rem 0.6rem; top: var(--top); }
   .btn.tab { min-height: 4.4rem; margin-top: 0.2rem; }
   .bar { height: 5rem; }
-  .bar > .name { font-size: 1.8rem; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr)); gap: 1.1rem 1rem; margin: 0 -1.2rem; padding: 0.5rem 1.2rem 1.2rem; }
   .palette { gap: 1.1rem 0.8rem; padding-top: 0.8rem; }
   .btn.swatch { height: 3.3rem; min-height: 3.3rem; }
@@ -53,11 +57,14 @@
   .tabs { padding: 0; }
   #wardrobe .purse { right: auto; left: var(--left); }
   .btn.done { top: var(--top); bottom: auto; min-height: 4.4rem; padding: 0 1.6rem; font-size: 2rem; }
-  .btn.buy { right: 50%; margin-right: -12rem; width: 24rem; padding: 0 1rem; bottom: calc(47vh + 1.6rem); }
+  /* Beside the feet, so nothing hides the shoes on trial */
+  .btn.buy { width: 12rem; min-height: 6.4rem; padding: 0.4rem 0; flex-wrap: wrap; gap: 0 0.4rem; align-content: center; font-size: 2.2rem; line-height: 1.15; bottom: calc(47vh + 1.6rem); }
+  .buy > span:first-child { flex: 1 0 100%; }
+  .buy > .star { width: 2.2rem; }
+  .buy > .star ~ span { font-size: 1.7rem; letter-spacing: 0; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
-  .btn.buy { width: 20rem; margin-right: -10rem; min-height: 4.6rem; font-size: 2.2rem; bottom: calc(47vh + 1.2rem); }
   .bar { height: 5rem; }
   .palette { gap: 1.1rem 0.8rem; padding-top: 0.8rem; }
   .btn.swatch { min-height: 3.3rem; height: 3.3rem; }
