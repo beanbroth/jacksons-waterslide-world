@@ -23,8 +23,11 @@ art/models/<set>/recipe.json + the source files  ->  bash tools/pack.sh <set>  -
 | `tilt` | Degrees about the sideways axis before that, for a model that lies down |
 | `triangles` | The most it may have, 2000 unless set. Thinned by Blender |
 | `smooth` | Edges sharper than this many degrees stay hard, 35 unless set |
+| `puffy` | `true` for a model with bevels: its big faces stay flat and its bevels round. Set `smooth` to 60 with it |
 | `paint` | By material name, by `#rrggbb` as the tool prints it, or `*` for all: `color`, `slot` (`A` or `B` takes a tint in the game), `gloss` 0 to 1, `glow` 0 to 1, `facade` for a pattern the shaders draw on a wall, one of `FACADES` in `pack.py` |
 | `blend` | Rounds colours to steps of this many, 1 unless set. 24 halves the size of a model with a shaded texture |
+
+A script can set `slot`, `gloss`, `glow` and `facade` on its materials as custom properties instead of `paint`.
 
 3. Run the tool and look at the sheet it draws in `shots/`. Textures become flat colours, one a face.
 4. A new set goes in `PACKS` in `web/js/models.js`.

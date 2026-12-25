@@ -29,6 +29,8 @@ pub enum Act {
     Point,
     // Up over the rim of the slide, showing off
     Trick,
+    // On wings, like a superhero
+    Soar,
 }
 
 // What moves a character this frame. `root` is the torso's middle, facing +z, with no scale
@@ -62,6 +64,8 @@ const HIT_AGAIN: f32 = 0.4;
 const LAUNCH_FLING: f32 = 7.0;
 
 pub struct Puppet {
+    // Against a grown-up
+    pub size: f32,
     rng: Rng,
     // Its own tempo, and how late it is to join in
     pace: f32,
@@ -95,6 +99,7 @@ impl Puppet {
     pub fn new(seed: u32) -> Self {
         let mut rng = Rng::new(seed as u64);
         Self {
+            size: 1.0,
             pace: rng.range(0.92, 1.1),
             late: (seed % 8) as f32 * 0.06,
             clock: rng.range(0.0, 100.0),
@@ -168,7 +173,7 @@ impl Puppet {
     }
 
     fn change(&mut self, act: Act) {
-        if matches!(self.act, Act::Fly | Act::Trick) && act == Act::Belly {
+        if matches!(self.act, Act::Fly | Act::Trick | Act::Soar) && act == Act::Belly {
             self.splat = SPLAT_SECONDS;
             self.squash.kick(SQUASH_KICK, SQUASH);
         }
@@ -208,6 +213,7 @@ impl Puppet {
             Act::Hail => emotes::hail(&cue),
             Act::Point => emotes::point(&cue),
             Act::Trick => moves::trick(&cue),
+            Act::Soar => moves::soar(&cue),
         }
     }
 
@@ -306,9 +312,9 @@ impl Puppet {
         let pose = Pose { joints: self.limbs.map(|limb| limb.turn), ..Pose::default() };
         self.parts = pose.solve(Affine3A::from_rotation_translation(trunk.turn, middle));
 
-        // The whole body squashes along `up`, from the floor if it has one
-        let tall = self.squash.value.clamp(0.8, 1.15);
-        let wide = tall.sqrt().recip();
+        // The whole body shrinks and squashes along `up`, from the floor if it has one
+        let squash = self.squash.value.clamp(0.8, 1.15);
+        let (tall, wide) = (squash * self.size, squash.sqrt().recip() * self.size);
         let pivot = if self.floor.grip() == 0.0 { middle } else { middle - up * (over + rise) * STUD };
         let press = Mat3::from_diagonal(Vec3::splat(wide)) + Mat3::from_cols(up * up.x, up * up.y, up * up.z) * (tall - wide);
         let press = Affine3A::from_mat3_translation(press, pivot - press * pivot);
@@ -332,15 +338,16 @@ mod tests {
     use super::super::rig::SIZE;
     use super::*;
 
-    const ACTS: [Act; 13] = [
+    const ACTS: [Act; 14] = [
         Act::Trick, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire,
-        Act::Hail, Act::Point,
+        Act::Hail, Act::Point, Act::Soar,
     ];
 
     // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step
     fn thrash(seed: u32, seconds: f32, check: impl Fn(&Puppet, &Drive)) {
         let mut rng = Rng::new(seed as u64 + 100);
         let mut puppet = Puppet::new(seed);
+        puppet.size = [1.0, 0.8][seed as usize % 2];
         let (mut turn, mut spin, mut pos) = (Quat::IDENTITY, Vec3::ZERO, Vec3::new(40.0, 120.0, -300.0));
         let (mut act, mut left, mut velocity, mut t) = (Act::Idle, 0.0, Vec3::ZERO, 0.0);
         while t < seconds {
@@ -382,7 +389,7 @@ mod tests {
                     let gap = parts[0].transform_point3(HINGE[i].0).distance(parts[i].transform_point3(-HINGE[i].1));
                     assert!(gap < 0.002, "{:?} part {i} came {gap} m off its joint", drive.act);
                     for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
-                        let long = parts[i].transform_vector3(axis).length() / STUD;
+                        let long = parts[i].transform_vector3(axis).length() / STUD / puppet.size;
                         assert!((0.78..1.17).contains(&long), "{:?} part {i} is {long} long", drive.act);
                     }
                 }

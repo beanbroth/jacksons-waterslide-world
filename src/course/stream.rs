@@ -16,7 +16,7 @@ const STEADY: f32 = 24.0;
 // Metres from a fork or a join where the water starts to widen over the whole floor and where it is done
 const WIDEN: [f32; 2] = [54.0, 22.0];
 // Metres off the slide that clears the water, for signs painted on it
-pub const SURFACE: f32 = 0.13;
+pub const SURFACE: f32 = 0.15;
 // Metres past the edge of the water where a rider is quite dry, and metres in where it is quite wet
 const SHORE: [f32; 2] = [-0.4, 0.5];
 

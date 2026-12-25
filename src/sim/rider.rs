@@ -1,4 +1,5 @@
 use super::rim::Rim;
+use super::soar::Soar;
 use super::{Flight, Input, Swivel};
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp, wave};
 use crate::course::{Course, Frame, Spot, Step};
@@ -60,7 +61,6 @@ const BOB: Tune = Tune::new(0.65, 0.22);
 const WADE: f32 = 1.3;
 const POOL_ROOM: f32 = 9.0;
 
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
     Slide,
@@ -68,6 +68,8 @@ pub enum Mode {
     Pool,
     // Up over the edge of the slide and back
     Rim,
+    // On wings, high over the slide
+    Soar,
 }
 
 // A sphere sliding in the trough: `s` along and `x` across the lane while it is on the slide, a guided body off a ramp
@@ -103,6 +105,7 @@ pub struct Rider {
     pub soar: f32,
     pub flight: Option<Flight>,
     pub rim: Option<Rim>,
+    pub wings: Option<Soar>,
     pub(super) swing: f32,
     pub(super) rim_rest: f32,
     lift: f32,
@@ -119,20 +122,20 @@ pub struct Rider {
     told: usize,
 }
 
-struct Seat {
-    ground: Vec3,
-    up: Vec3,
-    across: Vec3,
+pub(super) struct Seat {
+    pub ground: Vec3,
+    pub up: Vec3,
+    pub across: Vec3,
 }
 
 // A ball rests on two points either side of its middle, so creases in the slide are rolled over smoothly
-fn seat(f: &Frame, x: f32) -> Seat {
+pub(super) fn seat(f: &Frame, x: f32) -> Seat {
     let across = (f.point(x + BALL) - f.point(x - BALL)).normalize_or(f.right);
     Seat { ground: f.point(x), up: across.cross(f.tangent).normalize_or(f.up), across }
 }
 
 // How far across the rider may be. A risen divider walls it into its own trough
-fn walls(f: &Frame, x: f32) -> (f32, f32) {
+pub(super) fn walls(f: &Frame, x: f32) -> (f32, f32) {
     let edge = (f.half_width() - BALL).max(0.1);
     if f.lanes < 2 || f.ridge <= DIVIDER {
         return (-edge, edge);
@@ -169,6 +172,7 @@ impl Rider {
             soar: 0.0,
             flight: None,
             rim: None,
+            wings: None,
             swing: 0.0,
             rim_rest: 0.0,
             lift: 0.0,
@@ -204,6 +208,7 @@ impl Rider {
             Mode::Fly => self.fly(course, input.axis, pulled, dt, fx),
             Mode::Pool => self.bathe(course, dt),
             Mode::Rim => self.over_rim(course, dt, fx),
+            Mode::Soar => self.soaring(course, input.axis, pulled, dt, fx),
         }
         self.steer = self.lean.step((input.axis + pulled / dt / STEER).clamp(-1.0, 1.0), LEAN, dt);
         self.face.step(self.heading(), FACE, dt);
@@ -330,7 +335,7 @@ impl Rider {
         }
     }
 
-    fn tell_forks(&mut self, course: &Course, spot: Spot, fx: &mut Fx) {
+    pub(super) fn tell_forks(&mut self, course: &Course, spot: Spot, fx: &mut Fx) {
         let lane = &course.lanes[spot.lane];
         if lane.exits.len() > 1 && self.told != spot.lane && (lane.len() - spot.s) < self.speed * 2.5 {
             self.told = spot.lane;
@@ -490,6 +495,9 @@ impl Rider {
 
     // Course distance, which keeps counting through the air
     pub fn distance(&self, course: &Course) -> f32 {
+        if let Some(at) = self.wings.as_ref().and_then(Soar::distance) {
+            return at;
+        }
         match (&self.flight, self.mode) {
             (Some(f), _) => mix(f.leave, f.land, f.share()),
             (_, Mode::Pool) => course.length,

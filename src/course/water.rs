@@ -9,7 +9,7 @@ use glam::Vec3;
 
 // Metres deep, and how much deeper a bend piles it up along the outside bank
 const DEEP: f32 = 0.07;
-const CREST: f32 = 0.13;
+pub const CREST: f32 = 0.13;
 // Metres from the bank that the rounded lip and the piled up crest reach
 const LIP: f32 = 0.3;
 const CREST_WIDE: f32 = 1.5;
@@ -79,7 +79,7 @@ fn bridge(indices: &mut Vec<u16>, first: u16, second: u16, count: usize) {
 const RIBBON: usize = 2 + 2 * BANK.len() + MIDDLE;
 
 // Where the slide's own facets lie at `x`, so the water lies on them and not on the true curve under them
-fn floor(facets: &[(f32, Vec3)], x: f32) -> Vec3 {
+pub fn floor(facets: &[(f32, Vec3)], x: f32) -> Vec3 {
     let i = facets.partition_point(|p| p.0 < x).clamp(1, facets.len() - 1);
     let (a, b) = (facets[i - 1], facets[i]);
     a.1.lerp(b.1, ((x - a.0) / (b.0 - a.0).max(1e-4)).clamp(0.0, 1.0))

@@ -25,7 +25,7 @@ def load(folder, entry):
     if kind == ".py":
         # Scripts of a set may share a module that lies beside them
         sys.path[:0] = [] if str(folder) in sys.path else [str(folder)]
-        exec(compile(source.read_text(encoding="utf-8"), str(source), "exec"), {"bpy": bpy, "entry": entry})
+        exec(compile(source.read_text(encoding="utf-8"), str(source), "exec"), {"bpy": bpy, "entry": entry, "shade": shade})
     elif kind in (".glb", ".gltf"):
         bpy.ops.import_scene.gltf(filepath=str(source))
     elif kind == ".obj":
@@ -66,9 +66,11 @@ def shade(material, uv, cache):
     return tuple(min(255, max(0, round(c * 255))) for c in color)
 
 
-def look(entry, name, color):
-    hexed = "#%02x%02x%02x" % color
-    paint = {**entry.get("paint", {}).get("*", {}), **entry.get("paint", {}).get(name, {}), **entry.get("paint", {}).get(hexed, {})}
+def look(entry, material, color):
+    name, hexed = material.name if material else "", "#%02x%02x%02x" % color
+    # A script can set these on its materials
+    own = {key: material[key] for key in ("slot", "gloss", "glow", "facade") if material and key in material}
+    paint = {**own, **entry.get("paint", {}).get("*", {}), **entry.get("paint", {}).get(name, {}), **entry.get("paint", {}).get(hexed, {})}
     blend = entry.get("blend", 1)
     color = tuple(min(255, round(c / blend) * blend) for c in color)
     if "color" in paint:
@@ -100,7 +102,7 @@ def gather(entry):
             if uvs:
                 corners = [uvs.data[i].uv for i in face.loop_indices]
                 uv = (sum(c[0] for c in corners) / len(corners), sum(c[1] for c in corners) / len(corners))
-            kind = look(entry, material.name if material else "", shade(material, uv, cache))
+            kind = look(entry, material, shade(material, uv, cache))
             if kind not in palette:
                 palette.append(kind)
             corners = [first + i for i in face.vertices]
@@ -154,6 +156,13 @@ def tidy(entry, verts, faces, kinds, palette):
     done = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     done.polygons.foreach_set("use_smooth", [True] * len(done.polygons))
     done.set_sharp_from_angle(angle=math.radians(entry.get("smooth", 35)))
+    if entry.get("puffy"):
+        # Big faces stay flat and the narrow ones round them bend the light, which also splits fewer vertices
+        soft = bpy.data.objects.new(entry["name"], done)
+        bpy.context.scene.collection.objects.link(soft)
+        weigh = soft.modifiers.new("weigh", "WEIGHTED_NORMAL")
+        weigh.keep_sharp, weigh.weight = True, 60
+        done = bpy.data.meshes.new_from_object(soft.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     return done, count
 
 

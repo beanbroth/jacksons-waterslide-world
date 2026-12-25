@@ -80,7 +80,7 @@ const FLASH: Look = Look {
     grow: (1.0, 0.4),
     ..Look::PLAIN
 };
-const SHOCK: Look = Look {
+pub(super) const SHOCK: Look = Look {
     shape: SpriteShape::Ring,
     colors: &[WHITE.alpha(150)],
     size: (1.3, 1.5),
