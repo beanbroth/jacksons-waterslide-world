@@ -6,16 +6,41 @@
 | Rubik SemiBold, Copyright 2015 The Rubik Project Authors. A subset | `web/fonts/reading.woff2` | SIL Open Font License 1.1 (`rubik_OFL.txt` beside the font) |
 | Phosphor Icons Fill, Copyright (c) 2020-2021 Phosphor Icons, plus a hair icon of our own | `web/js/icons.js` | MIT (`web/art/icons_LICENSE.txt`) |
 
+## Models
+
+Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creativecommons.org/licenses/by/3.0/
+
+| Model | By | Page | Licence |
+|---|---|---|---|
+| City Builder Bits: shops, houses and cars | Kay Lousberg (www.kaylousberg.com) | https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | CC0 1.0 |
+| Skyscraper (the Empire State Building) | Poly by Google | https://poly.pizza/m/dIsZyy2FUY- | CC BY 3.0 |
+| Lady Liberty | Anna M | https://poly.pizza/m/ef9Yd09Doxh | CC BY 3.0 |
+| Apartment building | Poly by Google | https://poly.pizza/m/01lqee-dZAr | CC BY 3.0 |
+| Brown Building | J-Toastie | https://poly.pizza/m/fGKIlWGDNH | CC BY 3.0 |
+| Building Red | J-Toastie | https://poly.pizza/m/lbNz2dClar | CC BY 3.0 |
+| Building Green | J-Toastie | https://poly.pizza/m/FmjsfA1eHY | CC BY 3.0 |
+| Building Red Corner | J-Toastie | https://poly.pizza/m/9JuFwnivP0 | CC BY 3.0 |
+| tower (a water tower) | Jie gu | https://poly.pizza/m/3YJwqg2HC6k | CC BY 3.0 |
+| Bedford-Nostrand G (a subway entrance) | Anonymous | https://poly.pizza/m/b7KTd-6GZDh | CC BY 3.0 |
+| Traffic Light | Quaternius | https://poly.pizza/m/lg9AKWejnF | CC0 1.0 |
+| Schoolbus | Poly by Google | https://poly.pizza/m/8xacyNqdJ3t | CC BY 3.0 |
+| Helicopter | jeremy | https://poly.pizza/m/eb7b31pjGtQ | CC BY 3.0 |
+
+The towers in `art/models/city/towers.py` are our own.
+
 ## Sounds and music
 
-Every one is CC0 1.0 (public domain): no credit is asked for, and all of it is deserved. The files are in `web/audio/`,
+The menu's music is "Deck the Halls B" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution
+4.0 (https://creativecommons.org/licenses/by/4.0/), cut to a loop and turned down. The game's settings credit it too.
+
+Every other one is CC0 1.0 (public domain): no credit is asked for, and all of it is deserved. The files are in `web/audio/`,
 cut, layered, pitched and levelled from these. The Freesound recordings came through the FSD50K dataset (Fonseca et al.,
 https://zenodo.org/records/4060432).
 
 | Source | In | Page |
 |---|---|---|
 | Country Circuit, from Incredible Kart Game by Komiku | `race` | https://loyaltyfreakmusic.com/music/incredible-kart-game/ |
-| The Weekly Fair, from Poupi's incredible adventures by Komiku | `menu` | https://loyaltyfreakmusic.com/music/poupis-incredible-adventures/ |
+| Deck the Halls B by Kevin MacLeod, CC BY 4.0 | `menu` | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100368 |
 | Interface Sounds by Kenney (www.kenney.nl) | `click` `pop1` `pop2` `pop3` `tick` `buy` `refused` `ahead` `behind` | https://github.com/Calinou/kenney-interface-sounds |
 | UI Audio by Kenney (www.kenney.nl) | `hover` `click` | https://github.com/Calinou/kenney-ui-audio |
 | Digital Audio by Kenney (www.kenney.nl) | `boost` | https://github.com/Boyquotes/kenney-digital-audio-for-godot |

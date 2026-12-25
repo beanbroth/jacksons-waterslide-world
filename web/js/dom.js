@@ -20,6 +20,15 @@ export function iconButton(className, name, label, act) {
   return element;
 }
 
+// Drawn by tools/art.mjs
+export function logo() {
+  const element = el('img', 'logo in-pop');
+  Object.assign(element, { src: 'art/logo.webp', alt: "Jackson's Waterslide World", width: 1080, height: 701, draggable: false });
+  return element;
+}
+
+export const lights = () => el('div', 'lights');
+
 export const star = className => el('i', 'star ' + (className ?? ''));
 
 // Changes the text only when it differs, so a frame that changes nothing touches nothing

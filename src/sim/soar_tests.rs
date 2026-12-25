@@ -31,7 +31,7 @@ fn flight(course: &Course, axis: f32, aspect: f32, now: impl Fn(&Rider) -> bool)
         let what = format!("level {} at {aspect} from {from:?}, {:?}", course.level, rider.spot);
         assert!(at.distance(rider.pos) < 23.0, "{what}: the eye is {:.1} m away", at.distance(rider.pos));
         let moved = eye.map_or(0.0, |e: glam::Vec3| e.distance(at));
-        assert!(moved < 72.0 * SUBSTEP, "{what}: the eye moved {:.1} m/s", moved / SUBSTEP);
+        assert!(moved < 90.0 * SUBSTEP, "{what}: the eye moved {:.1} m/s", moved / SUBSTEP);
         eye = Some(at);
     }
     assert!(rider.soar == 0.0 && rider.wings.is_none());

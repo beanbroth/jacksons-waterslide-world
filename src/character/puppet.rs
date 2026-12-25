@@ -23,6 +23,10 @@ pub enum Act {
     Dance,
     // Turning to look at a new outfit
     Admire,
+    // A big wave hello that goes on and on
+    Hail,
+    // Pointing down at the button in front
+    Point,
     // Up over the rim of the slide, showing off
     Trick,
     // On wings, like a superhero
@@ -203,6 +207,8 @@ impl Puppet {
             Act::Cheer => emotes::cheer(&cue),
             Act::Dance => dances::dance(&cue),
             Act::Admire => emotes::admire(&cue),
+            Act::Hail => emotes::hail(&cue),
+            Act::Point => emotes::point(&cue),
             Act::Trick => moves::trick(&cue),
             Act::Soar => moves::soar(&cue),
         }
@@ -329,8 +335,10 @@ mod tests {
     use super::super::rig::SIZE;
     use super::*;
 
-    const ACTS: [Act; 12] =
-        [Act::Trick, Act::Soar, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire];
+    const ACTS: [Act; 14] = [
+        Act::Trick, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire,
+        Act::Hail, Act::Point, Act::Soar,
+    ];
 
     // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step
     fn thrash(seed: u32, seconds: f32, check: impl Fn(&Puppet, &Drive)) {

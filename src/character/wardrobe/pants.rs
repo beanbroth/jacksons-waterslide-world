@@ -28,10 +28,12 @@ pub enum Waist {
     Briefs,
     Grass,
     Tutu,
+    // What a tutu hangs from, hidden by a loose shirt
+    Sash,
     COUNT,
 }
 
-pub const WAISTS: [fn(&mut Builder); Waist::COUNT as usize] = [cord, belt, briefs, grass, tutu];
+pub const WAISTS: [fn(&mut Builder); Waist::COUNT as usize] = [cord, belt, briefs, grass, tutu, sash];
 
 impl Waist {
     // A skirt shows under any shirt, a waistband only under a tucked one
@@ -74,6 +76,8 @@ pub const PANTS: &[Pants] = &[
     trousers(item("TUTU", 350, &[0xff8fc4, 0xffffff]), ballet, Waist::Tutu),
     trousers(item("SPACE TROUSERS", 600, &[0xf4f6fa, 0xff7a1a]), space, Waist::Belt),
     trousers(item("MERMAID SCALES", 900, &[0x19c2b0, 0x8f6bff]), scales, Waist::Belt),
+    shorts(item("DENIM SHORTS", 0, &[0x3465b5, 0xdfeaf8]), denim),
+    trousers(item("SLIM JEANS", 0, &[0x35568f, 0x8a5a34]), slim, Waist::Belt),
 ];
 
 // Wide-legged shorts down to `low`, loose at the hem
@@ -146,6 +150,30 @@ fn jeans(b: &mut Builder) {
     front.boxy(b, 0.0, 0.0, 0.42, 0.36);
     b.paint(TRIM);
     front.over().fan(b, &star(0.0, 0.0, 0.13, 5, 0.5));
+}
+
+fn denim(b: &mut Builder) {
+    baggy(b, -0.12, TRIM);
+    let [front, left, back, right] = faces(BAGGY);
+    b.paint(CLOTH.shade(FOLD));
+    back.fan(b, &[v(-0.24, 0.42), v(0.0, 0.32), v(0.24, 0.42), v(0.24, 0.8), v(-0.24, 0.8)]);
+    b.paint(TRIM);
+    back.over().stroke(b, &[v(-0.2, 0.62), v(0.0, 0.54), v(0.2, 0.62)], 0.035);
+    front.stroke(b, &[v(-0.36, 0.62), v(-0.2, 0.6), v(-0.1, 0.86)], 0.035);
+    front.stroke(b, &[v(0.36, 0.62), v(0.2, 0.6), v(0.1, 0.86)], 0.035);
+    for sheet in [left, right] {
+        sheet.boxy(b, 0.0, 0.46, 0.035, 0.84);
+    }
+}
+
+fn slim(b: &mut Builder) {
+    stack(b, &limb_ring(), -1.0, &[(CLOTH.shade(SHADOW), 0.0, ANKLE), (CLOTH.shade(Rgb::hex(0xe8ecf4)), 0.05, -0.56), (CLOTH, 0.02, 1.0)]);
+    let [_, left, back, right] = faces(0.02);
+    b.paint(CLOTH.shade(FOLD));
+    back.fan(b, &[v(-0.24, 0.46), v(0.0, 0.36), v(0.24, 0.46), v(0.24, 0.84), v(-0.24, 0.84)]);
+    for sheet in [left, right] {
+        sheet.boxy(b, 0.0, 0.2, 0.035, 1.4);
+    }
 }
 
 fn joggers(b: &mut Builder) {
@@ -295,7 +323,7 @@ fn grass(b: &mut Builder) {
             let (top, out) = ring.along(u);
             let side = Vec3::new(out.y, 0.0, -out.x) * 0.19;
             let out = Vec3::new(out.x, 0.0, out.y);
-            let top = Vec3::new(top.x, -0.84, top.y) + out * 0.02 * layer as f32;
+            let top = Vec3::new(top.x, -0.84, top.y) + out * 0.04 * layer as f32;
             let long = 0.92 + 0.12 * ((i * 7 + layer * 3) % 5) as f32 * 0.5;
             let mid = top + out * 0.13 - Vec3::Y * long * 0.5;
             let tip = top + out * 0.24 - Vec3::Y * long;
@@ -312,8 +340,11 @@ fn grass(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
 }
 
-fn tutu(b: &mut Builder) {
+fn sash(b: &mut Builder) {
     band(b, CLOTH.gloss(0.5), 0.05, -1.02, -0.74);
+}
+
+fn tutu(b: &mut Builder) {
     let ring = Ring::rect(2.0, 1.0, 0.45, 4);
     for (layer, (y, reach, paint)) in [(-0.94, 0.4, TRIM), (-0.8, 0.5, CLOTH)].into_iter().enumerate() {
         let frill = |u: f32, v: f32| {

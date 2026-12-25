@@ -41,6 +41,7 @@ const browser = BROWSERS.find(path => path && existsSync(path));
 if (!browser) throw new Error('No Chrome or Edge found. Set BROWSER to its path');
 
 const [width, height] = (options.size ?? '1280x720').split('x').map(Number);
+const dpr = Number(options.dpr ?? 1);
 const sleep = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000));
 const server = options.url ? null : await serve(0);
 const url = options.url ?? `http://127.0.0.1:${server.address().port}/`;
@@ -49,7 +50,7 @@ const child = spawn(browser, [
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio',
   '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
   '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding',
-  '--autoplay-policy=no-user-gesture-required', `--window-size=${width},${height}`, 'about:blank',
+  '--autoplay-policy=no-user-gesture-required', `--window-size=${width * dpr + 80},${height * dpr + 200}`, 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 
 const endpoint = await new Promise((resolve, reject) => {
@@ -182,7 +183,9 @@ try {
   const target = targetInfos.find(t => t.type === 'page');
   session = (await send('Target.attachToTarget', { targetId: target.targetId, flatten: true })).sessionId;
   await Promise.all([send('Page.enable'), send('Runtime.enable'), send('Network.enable')]);
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: Number(options.dpr ?? 1), mobile: 'touch' in options });
+  // A headless page calls itself hidden after some 20 seconds, which pauses the race
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: 'touch' in options });
   if ('touch' in options) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   if (options.throttle) await send('Emulation.setCPUThrottlingRate', { rate: Number(options.throttle) });
   await send('Page.navigate', { url });
