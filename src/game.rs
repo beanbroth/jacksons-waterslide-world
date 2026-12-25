@@ -192,7 +192,6 @@ impl Game {
         self.crowd.bodies(&mut self.bodies);
         self.player.speed *= self.smash.step(&self.course, &self.bodies, dt, &mut self.fx);
         self.fx.trail(&self.course, &self.player, self.outfit.items[Wear::Trail as usize], dt);
-        self.fx.wakes(&self.bodies[1..], dt);
 
         if self.phase == Phase::Run {
             self.hud.time += dt;

@@ -1,6 +1,6 @@
-use crate::core::{Rgb, ramp};
-use crate::course::Course;
-use crate::render::{Ball, LandMesh, LandVertex, mesh::pack};
+use crate::core::{Rgb, mix, ramp};
+use crate::course::{Course, Ending};
+use crate::render::{Ball, HillMesh, HillVertex, mesh::pack};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres between corners, and corners along a tile
@@ -20,6 +20,10 @@ const ROLL: f32 = 2.2;
 const BAY: f32 = 62.0;
 const BAY_FLOOR: f32 = -7.0;
 const BASE: f32 = -7.0;
+// The mouth of the hole at the end, the level ground round it and how far out that has blended into the hills
+const RIM: f32 = 30.0;
+const LEDGE: f32 = 15.0;
+const BLEND: f32 = 45.0;
 // Steps a metre the edge of a path is kept in, and what its byte is there
 const FINE: f32 = 6.0;
 const EDGE: f32 = 128.0;
@@ -51,23 +55,26 @@ struct Mark {
 }
 
 // Ground that rises to just under the slide and follows it down to the sea
-pub struct Land {
+pub struct Hills {
     low: Vec2,
     cols: usize,
     rows: usize,
+    // The middle of the hole, if the level ends in one
+    hole: Option<Vec3>,
     // Height, metres to the nearest slide and along the course there
     spots: Vec<(f32, f32, f32)>,
 }
 
-impl Land {
+impl Hills {
     // `gap` is metres from the slide's floor down to the ground
     pub fn new(course: &Course, gap: f32) -> Self {
         let marks = marks(course);
         let (low, high) = marks.iter().fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(l, h), m| (l.min(m.pos.xz()), h.max(m.pos.xz())));
         let (low, high) = (low - REACH, high + REACH);
         let (cols, rows) = (((high.x - low.x) / CELL) as usize + 2, ((high.y - low.y) / CELL) as usize + 2);
-        let spots = (0..cols * rows).map(|i| spot(&marks, course.pool.xz(), low + Vec2::new((i % cols) as f32, (i / cols) as f32) * CELL, gap));
-        Self { low, cols, rows, spots: spots.collect() }
+        let hole = (course.ending == Ending::Hole).then_some(course.pool);
+        let spots = (0..cols * rows).map(|i| spot(&marks, course.pool, hole.is_some(), low + Vec2::new((i % cols) as f32, (i / cols) as f32) * CELL, gap));
+        Self { low, cols, rows, hole, spots: spots.collect() }
     }
 
     fn cell(&self, at: Vec2) -> (usize, Vec2) {
@@ -95,8 +102,9 @@ impl Land {
         (0..8).map(|i| self.height(at + Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * radius)).fold(self.height(at), f32::min)
     }
 
-    pub fn mesh(&self, soil: impl Fn(&Site) -> Soil) -> LandMesh {
-        let mut mesh = LandMesh::default();
+    pub fn mesh(&self, soil: impl Fn(&Site) -> Soil) -> HillMesh {
+        let mut mesh = HillMesh::default();
+        let mut open = Vec::with_capacity(self.spots.len());
         let at = |x: usize, z: usize| self.spots[z.min(self.rows - 1) * self.cols + x.min(self.cols - 1)];
         for z in 0..self.rows {
             for x in 0..self.cols {
@@ -104,9 +112,12 @@ impl Land {
                 let slope = Vec2::new(at(x + 1, z).0 - at(x.saturating_sub(1), z).0, at(x, z + 1).0 - at(x, z.saturating_sub(1)).0) / (2.0 * CELL);
                 let normal = Vec3::new(-slope.x, 1.0, -slope.y).normalize();
                 let plan = self.low + Vec2::new(x as f32, z as f32) * CELL;
-                let pos = Vec3::new(plan.x, y, plan.y);
+                // Corners just inside the hole move out to its rim, which leaves it round
+                let inside = self.hole.filter(|h| h.xz().distance(plan) < RIM);
+                open.push(inside.is_some());
+                let pos = inside.map_or(Vec3::new(plan.x, y, plan.y), |h| (h.xz() + (plan - h.xz()).normalize_or(Vec2::X) * RIM).extend(h.y).xzy());
                 let s = soil(&Site { pos, level: normal.y, near, at: along });
-                mesh.verts.push(LandVertex {
+                mesh.verts.push(HillVertex {
                     pos: pos.to_array(),
                     normal: pack(normal),
                     color: s.color.alpha((s.patchy * 255.0) as u8).0,
@@ -122,7 +133,11 @@ impl Land {
                     let corners = [i, i + 1, i + self.cols, i + self.cols + 1];
                     if corners.iter().any(|&c| self.spots[c].0 > BASE * 0.6) {
                         let [a, b, c, d] = corners.map(|c| c as u32);
-                        mesh.indices.extend([a, d, b, a, c, d]);
+                        for t in [[a, d, b], [a, c, d]] {
+                            if !t.iter().all(|&c| open[c as usize]) {
+                                mesh.indices.extend(t);
+                            }
+                        }
                     }
                 }
                 if mesh.indices.len() > from {
@@ -153,7 +168,7 @@ fn marks(course: &Course) -> Vec<Mark> {
     marks
 }
 
-fn spot(marks: &[Mark], pool: Vec2, at: Vec2, gap: f32) -> (f32, f32, f32) {
+fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32, f32) {
     let (mut sum, mut weight, mut most) = (0.0, 0.0, f32::INFINITY);
     let (mut near, mut along) = (f32::INFINITY, 0.0);
     for m in marks {
@@ -171,7 +186,9 @@ fn spot(marks: &[Mark], pool: Vec2, at: Vec2, gap: f32) -> (f32, f32, f32) {
     let fall = ramp(SHOULDER, REACH - CELL * 2.0, near);
     let high = (sum / weight - gap + roll).min(most);
     let y = high + (BASE - high) * fall;
-    (y.min(BAY_FLOOR + (pool.distance(at) - BAY).max(0.0) * BANK), near, along)
+    let out = pool.xz().distance(at);
+    let y = if hole { mix(pool.y, y, ramp(RIM + LEDGE, RIM + LEDGE + BLEND, out)).min(most) } else { y.min(BAY_FLOOR + (out - BAY).max(0.0) * BANK) };
+    (y, near, along)
 }
 
 #[cfg(test)]
@@ -183,17 +200,17 @@ mod tests {
     fn land_stays_under_the_slide() {
         for level in 1..=12 {
             let course = generate(level);
-            let land = Land::new(&course, 9.0);
+            let hills = Hills::new(&course, 9.0);
             for f in course.lanes.iter().flat_map(|l| &l.frames) {
                 for side in [-1.0, 0.0, 1.0] {
                     let p = f.pos + f.right * side * f.half_width();
-                    let room = p.y - land.height(p.xz());
+                    let room = p.y - hills.height(p.xz());
                     assert!(room > 4.0, "level {level}: only {room} m over the land at {p}");
                 }
             }
-            let mesh = land.mesh(|_| Soil { color: Rgb::hex(0), patchy: 0.0, path: Rgb::hex(0), inside: 0.0 });
+            let mesh = hills.mesh(|_| Soil { color: Rgb::hex(0), patchy: 0.0, path: Rgb::hex(0), inside: 0.0 });
             assert!(mesh.indices.len() / 3 < 40_000, "level {level}: {} triangles of land", mesh.indices.len() / 3);
-            println!("level {level}: {} x {} corners, {} triangles, {} tiles", land.cols, land.rows, mesh.indices.len() / 3, mesh.tiles.len());
+            println!("level {level}: {} x {} corners, {} triangles, {} tiles", hills.cols, hills.rows, mesh.indices.len() / 3, mesh.tiles.len());
         }
     }
 }

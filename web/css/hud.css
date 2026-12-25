@@ -26,9 +26,13 @@
 @media (max-height: 480px) { .intro { top: calc(var(--top) + 4.2rem); } .intro > .chip { height: 3.4rem; font-size: 1.9rem; } }
 .gone { opacity: 0; transform: scale(0.8); }
 
-.plus { position: absolute; left: 0; top: 0; color: var(--yellow); font-size: 2.6rem; }
+.plus { color: var(--yellow); font-weight: 400; font-size: 2.2rem; transform-origin: left center; }
 
-.hint { position: absolute; left: 50%; bottom: 8%; display: flex; align-items: center; gap: 3.4rem; margin-left: -11rem; width: 22rem; justify-content: center; transition: opacity 0.25s, transform 0.25s; }
+/* Small words go under the pause button, out of the way of the road and of the wings button in the middle */
+.call { position: absolute; right: var(--right); top: calc(var(--top) + 5.6rem); }
+.call > .sticker { left: auto; right: 0; transform-origin: right center; }
+
+.hint { position: absolute; left: 50%; bottom: 3%; display: flex; align-items: center; gap: 3.4rem; margin-left: -11rem; width: 22rem; justify-content: center; transition: opacity 0.25s, transform 0.25s; }
 .hint .key { width: 4.4rem; height: 4.4rem; --drop: 0.4rem; font-size: 2rem; animation: tap 1.6s infinite; }
 .hint .key.right { animation-delay: -0.8s; }
 .right > .icon { transform: scaleX(-1); }
@@ -37,8 +41,7 @@
 @keyframes swipe { 0%, 100% { transform: translateX(3.2rem) rotate(8deg); } 50% { transform: translateX(-3.2rem) rotate(-8deg); } }
 @keyframes tap { 0%, 30%, 100% { --press: 0; background: var(--white); } 50%, 80% { --press: 1; background: var(--yellow); } }
 
-.fork { position: absolute; left: 0; right: 0; top: 26%; display: flex; justify-content: center; align-items: center; gap: 1.6rem; }
-.fork > .big { font-size: 2.8rem; }
+.fork { position: absolute; left: var(--left); right: var(--right); top: 44%; display: flex; justify-content: space-between; }
 .arrow { font-size: 3.4rem; color: var(--yellow); animation: beckon 0.5s ease-in-out infinite alternate; }
 .arrow > .icon { stroke: var(--line); stroke-width: 34; paint-order: stroke; stroke-linejoin: round; overflow: visible; }
 .arrow.right { animation-name: beckon-right; }

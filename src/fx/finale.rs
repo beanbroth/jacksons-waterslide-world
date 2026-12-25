@@ -10,14 +10,14 @@ const CANNONS: [f32; 6] = [0.5, 0.62, 0.95, 1.07, 1.5, 1.62];
 const COLUMN: (f32, f32) = (0.08, 0.5);
 const RAIN: (f32, f32) = (0.9, 2.4);
 const LENGTH: f32 = 3.0;
-const CROWN: usize = 84;
+const CROWN: usize = 44;
 // Share of the rider's glide its water keeps. The rider brakes harder than drops in the air do
 const GLIDE: f32 = 0.62;
 
-const SHEET: Look = Look { size: (0.06, 0.17), life: (0.9, 1.5), stretch: 0.03, gravity: 14.0, drag: 0.2, ..DROP };
-const PLUME: Look = Look { size: (0.45, 1.05), life: (0.7, 1.3), grow: (0.4, 1.0), gravity: 13.0, drag: 0.3, ..FOAM };
+const SHEET: Look = Look { size: (0.05, 0.14), life: (0.9, 1.5), stretch: 0.02, gravity: 14.0, drag: 0.2, ..DROP };
+const PLUME: Look = Look { colors: &[WHITE.alpha(200)], size: (0.25, 0.55), life: (0.5, 0.9), grow: (0.4, 1.0), gravity: 13.0, drag: 0.3, ..FOAM };
 const WAVE: Look = Look { colors: &[WHITE.alpha(150)], life: (1.3, 1.5), ..RIPPLE };
-const SURF: Look = Look { size: (0.7, 1.3), life: (1.2, 1.8), gravity: 0.0, drag: 0.9, ..FOAM };
+const SURF: Look = Look { colors: &[WHITE.alpha(170)], size: (0.4, 0.75), life: (0.8, 1.3), gravity: 0.0, drag: 0.9, ..FOAM };
 
 // The last splash, in stages: the crown, the column up through it, rings on the lagoon, cannons and falling drops
 #[derive(Default)]
@@ -42,7 +42,7 @@ impl Fx {
             let tongue = 1.0 + 0.3 * wave(i as f32 / CROWN as f32 * 9.0);
             let vel = (out * self.rng.range(4.0, 6.0) + Vec3::Y * self.rng.range(6.0, 11.0)) * tongue;
             self.particles.add(&SHEET, at + out * 0.9, vel + glide, &mut self.rng);
-            if i % 2 == 0 {
+            if i % 4 == 0 {
                 let slower = vel * self.rng.range(0.35, 0.85) + glide;
                 self.particles.add(&PLUME, at + out * 0.8, slower, &mut self.rng);
             } else {
@@ -50,11 +50,10 @@ impl Fx {
                 self.particles.flat(&SURF, Vec3::Y, at + out + Vec3::Y * 0.12, run, &mut self.rng);
             }
         }
-        self.wallop(at + Vec3::Y, glide, 0.8);
         self.stop(0.07);
         self.slow(0.3);
-        self.shake.add(0.8);
-        self.shake.kick(Vec3::new(-0.07, 0.0, 0.0));
+        self.shake.add(0.6);
+        self.shake.kick(Vec3::new(-0.05, 0.0, 0.0));
     }
 
     // The show goes along with the rider, who glides on a good way
@@ -80,9 +79,11 @@ impl Fx {
         }
         if now > COLUMN.0 && now < COLUMN.1 {
             let left = ramp(COLUMN.1, COLUMN.0, now);
-            for _ in 0..due(&mut self.finale.carry, 190.0, dt) {
+            for _ in 0..due(&mut self.finale.carry, 70.0, dt) {
                 let vel = self.rng.ball() * Vec3::new(1.8, 1.5, 1.8) + Vec3::Y * (9.0 + 8.0 * left) + glide;
-                self.particles.add(&PLUME, at + self.rng.ball() * 0.4, vel, &mut self.rng);
+                if self.rng.chance(0.3) {
+                    self.particles.add(&PLUME, at + self.rng.ball() * 0.4, vel, &mut self.rng);
+                }
                 let loose = vel + self.rng.ball() * 2.5;
                 self.particles.add(&SHEET, at + self.rng.ball() * 0.6, loose, &mut self.rng);
             }
