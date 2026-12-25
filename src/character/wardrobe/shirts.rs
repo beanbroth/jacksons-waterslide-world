@@ -1,25 +1,22 @@
-use super::body::{limb_ring, stack, torso_ring, wrap};
+use super::body::{stack, torso_ring};
 use super::catalog::{Item, item};
-use super::kit::{self, Ring, Sheet, arc, chip, hoop, loft, plate, round, sides, smooth, star, tube, turned};
+use super::kit::{self, Ring, Sheet, arc, chip, hoop, loft, plate, round, sides, smooth, star, tube, turned, v};
+use super::sleeves::Sleeve;
 use crate::core::Rgb;
 use crate::core::color::{STEEL, WHITE};
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-const CLOTH: Paint = Paint::A.gloss(0.15);
-const TRIM: Paint = Paint::B.gloss(0.15);
-const BARE: Paint = Paint::B.gloss(0.25);
+pub const CLOTH: Paint = Paint::A.gloss(0.15);
+pub const TRIM: Paint = Paint::B.gloss(0.15);
+pub const BARE: Paint = Paint::B.gloss(0.25);
 const PLAIN: Paint = Paint::fixed(WHITE).gloss(0.2);
 const METAL: Paint = Paint::fixed(STEEL).gloss(0.9);
-const FOLD: Rgb = Rgb::hex(0xc8c8d0);
-const SHADOW: Rgb = Rgb::hex(0xa0a0ac);
+pub const FOLD: Rgb = Rgb::hex(0xc8c8d0);
+pub const SHADOW: Rgb = Rgb::hex(0xa0a0ac);
 
-const THIN: f32 = 0.02;
-const SLEEVE: f32 = 0.035;
-const CUFF: f32 = 0.06;
-// Clear of the top of the bare arm inside
-const SHELL_TOP: f32 = 1.015;
+pub const THIN: f32 = 0.02;
 const FRONT: f32 = 0.48;
 const HALF: f32 = 0.98;
 
@@ -30,36 +27,6 @@ pub enum Dye {
     MainSkin,
     AccentSkin,
 }
-
-// Arms are shared between shirts, so a crowd in different shirts still draws few meshes
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Sleeve {
-    Bare,
-    Short,
-    Long,
-    Gloved,
-    Striped,
-    Flowered,
-    Checked,
-    Knitted,
-    Bones,
-    Plated,
-    COUNT,
-}
-
-// A shell sits over the bare arm, where a sleeve needs both colours as well as skin
-pub const SLEEVES: [(fn(&mut Builder), bool); Sleeve::COUNT as usize] = [
-    (|b| stack(b, &limb_ring(), -1.0, &[(BARE, 0.0, 1.0)]), false),
-    (short, false),
-    (long, false),
-    (gloved, false),
-    (striped, true),
-    (flowered, true),
-    (checked, true),
-    (knitted, true),
-    (bones, false),
-    (plated, false),
-];
 
 pub struct Shirt {
     pub item: Item,
@@ -111,10 +78,6 @@ pub const SHIRTS: &[Shirt] = &[
     loose(shirt(item("KNIGHT", 1000, &[0xaeb9c6, 0x7a2be0]), knight, Sleeve::Plated, Both), 0.07),
 ];
 
-fn v(x: f32, y: f32) -> Vec2 {
-    Vec2::new(x, y)
-}
-
 fn chest(grow: f32) -> Sheet {
     Sheet::flat(Affine3A::from_translation(Vec3::Z * (FRONT + grow)), 0.008)
 }
@@ -130,14 +93,8 @@ fn flanks(half: f32) -> [Sheet; 2] {
     })
 }
 
-// All round an arm, which is the same mesh on both sides
-fn faces(grow: f32) -> [Sheet; 4] {
-    let [left, right] = flanks(FRONT + grow);
-    [chest(grow), left, spine(grow), right]
-}
-
 fn collar(b: &mut Builder, paint: Paint, fat: f32) {
-    let ring = [(-0.1, 0.95), (0.0, 0.97), (fat, 1.03), (0.0, 1.0 + fat * 2.4), (-0.12, 1.02 + fat * 2.0)];
+    let ring = [(-0.1, 0.95), (0.0, 0.97), (fat, 1.02), (fat * 0.6, 1.02 + fat), (-0.12, 1.0 + fat * 0.8)];
     hoop(b, &Ring::oval(1.16, 0.96, 2.4, 14), &[(paint, &ring)]);
 }
 
@@ -145,76 +102,7 @@ fn hem(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
     hoop(b, &torso_ring(), &[(paint, &[(grow - 0.05, low), (grow, low + 0.02), (grow, high - 0.02), (grow - 0.05, high)])]);
 }
 
-fn short(b: &mut Builder) {
-    stack(b, &limb_ring(), -1.0, &[(BARE, 0.0, 0.06), (CLOTH.shade(FOLD), SLEEVE, 0.15), (CLOTH, SLEEVE, 1.0)]);
-}
-
-fn long(b: &mut Builder) {
-    stack(b, &limb_ring(), -1.0, &[(BARE, 0.0, -0.68), (CLOTH.shade(FOLD), CUFF, -0.48), (CLOTH, SLEEVE, 1.0)]);
-}
-
-fn gloved(b: &mut Builder) {
-    stack(b, &limb_ring(), -1.0, &[(TRIM, 0.03, -0.42), (TRIM, 0.085, -0.28), (CLOTH, THIN, 0.38), (TRIM, 0.045, 0.5), (CLOTH, THIN, 1.0)]);
-}
-
-fn striped(b: &mut Builder) {
-    wrap(b, &limb_ring(), 0.02, &[(CLOTH, SLEEVE, 0.2), (TRIM, SLEEVE, 0.36), (CLOTH, SLEEVE, 0.54), (TRIM, SLEEVE, 0.7), (CLOTH, SLEEVE, SHELL_TOP)]);
-}
-
-fn flowered(b: &mut Builder) {
-    wrap(b, &limb_ring(), -0.04, &[(CLOTH, 0.05, SHELL_TOP)]);
-    for (i, sheet) in faces(0.05).iter().enumerate() {
-        flower(b, sheet, if i % 2 == 0 { 0.12 } else { -0.1 }, 0.42 + 0.12 * (i % 2) as f32, 0.21, i as f32);
-    }
-}
-
-fn checked(b: &mut Builder) {
-    wrap(b, &limb_ring(), -0.68, &[
-        (TRIM, CUFF, -0.52), (CLOTH, SLEEVE, -0.28), (CLOTH.shade(SHADOW), SLEEVE, -0.06), (CLOTH, SLEEVE, 0.2),
-        (CLOTH.shade(SHADOW), SLEEVE, 0.42), (CLOTH, SLEEVE, SHELL_TOP),
-    ]);
-    b.paint(TRIM);
-    for sheet in faces(SLEEVE) {
-        sheet.boxy(b, 0.0, 0.2, 0.05, 1.42);
-    }
-}
-
-fn knitted(b: &mut Builder) {
-    wrap(b, &limb_ring(), -0.68, &[(TRIM, 0.075, -0.5), (CLOTH, 0.045, SHELL_TOP)]);
-    b.paint(TRIM);
-    for sheet in faces(0.045) {
-        zigzag(b, &sheet, 0.12, 0.7, 4, 0.13);
-        sheet.boxy(b, 0.0, 0.36, 0.72, 0.06);
-        sheet.boxy(b, 0.0, -0.13, 0.72, 0.06);
-    }
-}
-
-fn bones(b: &mut Builder) {
-    stack(b, &limb_ring(), -1.0, &[(CLOTH, THIN, 1.0)]);
-    b.paint(TRIM.glow(0.12));
-    for sheet in faces(THIN) {
-        bone(b, &sheet, v(0.0, 0.66), v(0.0, 0.12));
-        bone(b, &sheet, v(0.0, -0.1), v(0.0, -0.52));
-        for i in 0..4 {
-            let x = (i as f32 - 1.5) * 0.15;
-            sheet.bar(b, v(x * 0.7, -0.68), v(x, -0.92 + x.abs() * 0.2), 0.08);
-        }
-    }
-}
-
-fn plated(b: &mut Builder) {
-    let steel = CLOTH.gloss(0.85);
-    stack(b, &limb_ring(), -1.0, &[(steel.shade(SHADOW), 0.03, -0.5), (steel, 0.09, -0.36), (TRIM, 0.02, 0.2), (steel, 0.05, 0.36), (steel, 0.1, 1.0)]);
-}
-
-fn bone(b: &mut Builder, sheet: &Sheet, from: Vec2, to: Vec2) {
-    sheet.bar(b, from, to, 0.12);
-    for end in [from, to] {
-        sides(|s| sheet.over().dot(b, end.x + 0.065 * s, end.y, (0.085, 0.08), 6));
-    }
-}
-
-fn zigzag(b: &mut Builder, sheet: &Sheet, y: f32, width: f32, teeth: usize, height: f32) {
+pub fn zigzag(b: &mut Builder, sheet: &Sheet, y: f32, width: f32, teeth: usize, height: f32) {
     let path: Vec<Vec2> = (0..=teeth * 2).map(|i| {
         v((i as f32 / (teeth * 2) as f32 - 0.5) * width, y + if i % 2 == 0 { -0.5 } else { 0.5 } * height)
     }).collect();
@@ -224,7 +112,7 @@ fn zigzag(b: &mut Builder, sheet: &Sheet, y: f32, width: f32, teeth: usize, heig
     });
 }
 
-fn flower(b: &mut Builder, sheet: &Sheet, x: f32, y: f32, size: f32, spin: f32) {
+pub fn flower(b: &mut Builder, sheet: &Sheet, x: f32, y: f32, size: f32, spin: f32) {
     b.paint(TRIM);
     sheet.fan(b, &kit::flower(x, y, size, spin));
     b.paint(CLOTH);

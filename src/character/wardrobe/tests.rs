@@ -1,5 +1,8 @@
 use super::*;
 use crate::character::rig::Pose;
+use std::collections::BTreeSet;
+
+const CROWD: u32 = 2_000;
 
 fn closet() -> (Meshes, Wardrobe) {
     let mut meshes = Meshes::default();
@@ -29,30 +32,82 @@ fn drawn(wardrobe: &Wardrobe, meshes: &Meshes, outfit: &Outfit) -> (usize, usize
 }
 
 #[test]
-fn sizes() {
+fn the_catalogue_reads_as_json_in_slot_order() {
+    let (_, wardrobe) = closet();
+    let text = wardrobe.catalog();
+    let mut open = Vec::new();
+    let mut quoted = false;
+    for c in text.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            _ if quoted => assert!(c.is_ascii_uppercase() || c.is_ascii_lowercase() || c.is_ascii_digit() || " -#".contains(c), "{c:?}"),
+            '[' | '{' => open.push(c),
+            ']' => assert_eq!(open.pop(), Some('[')),
+            '}' => assert_eq!(open.pop(), Some('{')),
+            _ => assert!(c.is_ascii_alphanumeric() || ":,".contains(c), "{c:?}"),
+        }
+    }
+    assert!(open.is_empty() && !quoted);
+    assert!(!text.contains(",]") && !text.contains(",}"));
+
+    let names = ["FACE", "HAIR", "HAT", "SHIRT", "PANTS", "SHOES", "BACK", "TRAIL"];
+    let slots: Vec<&str> = text.split("{\"slot\":").skip(1).collect();
+    assert_eq!(slots.len(), WEARS);
+    for (slot, part) in slots.iter().enumerate() {
+        assert!(part.starts_with(&format!("{slot},\"name\":\"{}\"", names[slot])));
+        assert_eq!(part.matches("\"price\":").count(), counts()[slot]);
+    }
+}
+
+#[test]
+fn everything_can_be_worn_and_pictured() {
     let (meshes, wardrobe) = closet();
-    for slot in 0..WEARS {
-        let mut worst = (0, 0, 0);
-        for item in 0..counts()[slot] {
+    let pink = Rgb::hex(0xff4fa0);
+    for (slot, count) in counts().into_iter().enumerate() {
+        // An old save may name an item that is gone
+        for item in (0..count).chain([255]) {
             let mut outfit = Outfit::default();
             outfit.items[slot] = item as u8;
             let (triangles, instances) = drawn(&wardrobe, &meshes, &outfit);
-            worst = worst.max((triangles, instances, item));
+            assert!(triangles < 3_300 && instances <= 15, "{slot} {item}: {triangles} in {instances}");
+
+            let mut queue = Queue::new(meshes.0.len());
+            let view = wardrobe.icon(slot, item as u8, pink, pink, &mut queue);
+            assert!(view.eye.is_finite() && view.eye.distance(view.target) > 0.1, "{slot} {item}");
         }
-        println!("slot {slot} worst {worst:?}");
     }
-    let crowd: Vec<_> = (0..3000).map(|seed| drawn(&wardrobe, &meshes, &wardrobe.random(seed))).collect();
-    println!("crowd mean {} max {:?} instances {:?}", crowd.iter().map(|c| c.0).sum::<usize>() / 3000, crowd.iter().max(), crowd.iter().map(|c| c.1).max());
+    assert!(drawn(&wardrobe, &meshes, &Outfit::default()).0 < 2_500);
+}
+
+#[test]
+fn the_crowd_is_varied_but_shares_few_meshes() {
+    let (meshes, wardrobe) = closet();
+    let counts = counts();
     let mut queue = Queue::new(meshes.0.len());
-    for seed in 0..3000 {
-        wardrobe.draw(&wardrobe.random(seed), &Pose::default().solve(Affine3A::IDENTITY), &mut queue);
+    let mut looks = BTreeSet::new();
+    let mut triangles = 0;
+    for seed in 0..CROWD {
+        let outfit = wardrobe.random(seed);
+        assert_eq!(outfit, wardrobe.random(seed));
+        assert!(outfit.items.iter().zip(counts).all(|(item, count)| (*item as usize) < count));
+        looks.insert(outfit.items);
+        triangles += drawn(&wardrobe, &meshes, &outfit).0;
+        wardrobe.draw(&outfit, &Pose::default().solve(Affine3A::IDENTITY), &mut queue);
     }
-    for (name, models) in [("faces", &wardrobe.faces), ("hair", &wardrobe.hair), ("tucked", &wardrobe.tucked), ("hats", &wardrobe.hats), ("shirts", &wardrobe.shirts), ("sleeves", &wardrobe.sleeves), ("legs", &wardrobe.legs), ("waists", &wardrobe.waists), ("shoes", &wardrobe.shoes), ("backs", &wardrobe.backs)] {
-        println!("slot {name} {:?}", models.iter().map(|m| meshes.0[m.mesh.0 as usize].indices.len() / 3).collect::<Vec<_>>());
+    assert!(looks.len() > 200);
+    assert!(triangles / (CROWD as usize) < 2_700);
+    assert!(queue.buckets.iter().filter(|b| !b.is_empty()).count() <= 32);
+}
+
+#[test]
+fn names_and_defaults_point_at_the_right_items() {
+    assert_eq!(hats::HATS[hats::PROPELLED].0.name, "PROPELLER CAP");
+    assert!([hair::HAIR[0].0, hats::HATS[0].0, backs::BACKS[0].item].iter().all(|i| i.name == "NONE"));
+    let start = Outfit::default();
+    let worn = [faces::FACES[0].0, hair::HAIR[1].0, shirts::SHIRTS[0].item, pants::PANTS[0].item, trails::TRAILS[0].0];
+    for (slot, item) in [Wear::Face, Wear::Hair, Wear::Shirt, Wear::Pants, Wear::Trail].into_iter().zip(worn) {
+        for (color, own) in start.colors[slot as usize].iter().zip(item.colors) {
+            assert_eq!(*color, Rgb::hex(*own), "{}", item.name);
+        }
     }
-    for m in [&wardrobe.head, &wardrobe.limb, &wardrobe.propeller, &wardrobe.fin, &wardrobe.straps] {
-        println!("slot one {}", meshes.0[m.mesh.0 as usize].indices.len() / 3);
-    }
-    println!("crowd meshes {}", queue.buckets.iter().filter(|b| !b.is_empty()).count());
-    println!("{}", wardrobe.catalog());
 }

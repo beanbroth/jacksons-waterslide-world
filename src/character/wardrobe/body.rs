@@ -1,5 +1,6 @@
-use super::kit::{HEAD, HEAD_ROUND, Ring, head_ring, hoop, loft};
+use super::kit::{HEAD, HEAD_ROUND, Ring, Sheet, head_ring, hoop, loft, turned};
 use crate::render::{Builder, Paint};
+use glam::{Quat, Vec3};
 use std::f32::consts::FRAC_PI_2;
 
 pub const SKIN: Paint = Paint::A.gloss(0.25);
@@ -7,11 +8,20 @@ const EDGE: f32 = 0.09;
 
 // A little inside the parts' boxes, so neighbours show a seam and clothes have room
 pub fn torso_ring() -> Ring {
-    Ring::rect(1.96, 0.96, 0.13, 1)
+    Ring::rect(1.96, 0.96, 0.11, 1)
 }
 
 pub fn limb_ring() -> Ring {
-    Ring::rect(0.96, 0.96, 0.14, 1)
+    Ring::rect(0.96, 0.96, 0.11, 1)
+}
+
+// Front, left, back and right of an arm or a leg
+pub fn faces(grow: f32) -> [Sheet; 4] {
+    [0.0, 1.0, 2.0, 3.0].map(|quarter| {
+        let turn = Quat::from_rotation_y(quarter * FRAC_PI_2);
+        let at = turn * Vec3::Z * (0.48 + grow);
+        Sheet::flat(turned(at.x, at.y, at.z, turn), 0.008)
+    })
 }
 
 type Profile = Vec<(f32, f32)>;

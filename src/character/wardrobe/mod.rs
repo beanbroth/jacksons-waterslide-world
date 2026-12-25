@@ -1,4 +1,5 @@
 mod backs;
+mod beasts;
 mod body;
 mod catalog;
 mod crowd;
@@ -11,6 +12,7 @@ mod motion;
 mod pants;
 mod shirts;
 mod shoes;
+mod sleeves;
 #[cfg(test)]
 mod tests;
 mod trails;
@@ -136,7 +138,7 @@ impl Wardrobe {
             hats: hats::HATS.iter().map(|h| add(h.1)).collect(),
             propeller: add(hats::propeller),
             shirts: shirts::SHIRTS.iter().map(|s| add(s.torso)).collect(),
-            sleeves: shirts::SLEEVES.iter().map(|s| add(s.0)).collect(),
+            sleeves: sleeves::SLEEVES.iter().map(|s| add(s.0)).collect(),
             legs: pants::PANTS.iter().map(|p| add(p.leg)).collect(),
             waists: pants::WAISTS.iter().map(|w| add(*w)).collect(),
             shoes: shoes::SHOES.iter().map(|s| add(s.build)).collect(),
@@ -229,7 +231,7 @@ impl Wardrobe {
         self.put(&self.shirts[item], *torso, outfit.tints(Wear::Shirt, shirt.dye), queue);
         let sleeve = shirt.sleeve as usize;
         for arm in [right_arm, left_arm] {
-            if shirts::SLEEVES[sleeve].1 {
+            if sleeves::SLEEVES[sleeve].1 {
                 self.put(&self.limb, *arm, [outfit.skin; 2], queue);
             }
             self.put(&self.sleeves[sleeve], *arm, outfit.tints(Wear::Shirt, shirt.sleeve_dye), queue);

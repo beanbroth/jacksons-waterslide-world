@@ -208,6 +208,10 @@ pub fn bend(a: Vec3, via: Vec3, z: Vec3, radii: (f32, f32), steps: usize) -> Vec
     }).collect()
 }
 
+pub fn v(x: f32, y: f32) -> Vec2 {
+    Vec2::new(x, y)
+}
+
 pub fn turned(x: f32, y: f32, z: f32, by: Quat) -> Affine3A {
     Affine3A::from_rotation_translation(by, Vec3::new(x, y, z))
 }

@@ -1,11 +1,11 @@
-use super::body::{limb_ring, stack, torso_ring, wrap};
+use super::body::{faces, limb_ring, stack, torso_ring, wrap};
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, chip, flower, hoop, loft, sculpt, sides, star, tube, turned};
+use super::kit::{Ring, chip, flower, hoop, loft, sculpt, sides, star, tube, turned, v};
 use super::shirts::Dye;
 use crate::core::Rgb;
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{PI, TAU};
 
 const CLOTH: Paint = Paint::A.gloss(0.15);
 const TRIM: Paint = Paint::B.gloss(0.15);
@@ -75,19 +75,6 @@ pub const PANTS: &[Pants] = &[
     trousers(item("SPACE TROUSERS", 600, &[0xf4f6fa, 0xff7a1a]), space, Waist::Belt),
     trousers(item("MERMAID SCALES", 900, &[0x19c2b0, 0x8f6bff]), scales, Waist::Belt),
 ];
-
-fn v(x: f32, y: f32) -> Vec2 {
-    Vec2::new(x, y)
-}
-
-// Front, left, back and right of a leg
-fn faces(grow: f32) -> [Sheet; 4] {
-    [0.0, 1.0, 2.0, 3.0].map(|quarter| {
-        let turn = Quat::from_rotation_y(quarter * FRAC_PI_2);
-        let at = turn * Vec3::Z * (FRONT + grow);
-        Sheet::flat(turned(at.x, at.y, at.z, turn), 0.008)
-    })
-}
 
 // Wide-legged shorts down to `low`, loose at the hem
 fn baggy(b: &mut Builder, low: f32, hem: Paint) {
@@ -238,7 +225,7 @@ fn bones(b: &mut Builder) {
 fn space(b: &mut Builder) {
     let suit = CLOTH.gloss(0.45);
     let puffs = [(0.05, -0.62), (0.085, -0.5), (0.085, -0.34), (0.05, -0.24), (0.085, -0.14), (0.085, 0.02), (0.05, 0.12), (0.085, 0.24), (0.085, 0.78), (0.0, 1.0)];
-    let ankle = [(0.0, -1.0), (0.0, ANKLE), (0.07, ANKLE), (0.07, -0.63), (0.05, -0.62)];
+    let ankle = [(-0.09, -1.0), (0.0, -0.91), (0.0, ANKLE), (0.07, ANKLE), (0.07, -0.63), (0.05, -0.62)];
     loft(b, &limb_ring(), &[(TRIM, &ankle), (suit, &puffs)]);
     chip(b.paint(TRIM).move_to(0.0, -0.06, FRONT + 0.08), Vec3::new(0.62, 0.46, 0.1), 0.045);
     b.at(Affine3A::IDENTITY);
@@ -338,11 +325,8 @@ fn tutu(b: &mut Builder) {
             Vec3::new(p.x, y - 0.42 * v.powf(1.5) + 0.1 * v * ((u * 8.0 + layer as f32 * 0.5) * TAU).sin(), p.y)
         };
         b.paint(paint);
-        sculpt(b, 44, 2, &|u, v| frill(u, 1.0 - v) + Vec3::Y * 0.02);
-        // Only the lowest layer is ever seen from below
-        if layer == 0 {
-            b.paint(paint.shade(FOLD));
-            sculpt(b, 44, 2, &|u, v| frill(u, v) - Vec3::Y * 0.02);
-        }
+        sculpt(b, 40, 2, &|u, v| frill(u, 1.0 - v) + Vec3::Y * 0.02);
+        b.paint(paint.shade(FOLD));
+        sculpt(b, 40, 2, &|u, v| frill(u, v) - Vec3::Y * 0.02);
     }
 }

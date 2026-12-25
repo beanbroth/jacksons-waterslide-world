@@ -1,6 +1,6 @@
 use super::body::{limb_ring, wrap};
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, chip, cup, drum, hoop, loft, sculpt, round, sides, star, tube, turned};
+use super::kit::{Ring, Sheet, chip, cup, drum, hoop, loft, round, sculpt, sides, star, tube, turned, v};
 use super::shirts::Dye;
 use crate::core::Rgb;
 use crate::core::color::STEEL;
@@ -43,10 +43,6 @@ pub const SHOES: &[Shoe] = &[
     shoe(item("ROCKET BOOTS", 800, &[0xe8263b, 0xffd22e]), rocket),
 ];
 
-fn v(x: f32, y: f32) -> Vec2 {
-    Vec2::new(x, y)
-}
-
 // What the riders behind see all the way down the slide
 fn sole() -> Sheet {
     Sheet::flat(turned(0.0, FLOOR, 0.0, Quat::from_rotation_x(FRAC_PI_2)), 0.008)
@@ -73,8 +69,8 @@ fn foot(b: &mut Builder) {
 
 // The heel closes over a trouser leg, and the instep slopes down from it to five toes
 fn bare(b: &mut Builder, low: f32) {
-    const COLS: usize = 15;
-    loft(b, &limb_ring(), &[(BARE, &[(-0.1, low), (0.008, low + 0.08), (0.008, -0.86), (-0.006, -0.72)])]);
+    const COLS: usize = 20;
+    loft(b, &limb_ring(), &[(BARE, &[(-0.07, low), (0.036, low + 0.08), (0.036, -0.88), (-0.006, -0.74)])]);
     b.paint(BARE);
     let top = |u: f32, v: f32| {
         // How far back, how high and how much of the gaps between the toes
@@ -83,7 +79,7 @@ fn bare(b: &mut Builder, low: f32) {
         let edge = 1.0 - (u * 2.0 - 1.0).abs().powi(7);
         let gap = toes * (1.0 - (u * 5.0 * PI).sin().abs());
         let curve = 0.74 - 0.5 * (u - 0.5).powi(2);
-        Vec3::new((u - 0.5) * (0.97 - 0.07 * toes), low + up * edge * (1.0 - gap * 0.45), curve + back - gap * 0.11)
+        Vec3::new((u - 0.5) * (0.97 - 0.07 * toes), low + up * edge * (1.0 - gap * 0.45), curve + back - gap * 0.09)
     };
     sculpt(b, COLS, 4, &|u, v| {
         let row = (v * 4.0).clamp(0.0, 4.0);

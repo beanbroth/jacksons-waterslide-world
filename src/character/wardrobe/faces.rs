@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{HEAD, Ring, Sheet, arc, bend, heart, loft, plate, round, sides, smooth, star, tube, turned};
+use super::kit::{HEAD, Ring, Sheet, arc, bend, heart, loft, plate, round, sides, smooth, star, tube, turned, v};
 use crate::core::Rgb;
 use crate::core::color::WHITE;
 use crate::render::{Builder, Paint};
@@ -39,10 +39,6 @@ pub const FACES: &[Face] = &[
     (item("PIRATE PATCH", 400, &[0x1b1a20, 0x8a4b2a]), patch),
     (item("ROBOT", 700, &[0x27303d, 0x3dffd0]), robot),
 ];
-
-fn v(x: f32, y: f32) -> Vec2 {
-    Vec2::new(x, y)
-}
 
 fn on() -> Sheet {
     Sheet::head(LIFT)

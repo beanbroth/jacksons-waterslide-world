@@ -1,5 +1,5 @@
 use super::catalog::{Item, item};
-use super::kit::{Ring, Sheet, bend, chip, drum, hoop, loft, plate, sculpt, sides, star, tube, turned};
+use super::kit::{Ring, Sheet, bend, chip, drum, hoop, loft, plate, sculpt, sides, star, tube, turned, v};
 use crate::core::color::{STEEL, WHITE};
 use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
@@ -57,10 +57,6 @@ pub const BACKS: &[Back] = &[
     back(item("ANGEL WINGS", 700, &[0xffffff, 0xffe9a8]), feathers, Hang::Wings),
     back(item("DRAGON WINGS", 1200, &[0xc92a3c, 0x3a1f2b]), dragon, Hang::Wings),
 ];
-
-fn v(x: f32, y: f32) -> Vec2 {
-    Vec2::new(x, y)
-}
 
 // Over the shoulders and down the chest
 pub fn straps(b: &mut Builder) {

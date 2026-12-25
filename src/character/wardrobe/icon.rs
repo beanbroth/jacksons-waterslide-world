@@ -66,7 +66,7 @@ impl Wardrobe {
             let hat = outfit.item(Wear::Hat, HATS.len());
             self.hat(&outfit, head, queue);
             // The ones with holes in look broken on nothing
-            let (middle, reach) = if hat == 0 || HATS[hat].2 == Under::Tucked {
+            let (middle, reach) = if HATS[hat].2 == Under::Tucked {
                 self.hats[hat].bounds
             } else {
                 self.head(&outfit, head, queue);
@@ -105,7 +105,8 @@ impl Wardrobe {
         let item = outfit.item(Wear::Back, BACKS.len());
         let (middle, reach) = self.backs[item].bounds;
         match BACKS[item].hang {
-            Hang::Fixed => (middle, reach, 0.62),
+            // Nothing worn still needs somewhere to look from
+            Hang::Fixed => (middle, reach.max(0.8), 0.62),
             Hang::Cape => (middle + Vec3::new(0.0, 0.92, -0.5), reach, 0.45),
             Hang::Wings => (Vec3::new(0.0, 0.3 + middle.y, -0.8), 1.95, 0.25),
             Hang::Key => (Vec3::new(0.0, 0.1, -0.85), reach * 1.15, 0.7),
