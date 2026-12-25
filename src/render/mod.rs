@@ -10,6 +10,7 @@ mod shadow;
 mod simplify;
 mod slide;
 mod sprites;
+mod thin;
 mod toys;
 
 pub use mesh::{Builder, MeshData, Paint, Slot};

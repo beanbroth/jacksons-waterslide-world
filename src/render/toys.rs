@@ -3,6 +3,7 @@ use super::gl::{attributes, buffer};
 use super::simplify::simplify;
 use super::{Instance, MeshData, Meshes, Queue, mesh::Vertex};
 use glam::{Mat4, Vec3, Vec4};
+use std::ops::Range;
 use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
 
 // Things that look smaller than this, as a share of their distance, are drawn from the rough copy
@@ -15,9 +16,15 @@ const SHADELESS: f32 = 0.3;
 struct Model {
     vao: Option<WebGlVertexArrayObject>,
     indices: i32,
-    first: usize,
-    shown: i32,
-    casters: i32,
+    casters: Range<usize>,
+    shown: Range<usize>,
+}
+
+struct Kept<'a> {
+    instance: &'a Instance,
+    casts: bool,
+    shown: bool,
+    far: bool,
 }
 
 struct Toy {
@@ -50,23 +57,25 @@ impl Toys {
         Self { toys: toys.collect(), instances: gl.create_buffer(), staging: Vec::new() }
     }
 
-    // Keeps what the camera or the shadow map can see, all in one upload. A model's shadow casters go first, so both
-    // passes draw from the same place
+    // Keeps what the camera or the shadow map can see, all in one upload
     pub fn upload(&mut self, gl: &Gl, queue: &Queue, camera: Option<&Sight>, light: Option<&Frustum>) {
         self.staging.clear();
         for (toy, bucket) in self.toys.iter_mut().zip(&queue.buckets) {
             let bounds = toy.bounds;
-            let kept = bucket.iter().filter_map(|instance| {
+            let kept = bucket.iter().map(|instance| {
                 let ball = instance.ball(bounds);
-                let casts = ball.reach > SHADELESS && light.is_some_and(|l| l.sees(ball));
-                let far = camera.is_some_and(|c| c.size(ball) < FAR);
-                (casts || camera.is_none_or(|c| c.sees(ball))).then_some((instance, casts, far))
+                Kept {
+                    instance,
+                    casts: ball.reach > SHADELESS && light.is_some_and(|l| l.sees(ball)),
+                    shown: camera.is_none_or(|c| c.sees(ball)),
+                    far: camera.is_some_and(|c| c.size(ball) < FAR),
+                }
             });
             if let Some(rough) = &mut toy.rough {
-                rough.stage(&mut self.staging, kept.clone().filter(|k| k.2).map(|k| (*k.0, k.1)));
-                toy.fine.stage(&mut self.staging, kept.filter(|k| !k.2).map(|k| (*k.0, k.1)));
+                rough.stage(&mut self.staging, kept.clone().filter(|k| k.far));
+                toy.fine.stage(&mut self.staging, kept.filter(|k| !k.far));
             } else {
-                toy.fine.stage(&mut self.staging, kept.map(|k| (*k.0, k.1)));
+                toy.fine.stage(&mut self.staging, kept);
             }
         }
         gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
@@ -75,17 +84,17 @@ impl Toys {
     }
 
     pub fn draw(&self, gl: &Gl) {
-        self.each(gl, |m| m.shown);
+        self.each(gl, |m| &m.shown);
     }
 
     pub fn cast(&self, gl: &Gl) {
-        self.each(gl, |m| m.casters);
+        self.each(gl, |m| &m.casters);
     }
 
-    fn each(&self, gl: &Gl, count: impl Fn(&Model) -> i32) {
+    fn each(&self, gl: &Gl, which: impl Fn(&Model) -> &Range<usize>) {
         gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
         for model in self.toys.iter().flat_map(|t| std::iter::once(&t.fine).chain(&t.rough)) {
-            model.draw(gl, count(model));
+            model.draw(gl, which(model));
         }
     }
 }
@@ -107,36 +116,31 @@ impl Model {
             gl.vertex_attrib_divisor(at, 1);
         }
         gl.bind_vertex_array(None);
-        Self { vao, indices: mesh.indices.len() as i32, first: 0, shown: 0, casters: 0 }
+        Self { vao, indices: mesh.indices.len() as i32, casters: 0..0, shown: 0..0 }
     }
 
-    // Each instance comes with whether it casts a shadow
-    fn stage(&mut self, staging: &mut Vec<Instance>, instances: impl Iterator<Item = (Instance, bool)>) {
-        self.first = staging.len();
-        let mut casters = self.first;
-        for (instance, casts) in instances {
-            staging.push(instance);
-            if casts {
-                let last = staging.len() - 1;
-                staging.swap(casters, last);
-                casters += 1;
-            }
-        }
-        self.shown = (staging.len() - self.first) as i32;
-        self.casters = (casters - self.first) as i32;
+    // Those only the shadow map sees go first and those only the camera sees last, so each pass draws one run
+    fn stage<'a>(&mut self, staging: &mut Vec<Instance>, kept: impl Iterator<Item = Kept<'a>> + Clone) {
+        let first = staging.len();
+        staging.extend(kept.clone().filter(|k| k.casts && !k.shown).map(|k| *k.instance));
+        let shown = staging.len();
+        staging.extend(kept.clone().filter(|k| k.casts && k.shown).map(|k| *k.instance));
+        self.casters = first..staging.len();
+        staging.extend(kept.filter(|k| !k.casts && k.shown).map(|k| *k.instance));
+        self.shown = shown..staging.len();
     }
 
-    fn draw(&self, gl: &Gl, count: i32) {
-        if count > 0 {
+    fn draw(&self, gl: &Gl, which: &Range<usize>) {
+        if !which.is_empty() {
             gl.bind_vertex_array(self.vao.as_ref());
             // WebGL has no way to start at a later instance, so the attributes move along the buffer
-            let (size, from) = (size_of::<Instance>() as i32, (self.first * size_of::<Instance>()) as i32);
+            let (size, from) = (size_of::<Instance>() as i32, (which.start * size_of::<Instance>()) as i32);
             for row in 0..3 {
                 gl.vertex_attrib_pointer_with_i32(4 + row, 4, Gl::FLOAT, false, size, from + 16 * row as i32);
             }
             gl.vertex_attrib_pointer_with_i32(7, 4, Gl::UNSIGNED_BYTE, true, size, from + 48);
             gl.vertex_attrib_pointer_with_i32(8, 4, Gl::UNSIGNED_BYTE, true, size, from + 52);
-            gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, self.indices, Gl::UNSIGNED_SHORT, 0, count);
+            gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, self.indices, Gl::UNSIGNED_SHORT, 0, which.len() as i32);
         }
     }
 }

@@ -3,10 +3,10 @@ use super::mesh::{MeshData, Vertex, pack};
 use glam::{IVec3, Vec3};
 use std::collections::HashMap;
 
-// Cells across a model that its corners snap together in
-const CELLS: f32 = 12.0;
-// A simpler model has to be at least this much smaller to be worth a second draw
-const WORTH: f32 = 0.6;
+// Cells across a model that its corners snap together in, the finest that is worth it
+const CELLS: [f32; 3] = [12.0, 8.0, 6.0];
+// A simpler model has at most this share of the triangles to be worth a second draw
+const WORTH: f32 = 0.5;
 const SMALL: usize = 240;
 
 // A rougher copy for far away: corners that share a cell become one, and triangles that flattens go. None when the
@@ -15,7 +15,12 @@ pub fn simplify(mesh: &MeshData, bounds: Ball) -> Option<MeshData> {
     if mesh.indices.len() < SMALL {
         return None;
     }
-    let cell = |v: &Vertex| ((Vec3::from(v.pos) - bounds.center) * (CELLS * 0.5 / bounds.reach)).round().as_ivec3();
+    let most = (mesh.indices.len() as f32 * WORTH) as usize;
+    CELLS.iter().map(|&cells| snap(mesh, bounds, cells)).find(|m| (1..=most).contains(&m.indices.len()))
+}
+
+fn snap(mesh: &MeshData, bounds: Ball, cells: f32) -> MeshData {
+    let cell = |v: &Vertex| ((Vec3::from(v.pos) - bounds.center) * (cells * 0.5 / bounds.reach)).round().as_ivec3();
     // The outermost corner stands for its cell, so the outline keeps its size
     let mut corners: HashMap<IVec3, Vec3> = HashMap::new();
     for v in &mesh.verts {
@@ -49,8 +54,7 @@ pub fn simplify(mesh: &MeshData, bounds: Ball) -> Option<MeshData> {
     for (v, normal) in simple.verts.iter_mut().zip(normals) {
         v.normal = pack(normal.normalize_or(Vec3::Y));
     }
-    let few = simple.indices.len() as f32 <= mesh.indices.len() as f32 * WORTH;
-    (few && !simple.indices.is_empty()).then_some(simple)
+    simple
 }
 
 #[cfg(test)]

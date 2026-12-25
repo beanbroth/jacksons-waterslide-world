@@ -1,12 +1,18 @@
 use super::cull::{Ball, Frustum};
 use super::gl::{attributes, buffer};
+use super::thin::thin;
 use super::{SlideChunk, SlideVertex};
+use glam::Vec3;
+use std::ops::Range;
 use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
+
+// Pieces with this many metres between them and the eye are drawn thin
+const FAR: f32 = 70.0;
 
 struct Piece {
     bounds: Ball,
-    from: i32,
-    to: i32,
+    full: Range<i32>,
+    thin: Range<i32>,
 }
 
 // The level's slide in one pair of buffers, so neighbouring chunks in view go in one draw
@@ -23,12 +29,20 @@ impl Slide {
         self.buffers.iter().for_each(|b| gl.delete_buffer(b.as_ref()));
         self.pieces.clear();
         let mut verts: Vec<SlideVertex> = Vec::with_capacity(chunks.iter().map(|c| c.verts.len()).sum());
-        let mut indices: Vec<u32> = Vec::with_capacity(chunks.iter().map(|c| c.indices.len()).sum());
+        let mut indices: Vec<u32> = Vec::with_capacity(chunks.iter().map(|c| c.indices.len() * 3 / 2).sum());
         for chunk in chunks {
-            let (first, from) = (verts.len() as u32, indices.len() as i32);
+            let from = indices.len() as i32;
+            indices.extend(chunk.indices.iter().map(|&i| verts.len() as u32 + i as u32));
             verts.extend_from_slice(&chunk.verts);
-            indices.extend(chunk.indices.iter().map(|&i| first + i as u32));
-            self.pieces.push(Piece { bounds: Ball { center: chunk.center, reach: chunk.reach }, from, to: indices.len() as i32 });
+            let bounds = Ball { center: chunk.center, reach: chunk.reach };
+            self.pieces.push(Piece { bounds, full: from..indices.len() as i32, thin: 0..0 });
+        }
+        let mut first = 0;
+        for (piece, chunk) in self.pieces.iter_mut().zip(chunks) {
+            let from = indices.len() as i32;
+            indices.extend(thin(chunk).into_iter().map(|i| first + i as u32));
+            piece.thin = from..indices.len() as i32;
+            first += chunk.verts.len() as u32;
         }
         self.vao = gl.create_vertex_array();
         gl.bind_vertex_array(self.vao.as_ref());
@@ -44,22 +58,29 @@ impl Slide {
         gl.bind_vertex_array(None);
     }
 
-    pub fn draw(&self, gl: &Gl, seen: &Frustum) {
+    pub fn draw(&self, gl: &Gl, seen: &Frustum, eye: Option<Vec3>) {
         gl.bind_vertex_array(self.vao.as_ref());
-        let (mut from, mut to) = (0, 0);
-        for piece in self.pieces.iter().filter(|p| seen.sees(p.bounds)) {
-            if piece.from != to {
-                run(gl, from, to);
-                from = piece.from;
-            }
-            to = piece.to;
-        }
-        run(gl, from, to);
+        let far = |p: &Piece| eye.is_some_and(|e| p.bounds.center.distance(e) - p.bounds.reach > FAR);
+        let pieces = || self.pieces.iter().filter(|p| seen.sees(p.bounds));
+        runs(gl, pieces().filter(|p| !far(p)).map(|p| &p.full));
+        runs(gl, pieces().filter(|p| far(p)).map(|p| &p.thin));
     }
 }
 
-fn run(gl: &Gl, from: i32, to: i32) {
-    if to > from {
-        gl.draw_elements_with_i32(Gl::TRIANGLES, to - from, Gl::UNSIGNED_INT, from * size_of::<u32>() as i32);
+fn runs<'a>(gl: &Gl, ranges: impl Iterator<Item = &'a Range<i32>>) {
+    let mut run = 0..0;
+    for range in ranges {
+        if range.start != run.end {
+            draw(gl, &run);
+            run.start = range.start;
+        }
+        run.end = range.end;
+    }
+    draw(gl, &run);
+}
+
+fn draw(gl: &Gl, run: &Range<i32>) {
+    if !run.is_empty() {
+        gl.draw_elements_with_i32(Gl::TRIANGLES, run.len() as i32, Gl::UNSIGNED_INT, run.start * size_of::<u32>() as i32);
     }
 }

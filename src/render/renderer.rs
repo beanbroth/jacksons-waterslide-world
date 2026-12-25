@@ -123,7 +123,7 @@ impl Renderer {
             gl.use_program(Some(&programs.toy_depth));
             self.toys.cast(gl);
             gl.use_program(Some(&programs.slide_depth));
-            self.slide.draw(gl, light);
+            self.slide.draw(gl, light, None);
             self.shadow.end(gl);
         }
 
@@ -132,7 +132,7 @@ impl Renderer {
         gl.use_program(Some(&programs.toy));
         self.toys.draw(gl);
         gl.use_program(Some(&programs.slide));
-        self.slide.draw(gl, &camera.frustum);
+        self.slide.draw(gl, &camera.frustum, Some(view.eye));
         gl.bind_vertex_array(self.empty.as_ref());
         gl.use_program(Some(&programs.sea));
         gl.draw_arrays(Gl::TRIANGLES, 0, SEA_VERTICES);
