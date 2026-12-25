@@ -1,10 +1,5 @@
 .logo { display: block; width: var(--logo); height: auto; }
 
-#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3rem; background: radial-gradient(circle at 50% 40%, #a5e2ff, #6cc6f0 45%, #37aef0); --logo: min(88vw, 52rem, 100vh); }
-.loading-bar { width: min(60vw, 28rem); height: 2rem; border-radius: 1rem; background: var(--dark); box-shadow: 0 0 0 0.3rem var(--line), 0 0.4rem 0 0.3rem var(--line); overflow: hidden; }
-.loading-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(var(--yellow) 45%, #ffc22e 45%); transform: translateX(-100%); }
-#sorry { max-width: 34rem; padding: 1.4rem 2rem; border-radius: var(--r-sheet); background: var(--dark); box-shadow: 0 0.5rem 0 var(--line); font-size: 1.8rem; text-align: center; }
-
 /* The wave that covers a change of place: its body is a screen and a half high, foam on top and bottom */
 #wipe { --foam: 7rem; position: fixed; left: 0; right: 0; top: calc(-1 * var(--foam)); height: calc(100% + 2 * var(--foam)); transform: translateY(100%); background: linear-gradient(#59c8ff, #2f9ff0, #59c8ff); will-change: transform; }
 #wipe::before, #wipe::after { content: ''; position: absolute; left: 0; right: 0; height: 4rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V22C20 22 28 4 50 4s28 20 46 20 18-14 34-14 18 12 30 12v18z' fill='%23fff'/%3E%3Cpath d='M0 40V32C20 32 28 15 50 15s28 20 46 20 18-14 34-14 18 11 30 11v8z' fill='%2359c8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 16rem 100%; }

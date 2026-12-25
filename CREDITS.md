@@ -15,7 +15,6 @@ Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creati
 | City Builder Bits: shops, houses and cars | Kay Lousberg (www.kaylousberg.com) | https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | CC0 1.0 |
 | Skyscraper (the Empire State Building) | Poly by Google | https://poly.pizza/m/dIsZyy2FUY- | CC BY 3.0 |
 | Lady Liberty | Anna M | https://poly.pizza/m/ef9Yd09Doxh | CC BY 3.0 |
-| Apartment building | Poly by Google | https://poly.pizza/m/01lqee-dZAr | CC BY 3.0 |
 | Brown Building | J-Toastie | https://poly.pizza/m/fGKIlWGDNH | CC BY 3.0 |
 | Building Red | J-Toastie | https://poly.pizza/m/lbNz2dClar | CC BY 3.0 |
 | Building Green | J-Toastie | https://poly.pizza/m/FmjsfA1eHY | CC BY 3.0 |
