@@ -93,7 +93,7 @@ impl<'a> Slide<'a> {
         self.skin(&mut sheet, from, to);
         let last = self.lane.frames.len() - 1;
         for i in from..to {
-            if i % PANEL == PANEL / 2 && i >= PANEL_END && i + PANEL_END <= last {
+            if self.jointed(i) {
                 self.joint(&mut sheet, i as f32);
             }
         }
@@ -126,6 +126,10 @@ impl<'a> Slide<'a> {
         self.lane.start + s * self.lane.scale
     }
 
+    fn jointed(&self, at: usize) -> bool {
+        at % PANEL == PANEL / 2 && at >= PANEL_END && at + PANEL_END < self.lane.frames.len()
+    }
+
     // Runs of cross sections with the same number of troughs, for the water too so that it lies on the same facets.
     // Dividers start and stop where the floor is still flat, so one frame is in both runs there
     pub fn rows(&self, from: usize, to: usize) -> Vec<Vec<(usize, Frame)>> {
@@ -145,8 +149,10 @@ impl<'a> Slide<'a> {
                 }
                 runs.push(Vec::new());
             } else {
+                // A joint's thin line would sink into a facet that spans it
                 while next < to
                     && next - at < LONGEST_ROW
+                    && !self.jointed(next)
                     && frames[next + 1].lanes == lanes
                     && near(f, &frames[next + 1])
                     && !parting(next + 1)

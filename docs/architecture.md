@@ -13,7 +13,7 @@ it; `bridge.js` copies `Hud` out and passes the events on.
 | Where | What |
 |---|---|
 | `src/core/` | Springs, random numbers, colours, small maths |
-| `src/course/` | The slide as data: `Frame` is one slice across it, `Lane` a run of frames with no forks, `Course` the lanes joined up. `generate.rs` makes a level, `mesh.rs` its geometry |
+| `src/course/` | The slide as data: `Frame` is one slice across it, `Lane` a run of frames with no forks, `Course` the lanes joined up. `generate.rs` makes a level, `mesh.rs` its geometry. `stream.rs` runs the water down it: `Lane::stream` is where it is, `Lane::wet` whether a spot is in it. `water.rs` is its mesh, on the slide's own cross sections |
 | `src/sim/` | Riders on the slide, the crowd's brains, the chase camera |
 | `src/character/` | `rig.rs` the six-part body, `puppet.rs` how it moves, `wardrobe/` what it wears |
 | `src/props/` | Stars and smash stacks |
