@@ -29,7 +29,7 @@ void main() {
     vec4 hills = texture(uNoise, vec2(vFlow.x * 0.11, vFlow.y * 0.024 - uRush.x));
     highp vec2 bent = vFlow + (hills.yz - 0.5) * vec2(1.4, 5.0);
     vec4 net = texture(uNoise, vec2(bent.x * 0.16, bent.y * 0.034 - uRush.y));
-    vec4 fast = texture(uNoise, vec2(bent.x * 0.6, bent.y * 0.031 - uRush.z));
+    vec4 fast = texture(uNoise, vec2(bent.x * 0.5, bent.y * 0.042 - uRush.z));
     vec4 bubbles = texture(uNoise, vec2(bent.x * 0.34, vFlow.y * 0.11 - uRush.y * 3.0));
     float calm = 1.0 - smoothstep(30.0, 140.0, far);
 
@@ -52,14 +52,13 @@ void main() {
 
     // Foam: a solid line at the bank that breaks up into bubbles further in, most where a bend throws the water, and
     // white streaks
-    float reach = 0.75 + crest * 0.9 + froth * 1.5;
-    float bank = cut(0.5, 1.12 - shore / reach + (bubbles.a - 0.55) * 0.55 * smoothstep(0.08, 0.3, shore), 0.03);
-    float inner = 0.0;
+    float reach = 0.5 + crest * 0.9 + froth * 1.5;
+    float bank = cut(0.5, 1.1 - shore / reach + (bubbles.a - 0.6) * 0.7 * smoothstep(0.05, 0.3, shore), 0.03);
     float run = fast.x * 0.62 + net.a * 0.3 + crest * 0.1 + froth * 0.25 + fall * 0.35;
-    float streak = cut(0.72, run, 0.025) * (0.45 + 0.55 * calm);
-    float foam = max(max(bank, inner), streak);
+    float streak = cut(0.75, run, 0.025) * (0.45 + 0.55 * calm);
+    float foam = max(bank, streak);
     vec3 white = uAmbientUp.rgb * 0.95 + uSunColor.rgb * (0.25 + 0.4 * shadow);
-    white = mix(vec3(dot(white, vec3(0.2, 0.6, 0.2))), white, 0.4);
+    white = mix(vec3(dot(white, vec3(0.2, 0.6, 0.2))), white, 0.4) * mix(vec3(0.62, 0.86, 1.1), vec3(1.0), shadow);
     c = mix(c, white, foam * 0.95);
 
     // Sky on it at a glance, and the sun in hard little sparks
