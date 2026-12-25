@@ -6,13 +6,16 @@ use glam::{Mat4, Vec3, Vec4};
 use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
 
 // Things that look smaller than this, as a share of their distance, are drawn from the rough copy
-const FAR: f32 = 0.035;
+const FAR: f32 = 0.04;
 
-// One version of a model with this frame's instances of it
+// Smaller things than this many metres from middle to edge cast no shadow
+const SHADELESS: f32 = 0.3;
+
+// One version of a model and where this frame's instances of it lie in the shared buffer
 struct Model {
     vao: Option<WebGlVertexArrayObject>,
-    instances: Option<WebGlBuffer>,
     indices: i32,
+    first: usize,
     shown: i32,
     casters: i32,
 }
@@ -23,11 +26,10 @@ struct Toy {
     bounds: Ball,
 }
 
-#[derive(Default)]
 pub struct Toys {
     toys: Vec<Toy>,
-    near: Vec<Instance>,
-    far: Vec<Instance>,
+    instances: Option<WebGlBuffer>,
+    staging: Vec<Instance>,
 }
 
 impl Instance {
@@ -45,46 +47,46 @@ impl Toys {
             let bounds = Ball::round(mesh.verts.iter().map(|v| Vec3::from(v.pos)));
             Toy { fine: Model::new(gl, mesh), rough: simplify(mesh, bounds).map(|m| Model::new(gl, &m)), bounds }
         });
-        Self { toys: toys.collect(), ..Self::default() }
+        Self { toys: toys.collect(), instances: gl.create_buffer(), staging: Vec::new() }
     }
 
-    // Keeps what the camera or the shadow map can see. Shadow casters go first, so both passes draw from the start
-    // of one buffer
+    // Keeps what the camera or the shadow map can see, all in one upload. A model's shadow casters go first, so both
+    // passes draw from the same place
     pub fn upload(&mut self, gl: &Gl, queue: &Queue, camera: Option<&Sight>, light: Option<&Frustum>) {
+        self.staging.clear();
         for (toy, bucket) in self.toys.iter_mut().zip(&queue.buckets) {
-            self.near.clear();
-            self.far.clear();
-            let mut casters = 0;
-            for instance in bucket {
-                let ball = instance.ball(toy.bounds);
-                if light.is_some_and(|l| l.sees(ball)) {
-                    self.near.push(*instance);
-                    let last = self.near.len() - 1;
-                    self.near.swap(casters, last);
-                    casters += 1;
-                } else if camera.is_none_or(|c| c.sees(ball)) {
-                    let far = toy.rough.is_some() && camera.is_some_and(|c| c.size(ball) < FAR);
-                    if far { self.far.push(*instance) } else { self.near.push(*instance) }
-                }
-            }
-            toy.fine.fill(gl, &self.near, casters);
+            let bounds = toy.bounds;
+            let kept = bucket.iter().filter_map(|instance| {
+                let ball = instance.ball(bounds);
+                let casts = ball.reach > SHADELESS && light.is_some_and(|l| l.sees(ball));
+                let far = camera.is_some_and(|c| c.size(ball) < FAR);
+                (casts || camera.is_none_or(|c| c.sees(ball))).then_some((instance, casts, far))
+            });
             if let Some(rough) = &mut toy.rough {
-                rough.fill(gl, &self.far, 0);
+                rough.stage(&mut self.staging, kept.clone().filter(|k| k.2).map(|k| (*k.0, k.1)));
+                toy.fine.stage(&mut self.staging, kept.filter(|k| !k.2).map(|k| (*k.0, k.1)));
+            } else {
+                toy.fine.stage(&mut self.staging, kept.map(|k| (*k.0, k.1)));
             }
         }
+        gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
+        // Not STREAM_DRAW: Chrome on Windows then copies the instances again for every draw
+        gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, bytemuck::cast_slice(&self.staging), Gl::STATIC_DRAW);
     }
 
     pub fn draw(&self, gl: &Gl) {
-        for toy in &self.toys {
-            toy.fine.draw(gl, toy.fine.shown);
-            if let Some(rough) = &toy.rough {
-                rough.draw(gl, rough.shown);
-            }
-        }
+        self.each(gl, |m| m.shown);
     }
 
     pub fn cast(&self, gl: &Gl) {
-        self.toys.iter().for_each(|toy| toy.fine.draw(gl, toy.fine.casters));
+        self.each(gl, |m| m.casters);
+    }
+
+    fn each(&self, gl: &Gl, count: impl Fn(&Model) -> i32) {
+        gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
+        for model in self.toys.iter().flat_map(|t| std::iter::once(&t.fine).chain(&t.rough)) {
+            model.draw(gl, count(model));
+        }
     }
 }
 
@@ -100,31 +102,40 @@ impl Model {
             (3, 4, Gl::UNSIGNED_BYTE, true, 20),
         ]);
         buffer(gl, Gl::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&mesh.indices));
-        let instances = gl.create_buffer();
-        gl.bind_buffer(Gl::ARRAY_BUFFER, instances.as_ref());
-        attributes(gl, size_of::<Instance>(), 1, &[
-            (4, 4, Gl::FLOAT, false, 0),
-            (5, 4, Gl::FLOAT, false, 16),
-            (6, 4, Gl::FLOAT, false, 32),
-            (7, 4, Gl::UNSIGNED_BYTE, true, 48),
-            (8, 4, Gl::UNSIGNED_BYTE, true, 52),
-        ]);
+        for at in 4..=8 {
+            gl.enable_vertex_attrib_array(at);
+            gl.vertex_attrib_divisor(at, 1);
+        }
         gl.bind_vertex_array(None);
-        Self { vao, instances, indices: mesh.indices.len() as i32, shown: 0, casters: 0 }
+        Self { vao, indices: mesh.indices.len() as i32, first: 0, shown: 0, casters: 0 }
     }
 
-    fn fill(&mut self, gl: &Gl, instances: &[Instance], casters: usize) {
-        self.shown = instances.len() as i32;
-        self.casters = casters as i32;
-        if !instances.is_empty() {
-            gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
-            gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, bytemuck::cast_slice(instances), Gl::STREAM_DRAW);
+    // Each instance comes with whether it casts a shadow
+    fn stage(&mut self, staging: &mut Vec<Instance>, instances: impl Iterator<Item = (Instance, bool)>) {
+        self.first = staging.len();
+        let mut casters = self.first;
+        for (instance, casts) in instances {
+            staging.push(instance);
+            if casts {
+                let last = staging.len() - 1;
+                staging.swap(casters, last);
+                casters += 1;
+            }
         }
+        self.shown = (staging.len() - self.first) as i32;
+        self.casters = (casters - self.first) as i32;
     }
 
     fn draw(&self, gl: &Gl, count: i32) {
         if count > 0 {
             gl.bind_vertex_array(self.vao.as_ref());
+            // WebGL has no way to start at a later instance, so the attributes move along the buffer
+            let (size, from) = (size_of::<Instance>() as i32, (self.first * size_of::<Instance>()) as i32);
+            for row in 0..3 {
+                gl.vertex_attrib_pointer_with_i32(4 + row, 4, Gl::FLOAT, false, size, from + 16 * row as i32);
+            }
+            gl.vertex_attrib_pointer_with_i32(7, 4, Gl::UNSIGNED_BYTE, true, size, from + 48);
+            gl.vertex_attrib_pointer_with_i32(8, 4, Gl::UNSIGNED_BYTE, true, size, from + 52);
             gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, self.indices, Gl::UNSIGNED_SHORT, 0, count);
         }
     }

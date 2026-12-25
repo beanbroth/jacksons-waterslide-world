@@ -29,7 +29,7 @@ impl Sprites {
         }
         gl.bind_vertex_array(self.vao.as_ref());
         gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
-        gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, bytemuck::cast_slice(sprites), Gl::STREAM_DRAW);
+        gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, bytemuck::cast_slice(sprites), Gl::STATIC_DRAW);
         gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, sprites.len() as i32);
     }
 }
