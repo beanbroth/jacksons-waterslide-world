@@ -21,6 +21,7 @@ Steps run in order:
   cost:3                      count draws, triangles, uploads and the milliseconds of work in a frame, over that many seconds
 
 Options:
+  --intro (stay on the loading screen as a player does, instead of going to the title)
   --size=1280x720   --dpr=1   --touch   --throttle=4 (CPU slowdown)   --url=http://...`;
 
 const args = process.argv.slice(2);
@@ -191,6 +192,7 @@ try {
     if (i > (options.url ? 120 : 40)) throw new Error('The game never became ready: ' + await run('document.readyState + " " + location.href + " " + document.body?.innerText'));
     await sleep(0.2);
   }
+  if (!('intro' in options)) await run('game.show("title")');
   for (const step of steps) {
     const [name, ...rest] = step.split(':');
     if (!ACTIONS[name]) throw new Error(`Unknown step ${step}`);

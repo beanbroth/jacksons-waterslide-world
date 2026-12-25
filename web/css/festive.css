@@ -1,5 +1,5 @@
 /* The menus are always Christmas. The race's HUD keeps the ink of theme.css */
-#title, #wardrobe, #settings, #levels, #pause, #results { --dark: #173a2d; --well: #0e261d; --raise: #2d5f4b; --soft: #c5d8cd; --off: #84a396; }
+#intro, #title, #wardrobe, #settings, #levels, #pause, #results { --dark: #173a2d; --well: #0e261d; --raise: #2d5f4b; --soft: #c5d8cd; --off: #84a396; }
 
 /* Snow lies along the top of a thing: two round ends and a middle that repeats */
 .snowy::before { content: ''; position: absolute; left: -0.7rem; right: -0.7rem; top: calc(-1.1rem * var(--deep, 1)); height: 0; border: solid transparent; border-width: calc(3rem * var(--deep, 1)) calc(4rem * var(--deep, 1)) 0; border-image: url('../art/snow.svg') 30 40 0 / calc(3rem * var(--deep, 1)) calc(4rem * var(--deep, 1)) 0 round; pointer-events: none; }

@@ -25,6 +25,8 @@ const fresh = () => ({
   sounds: 0.8,
   shake: true,
   steered: false,
+  // Has seen what Dash shows on the loading screen
+  greeted: false,
 });
 
 const count = (value, low, high, other) => Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : other;
@@ -53,6 +55,7 @@ function read() {
   save.sounds = count(old.sounds, 0, 1, save.sounds);
   save.shake = old.shake !== false;
   save.steered = old.steered === true;
+  save.greeted = old.greeted === true;
   return save;
 }
 
