@@ -12,7 +12,6 @@ pub mod rides;
 mod script;
 mod shops;
 mod sky;
-pub mod stage;
 mod treats;
 
 pub use fan::Fan;
@@ -21,7 +20,6 @@ pub use pit::Pit;
 
 use super::Scene;
 use crate::render::{MeshId, Meshes};
-use glam::Affine3A;
 use kit::Kit;
 use look::Look;
 
@@ -36,7 +34,6 @@ pub enum Kind {
     Blimp,
     Sleigh,
     Pennant,
-    Tree,
     SmallIsle,
     BeachIsle,
     HillIsle,
@@ -59,9 +56,6 @@ pub enum Kind {
     Stand,
     Crescent,
     Ropes,
-    Deck,
-    DeckSlide,
-    Star,
     COUNT,
 }
 
@@ -92,7 +86,6 @@ const MODELS: [(Make, Body); KINDS] = [
     (|b, _| sky::blimp(b), body(8.4, -4.8, 4.4)),
     (|b, _| sky::sleigh(b), body(36.0, -4.0, 6.0)),
     (|b, _| sky::pennant(b), body(3.6, -6.0, 0.5)),
-    (|b, look| nature::tree(b, Affine3A::IDENTITY, look, 3, true), body(4.5, 0.0, 9.5)),
     (islands::small, body(17.0, -1.0, 15.0)),
     (islands::beach, body(36.0, -1.0, 24.0)),
     (islands::hill, body(46.0, -1.0, 46.0)),
@@ -115,9 +108,6 @@ const MODELS: [(Make, Body); KINDS] = [
     (rides::stand, body(7.0, -1.0, 8.0)),
     (islands::crescent, body(72.0, -1.0, 20.0)),
     (|b, _| rides::ropes(b), body(27.0, -1.0, 1.0)),
-    (stage::deck, body(6.0, -8.0, 8.0)),
-    (stage::slide, body(120.0, -50.0, 6.0)),
-    (|b, _| nature::lucky_star(b), body(1.0, -1.0, 1.0)),
 ];
 
 pub fn shape(kind: Kind) -> Body {

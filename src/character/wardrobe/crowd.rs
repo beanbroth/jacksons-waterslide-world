@@ -1,10 +1,4 @@
-use super::catalog::Item;
-use super::faces::FACES;
-use super::hair::HAIR;
-use super::hats::HATS;
-use super::pants::PANTS;
-use super::shirts::SHIRTS;
-use super::shoes::SHOES;
+use super::catalog::named;
 use super::{Outfit, Wear};
 use crate::core::{Rgb, Rng};
 
@@ -34,10 +28,6 @@ const PALETTES: [[u32; 4]; 10] = [
     [0x12b5c9, 0xff6f5c, 0xffd22e, 0x12889e],
 ];
 
-pub fn named<T>(list: &[T], item: impl Fn(&T) -> &Item, name: &str) -> u8 {
-    list.iter().position(|t| item(t).name == name).unwrap_or(0) as u8
-}
-
 pub fn dress(seed: u32) -> Outfit {
     let mut rng = Rng::new(seed as u64);
     let mut pick = |list: &[&'static str]| list[rng.below(list.len())];
@@ -57,16 +47,16 @@ pub fn dress(seed: u32) -> Outfit {
         let accent = if own.len() < 2 { b } else { own[1] };
         outfit.colors[slot as usize] = [Rgb::hex(main), Rgb::hex(accent)];
     };
-    let face = named(FACES, |f| &f.0, names[0]);
-    wear(Wear::Face, face, FACES[face as usize].0.colors, 0, 0);
-    wear(Wear::Hair, named(HAIR, |h| &h.0, names[1]), &[LOCKS[rng.below(LOCKS.len())]], 0, badge);
+    let (face, item) = named(Wear::Face, names[0]);
+    wear(Wear::Face, face, item.colors, 0, 0);
+    wear(Wear::Hair, named(Wear::Hair, names[1]).0, &[LOCKS[rng.below(LOCKS.len())]], 0, badge);
     // Things that are one colour in every head keep it
-    let hat_item = if hatted { named(HATS, |h| &h.0, names[2]) } else { 0 };
-    let own = matches!(names[2], "RUBBER DUCK" | "TRAFFIC CONE");
-    wear(Wear::Hat, hat_item, if own { HATS[hat_item as usize].0.colors } else { &[] }, hat, badge);
-    wear(Wear::Shirt, named(SHIRTS, |s| &s.item, names[3]), &[], top, trim);
-    wear(Wear::Pants, named(PANTS, |p| &p.item, shorts), &[], legs, hem);
-    wear(Wear::Shoes, named(SHOES, |s| &s.item, shoes), &[], hat, badge);
+    let (on, item) = named(Wear::Hat, if hatted { names[2] } else { "NONE" });
+    let own = matches!(item.name, "RUBBER DUCK" | "TRAFFIC CONE");
+    wear(Wear::Hat, on, if own { item.colors } else { &[] }, hat, badge);
+    wear(Wear::Shirt, named(Wear::Shirt, names[3]).0, &[], top, trim);
+    wear(Wear::Pants, named(Wear::Pants, shorts).0, &[], legs, hem);
+    wear(Wear::Shoes, named(Wear::Shoes, shoes).0, &[], hat, badge);
     wear(Wear::Back, 0, &[], top, trim);
     wear(Wear::Trail, 0, &[0x2fb4ff], 0, 0xffffff);
     outfit.skin = Rgb::hex(SKINS[rng.below(SKINS.len())]);

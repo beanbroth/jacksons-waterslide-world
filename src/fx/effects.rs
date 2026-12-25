@@ -80,9 +80,9 @@ const FLASH: Look = Look {
     grow: (1.0, 0.4),
     ..Look::PLAIN
 };
-const SHOCK: Look = Look {
+pub(super) const SHOCK: Look = Look {
     shape: SpriteShape::Ring,
-    colors: &[WHITE],
+    colors: &[WHITE.alpha(150)],
     size: (1.3, 1.5),
     life: (0.22, 0.28),
     grow: (0.2, 1.0),
@@ -185,8 +185,7 @@ impl Fx {
             let turn = Vec2::from_angle(i as f32 / 14.0 * TAU) * self.rng.range(1.1, 1.5);
             self.jet(at + a * turn.x + b * turn.y, vel);
         }
-        self.shake.kick(Vec3::new(0.035, 0.0, 0.0));
-        self.shake.add(0.2);
+        self.shake.kick(Vec3::new(0.025, 0.0, 0.0));
     }
 
     // One streak of light left behind by a boosted rider
@@ -217,10 +216,10 @@ impl Fx {
 
     // A cartoon wallop: a frame of light, a ring and stars flung out of it
     pub fn wallop(&mut self, at: Vec3, push: Vec3, strength: f32) {
-        let big = 0.7 + strength;
+        let big = 0.5 + 0.7 * strength;
         self.particles.add(&Look { size: (1.6 * big, 1.8 * big), ..FLASH }, at, push, &mut self.rng);
         self.particles.add(&Look { size: (1.3 * big, 1.5 * big), ..SHOCK }, at, push, &mut self.rng);
-        for _ in 0..(4.0 + 12.0 * strength) as usize {
+        for _ in 0..(3.0 + 6.0 * strength) as usize {
             let vel = push + self.rng.ball() * (7.0 + 5.0 * strength) + Vec3::Y * 3.0;
             self.particles.add(&SPARK, at, vel, &mut self.rng);
         }

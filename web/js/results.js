@@ -1,5 +1,5 @@
 import { play } from './audio.js';
-import { button, el, star, write } from './dom.js';
+import { button, el, lights, star, write } from './dom.js';
 import { EVENT, on } from './events.js';
 import { confetti } from './confetti.js';
 import { enter, kick, refuse, wake } from './feel.js';
@@ -41,14 +41,14 @@ export function results(air) {
   });
   answers[0].dataset.main = '';
   const go = act => () => { play('click'); cover(act); };
-  const next = button('play primary', go(() => race(save.level)), 'NEXT SLIDE');
+  const next = button('play primary snowy', go(() => race(level() + 1)), 'NEXT SLIDE');
   next.dataset.main = '';
   const after = el('div', 'after', next,
     el('div', 'row pair', button('menu', go(() => race(level())), icon('restart'), 'REPLAY'), button('menu', go(() => show('title')), icon('home'), 'HOME')));
   const quiz = el('div', 'quiz', heading, sumText, dots, el('div', 'lower', el('div', 'answers', ...answers), el('div', 'said', word, why, after)));
-  const work = el('div', 'panel work', quiz);
-  const root = el('section', 'screen wash results',
-    el('div', 'board', el('div', 'side', banner, el('div', 'panel tallies in-bottom', ...rows)), work),
+  const work = el('div', 'panel work snowy', quiz);
+  const root = el('section', 'screen wash results', lights(),
+    el('div', 'board', el('div', 'side', banner, el('div', 'panel tallies snowy in-bottom', ...rows)), work),
     el('div', 'purse', el('div', 'chip in-top', star(), el('span'))));
   const bank = root.querySelector('.purse .chip'), banked = bank.lastChild;
 
@@ -164,6 +164,7 @@ export function results(air) {
     write(banked, String(save.stars));
     save.stars += total;
     save.level = Math.max(save.level, level() + 1);
+    save.best[level() - 1] = Math.min(save.best[level() - 1] || place, place);
     keep();
 
     const art = sticker(text, 104, paint);

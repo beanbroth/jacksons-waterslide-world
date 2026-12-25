@@ -1,12 +1,11 @@
 use super::catalog::{Item, item};
-use super::kit::{HEAD, Ring, Sheet, arc, bend, heart, loft, plate, round, sides, smooth, star, tube, turned, v};
+use super::kit::{HEAD, LIFT, Ring, Sheet, arc, bend, heart, loft, plate, round, sides, smooth, star, tube, turned, v};
 use crate::core::Rgb;
 use crate::core::color::WHITE;
 use crate::render::{Builder, Paint};
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::FRAC_PI_2;
 
-const LIFT: f32 = 0.012;
 const EYE: (f32, f32) = (0.2, 0.09);
 const EYES: (f32, f32) = (0.085, 0.14);
 const LINE: f32 = 0.062;
@@ -38,6 +37,9 @@ pub const FACES: &[Face] = &[
     (item("STARSTRUCK", 350, &[0x1b1a20, 0xffc21f]), starstruck),
     (item("PIRATE PATCH", 400, &[0x1b1a20, 0x8a4b2a]), patch),
     (item("ROBOT", 700, &[0x27303d, 0x3dffd0]), robot),
+    (item("LASHES", 0, &[0x3a2620, 0xe8747c]), lashes),
+    (item("GAPPY GRIN", 0, &[0x1b1a20]), gappy),
+    (item("WARM SMILE", 0, &[0x1f1a1c]), warm),
 ];
 
 // A face of one colour has the other free for skin, so the head is part of its mesh
@@ -106,6 +108,45 @@ fn wink(b: &mut Builder) {
     eye(b, -1.0);
     line(b, MAIN, &arc(EYE.0, EYE.1 - 0.02, 0.2, -0.075, 3));
     line(b, MAIN, &[v(-0.17, -0.2), v(-0.06, -0.255), v(0.06, -0.25), v(0.15, -0.205), v(0.21, -0.14)]);
+}
+
+fn lashes(b: &mut Builder) {
+    eyes(b);
+    b.paint(MAIN);
+    sides(|s| {
+        on().stroke(b, &smooth(&[v(0.13 * s, 0.215), v(0.22 * s, 0.24), v(0.295 * s, 0.185)]), 0.036);
+        for (from, to) in [((0.262, 0.215), (0.315, 0.275)), ((0.29, 0.175), (0.36, 0.205))] {
+            on().stroke(b, &[v(from.0 * s, from.1), v(to.0 * s, to.1)], 0.03);
+        }
+    });
+    line(b, ACCENT, &arc(0.0, -0.18, 0.34, 0.1, 4));
+    b.paint(Paint::fixed(Rgb::hex(0xff9d92)).gloss(0.1));
+    sides(|s| on().dot(b, 0.36 * s, -0.09, (0.062, 0.042), 10));
+}
+
+fn brows(b: &mut Builder, y: f32, arch: f32) {
+    b.paint(MAIN);
+    sides(|s| on().stroke(b, &smooth(&[v(0.1 * s, y), v(0.21 * s, y + arch), v(0.32 * s, y - 0.01)]), 0.05));
+}
+
+// A front tooth is missing
+fn gappy(b: &mut Builder) {
+    eyes(b);
+    brows(b, 0.3, 0.045);
+    mouth(b, -0.13, 0.5, 0.25);
+    b.paint(PLAIN);
+    for (x, width) in [(-0.125, 0.13), (0.09, 0.2)] {
+        on().over().boxy(b, x, -0.175, width, 0.07);
+    }
+    b.paint(TONGUE);
+    on().over().dot(b, 0.0, -0.315, (0.11, 0.045), 10);
+}
+
+fn warm(b: &mut Builder) {
+    eyes(b);
+    brows(b, 0.3, 0.05);
+    mouth(b, -0.17, 0.4, 0.16);
+    teeth(b, -0.17, 0.34, 0.055);
 }
 
 fn cheeky(b: &mut Builder) {
@@ -179,7 +220,7 @@ fn shades(b: &mut Builder) {
         loft(b, &ring, &[(ACCENT.gloss(0.6), &[(0.03, 0.0), (0.03, 0.06), (0.0, 0.075)]), (gloss, &[(0.0, 0.075), (-0.03, 0.08)])]);
         b.paint(PLAIN);
         b.at(turned(0.225 * s, 0.09, 0.565, Quat::from_rotation_y(0.2 * s)));
-        let shine = [v(-0.12, -0.02), v(-0.05, 0.075), v(0.0, 0.075), v(-0.1, -0.075)].map(|p| p.extend(0.09));
+        let shine = [v(-0.12, -0.02), v(-0.05, 0.075), v(0.0, 0.075), v(-0.1, -0.075)].map(|p| p.extend(0.097));
         b.flat_polygon(&[shine[0], shine[3], shine[2], shine[1]]);
         plate(b.paint(ACCENT.gloss(0.6)).at(turned(0.585 * s, 0.13, 0.17, Quat::IDENTITY)), Vec3::new(0.06, 0.07, 0.62), 0.02);
     });
@@ -276,7 +317,7 @@ fn robot(b: &mut Builder) {
         glow.boxy(b, i as f32 * 0.1, -0.2, 0.055, if i == 0 { 0.17 } else { 0.11 });
     }
     b.paint(MAIN);
-    let spring = bend(Vec3::new(0.0, 0.58, 0.0), Vec3::new(0.0, 0.7, 0.0), Vec3::new(0.0, 0.82, 0.0), (0.035, 0.035), 1);
+    let spring = bend(Vec3::new(0.0, 0.58, 0.0), Vec3::new(0.0, 0.66, 0.0), Vec3::new(0.0, 0.74, 0.0), (0.035, 0.035), 1);
     tube(b, &spring, 6);
-    b.paint(ACCENT.glow(0.7)).move_to(0.0, 0.86, 0.0).ellipsoid(Vec3::splat(0.08), 8);
+    b.paint(ACCENT.glow(0.7)).move_to(0.0, 0.78, 0.0).ellipsoid(Vec3::splat(0.08), 8);
 }

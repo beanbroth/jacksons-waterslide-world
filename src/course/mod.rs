@@ -14,14 +14,15 @@ mod section;
 mod sheet;
 mod stacks;
 mod stream;
+mod water;
 
 pub use frame::Frame;
 pub use furniture::Furniture;
 pub use hole::{Bump, BumpKind, Hole, Restaurant};
+use glam::Vec3;
 pub use rim::Leap;
 #[cfg(test)]
 pub use stream::pour;
-use glam::Vec3;
 
 // Metres between frames
 pub const STEP: f32 = 1.0;
@@ -78,6 +79,7 @@ pub struct Lane {
     pub jump: bool,
 }
 
+// Mirrored by SMASHED in web/js/calls.js and SMASHES in web/js/audio.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PropKind {
     Crate,
@@ -88,6 +90,28 @@ pub enum PropKind {
     Barrel,
     Balloon,
     Present,
+    Cone,
+    TaxiBarrel,
+    Pizza,
+    Pretzel,
+    Bagel,
+    HotDog,
+    Cart,
+    Sign,
+    Hydrant,
+    Bauble,
+    CandyCane,
+    Snowman,
+    Gingerbread,
+    IceCream,
+    Popcorn,
+    Spotlight,
+    Drum,
+    TopHat,
+    Letter,
+    Pumpkin,
+    Leaves,
+    Basket,
     COUNT,
 }
 
@@ -98,6 +122,8 @@ pub struct PropSpot {
     pub yaw: f32,
     pub scale: f32,
     pub spot: Spot,
+    // Which of its kind's colours it has, or which letter it is
+    pub look: usize,
 }
 
 #[derive(Clone, Copy, Debug)]

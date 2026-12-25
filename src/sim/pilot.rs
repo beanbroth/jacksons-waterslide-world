@@ -58,12 +58,12 @@ impl Pilot {
             Mode::Pool | Mode::Fall | Mode::Floor => return Input::default(),
             Mode::Fly => return Input { axis: self.hardest * wave(self.clock * 0.3), drag: 0.0 },
             Mode::Rim => return Input::default(),
-            Mode::Slide => {}
+            Mode::Slide | Mode::Soar => {}
         }
         if self.lane != rider.spot.lane {
             (self.lane, self.path) = (rider.spot.lane, self.rng.unit());
         }
-        if let Some(axis) = self.leap(course, rider) {
+        if let Some(axis) = self.leap(course, rider).filter(|_| rider.mode == Mode::Slide) {
             return Input { axis, drag: 0.0 };
         }
         if self.wait <= 0.0 {

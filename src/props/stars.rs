@@ -9,6 +9,8 @@ use std::f32::consts::TAU;
 // Metres from the player's middle that a star is caught at: a base and some more for every metre a second
 const REACH: f32 = 1.8;
 const REACH_SPEED: f32 = 0.035;
+// And some more on wings, high over them
+const REACH_SOARING: f32 = 1.4;
 const TOUCH: f32 = 0.7;
 const PULL: Tune = Tune::new(3.0, 1.0);
 const LONGEST_PULL: f32 = 0.22;
@@ -25,16 +27,16 @@ const NOTCH: f32 = 0.33;
 
 const SHINE: Look = Look {
     shape: SpriteShape::Ring,
-    colors: &[Rgb::hex(0xfff0a0).alpha(150)],
-    size: (0.8, 0.9),
+    colors: &[Rgb::hex(0xfff0a0).alpha(110)],
+    size: (0.6, 0.7),
     life: (0.25, 0.3),
     grow: (0.2, 1.0),
     ..Look::PLAIN
 };
 const BLOOM: Look = Look {
     shape: SpriteShape::Glow,
-    colors: &[Rgb::hex(0xffd76a).alpha(170)],
-    size: (0.9, 1.0),
+    colors: &[Rgb::hex(0xffd76a).alpha(120)],
+    size: (0.7, 0.8),
     life: (0.18, 0.24),
     grow: (1.0, 0.4),
     ..Look::PLAIN
@@ -85,7 +87,7 @@ impl Stars {
     }
 
     // `pos` is the player's middle
-    pub fn step(&mut self, pos: Vec3, dt: f32, fx: &mut Fx) {
+    pub fn step(&mut self, pos: Vec3, soaring: bool, dt: f32, fx: &mut Fx) {
         if dt <= 0.0 {
             return;
         }
@@ -94,7 +96,7 @@ impl Stars {
         let vel = (pos - self.player) / dt;
         let vel = if vel.length_squared() < 1e4 { vel } else { Vec3::ZERO };
         self.player = pos;
-        let reach = REACH + REACH_SPEED * vel.length();
+        let reach = REACH + REACH_SPEED * vel.length() + if soaring { REACH_SOARING } else { 0.0 };
         for (i, (spot, taken)) in self.spots.iter().zip(&mut self.taken).enumerate() {
             // Against the whole way it moved this frame, so a long frame cannot jump over a star
             let back = (pos - spot.pos).dot(vel) / vel.length_squared().max(1.0);
@@ -125,7 +127,7 @@ impl Stars {
                 let push = vel * 0.92;
                 fx.particles.add(&BLOOM, at, vel, &mut fx.rng);
                 fx.particles.add(&SHINE, at, vel, &mut fx.rng);
-                fx.sparkle(at, push, STAR_GOLD, 0.15 + 0.05 * (*combo).min(10) as f32);
+                fx.sparkle(at, push, STAR_GOLD, 0.02 * (*combo).min(10) as f32);
             }
             true
         });
@@ -222,7 +224,7 @@ mod tests {
             let mut fx = Fx::default();
             let mut t = 0.0;
             while t < 3.0 {
-                stars.step(Vec3::new(0.0, 0.0, -35.0 * t), dt, &mut fx);
+                stars.step(Vec3::new(0.0, 0.0, -35.0 * t), false, dt, &mut fx);
                 t += dt;
             }
             assert_eq!(stars.count, 10);

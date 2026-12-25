@@ -1,6 +1,7 @@
 use super::body::{stack, torso_ring};
 use super::catalog::{Item, item};
-use super::kit::{self, Ring, Sheet, arc, chip, hoop, loft, plate, round, sides, smooth, star, tube, turned, v};
+use super::kit::{self, LIFT, Ring, Sheet, arc, chip, hoop, loft, plate, round, sides, smooth, star, tube, turned, v};
+use super::prints::{dinosaur, jacket, sunny, surfer};
 use super::sleeves::Sleeve;
 use crate::core::Rgb;
 use crate::core::color::{STEEL, WHITE};
@@ -17,7 +18,7 @@ pub const FOLD: Rgb = Rgb::hex(0xc8c8d0);
 pub const SHADOW: Rgb = Rgb::hex(0xa0a0ac);
 
 pub const THIN: f32 = 0.02;
-const FRONT: f32 = 0.48;
+pub const FRONT: f32 = 0.48;
 const HALF: f32 = 0.98;
 
 // The two colours a piece's mesh takes. Skin meshes paint cloth with A and skin with B
@@ -74,31 +75,35 @@ pub const SHIRTS: &[Shirt] = &[
     shirt(item("SUPERHERO", 250, &[0x2450e0, 0xffd22e]), hero, Sleeve::Gloved, Both),
     shirt(item("SKELETON", 300, &[0x23232b, 0xf5f1e2]), skeleton, Sleeve::Bones, Both),
     loose(shirt(item("TUXEDO", 400, &[0x23232b, 0xe8263b]), tuxedo, Sleeve::Long, MainSkin), 0.03),
-    loose(shirt(item("SPACE SUIT", 700, &[0xf4f6fa, 0xff7a1a]), space, Sleeve::Gloved, Both), 0.08),
+    loose(shirt(item("SPACE SUIT", 700, &[0xf4f6fa, 0xff7a1a]), space, Sleeve::Gloved, Both), 0.1),
     loose(shirt(item("KNIGHT", 1000, &[0xaeb9c6, 0x7a2be0]), knight, Sleeve::Plated, Both), 0.07),
+    shirt(item("SHARK SURFER", 0, &[0xe8283a, 0x2456d8]), surfer, Sleeve::Short, AccentSkin),
+    shirt(item("DINO TEE", 0, &[0xffcb2b, 0x3fb54a]), dinosaur, Sleeve::Short, AccentSkin),
+    shirt(item("SUNNY STRIPES", 0, &[0xfff4dc, 0x1fa3a0]), sunny, Sleeve::Striped, Both),
+    loose(shirt(item("NIGHT JACKET", 0, &[0x34353f, 0x1a1a20]), jacket, Sleeve::Long, MainSkin), 0.05),
 ];
 
-fn chest(grow: f32) -> Sheet {
-    Sheet::flat(Affine3A::from_translation(Vec3::Z * (FRONT + grow)), 0.008)
+pub fn chest(grow: f32) -> Sheet {
+    Sheet::flat(Affine3A::from_translation(Vec3::Z * (FRONT + grow)), LIFT)
 }
 
-fn spine(grow: f32) -> Sheet {
-    Sheet::flat(turned(0.0, 0.0, -FRONT - grow, Quat::from_rotation_y(PI)), 0.008)
+pub fn spine(grow: f32) -> Sheet {
+    Sheet::flat(turned(0.0, 0.0, -FRONT - grow, Quat::from_rotation_y(PI)), LIFT)
 }
 
 // The left and right sides of a part `half` wide
 fn flanks(half: f32) -> [Sheet; 2] {
     [FRAC_PI_2, -FRAC_PI_2].map(|turn| {
-        Sheet::flat(turned(half * turn.signum(), 0.0, 0.0, Quat::from_rotation_y(turn)), 0.008)
+        Sheet::flat(turned(half * turn.signum(), 0.0, 0.0, Quat::from_rotation_y(turn)), LIFT)
     })
 }
 
-fn collar(b: &mut Builder, paint: Paint, fat: f32) {
+pub fn collar(b: &mut Builder, paint: Paint, fat: f32) {
     let ring = [(-0.1, 0.95), (0.0, 0.97), (fat, 1.02), (fat * 0.6, 1.02 + fat), (-0.12, 1.0 + fat * 0.8)];
     hoop(b, &Ring::oval(1.16, 0.96, 2.4, 14), &[(paint, &ring)]);
 }
 
-fn hem(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
+pub fn hem(b: &mut Builder, paint: Paint, grow: f32, low: f32, high: f32) {
     hoop(b, &torso_ring(), &[(paint, &[(grow - 0.05, low), (grow, low + 0.02), (grow, high - 0.02), (grow - 0.05, high)])]);
 }
 
@@ -181,7 +186,7 @@ fn vest_top(b: &mut Builder) {
         chip(b.paint(CLOTH).move_to(0.56 * s, 0.7, 0.0), Vec3::new(0.36, 0.66, 1.03), 0.07);
     });
     b.at(Affine3A::IDENTITY).paint(CLOTH.shade(FOLD));
-    hem(b, CLOTH.shade(FOLD), 0.045, 0.34, 0.43);
+    hem(b, CLOTH.shade(FOLD), 0.06, 0.34, 0.43);
 }
 
 fn hoodie(b: &mut Builder) {
@@ -194,7 +199,7 @@ fn hoodie(b: &mut Builder) {
     b.paint(TRIM);
     sides(|s| {
         tube(b, &[(Vec3::new(0.16 * s, 0.98, 0.52), 0.035), (Vec3::new(0.19 * s, 0.76, 0.56), 0.035), (Vec3::new(0.18 * s, 0.48, 0.55), 0.035)], 5);
-        front.stroke(b, &[v(0.62 * s, -0.5), v(0.4 * s, -0.16)], 0.04);
+        front.over().over().stroke(b, &[v(0.62 * s, -0.5), v(0.4 * s, -0.16)], 0.04);
     });
     // The hood lies in folds round the neck and hangs down the back
     b.paint(CLOTH);
@@ -358,7 +363,7 @@ fn sailor(b: &mut Builder) {
     });
     b.at(Affine3A::IDENTITY);
     b.paint(CLOTH);
-    let back = Sheet::flat(turned(0.0, 0.62, -FRONT - 0.09, Quat::from_rotation_y(PI)), 0.008);
+    let back = Sheet::flat(turned(0.0, 0.62, -FRONT - 0.09, Quat::from_rotation_y(PI)), LIFT);
     back.boxy(b, 0.0, -0.27, 1.3, 0.05);
     sides(|s| back.boxy(b, 0.62 * s, 0.03, 0.05, 0.62));
 }
@@ -404,7 +409,7 @@ fn karate(b: &mut Builder) {
 }
 
 fn hero(b: &mut Builder) {
-    stack(b, &torso_ring(), -1.0, &[(TRIM, 0.05, -0.76), (CLOTH.gloss(0.35), THIN, 1.0)]);
+    stack(b, &torso_ring(), -1.0, &[(TRIM, THIN, -0.7), (CLOTH.gloss(0.35), THIN, 1.0)]);
     collar(b, TRIM, 0.04);
     for sheet in [chest(THIN), spine(THIN)] {
         b.paint(TRIM.gloss(0.35));
@@ -425,14 +430,14 @@ fn skeleton(b: &mut Builder) {
     plain(b, CLOTH, THIN);
     b.paint(TRIM.glow(0.12));
     for sheet in [chest(THIN), spine(THIN)] {
-        sheet.stroke(b, &[v(0.0, 0.8), v(0.0, -0.6)], 0.13);
+        sheet.stroke(b, &[v(0.0, 0.8), v(0.0, -0.5)], 0.13);
         for i in 0..4 {
             let (y, wide) = (0.58 - i as f32 * 0.29, 0.66 - (i as f32 - 1.0).abs() * 0.09);
             sides(|s| sheet.stroke(b, &smooth(&[v(0.1 * s, y), v(wide * 0.75 * s, y + 0.03), v(wide * s, y - 0.14)]), 0.1));
         }
-        sides(|s| sheet.over().fan(b, &round(0.27 * s, -0.7, (0.27, 0.17), 12)));
+        sides(|s| sheet.over().fan(b, &round(0.27 * s, -0.56, (0.27, 0.15), 12)));
         b.paint(CLOTH);
-        sides(|s| sheet.over().over().dot(b, 0.27 * s, -0.7, (0.11, 0.07), 8));
+        sides(|s| sheet.over().over().dot(b, 0.27 * s, -0.56, (0.11, 0.06), 8));
         b.paint(TRIM.glow(0.12));
     }
 }
@@ -486,7 +491,7 @@ fn space(b: &mut Builder) {
     b.at(Affine3A::IDENTITY);
     spine(0.09).fan(b, &star(0.0, 0.25, 0.4, 5, 0.52));
     sides(|s| {
-        let hose = arc(0.62 * s, -0.12, 0.3, 0.12, 4).iter().map(|p| (Vec3::new(p.x, p.y, FRONT + 0.11), 0.05)).collect::<Vec<_>>();
+        let hose = arc(0.64 * s, -0.06, 0.3, 0.12, 4).iter().map(|p| (Vec3::new(p.x, p.y, FRONT + 0.11), 0.05)).collect::<Vec<_>>();
         tube(b, &hose, 5);
     });
 }

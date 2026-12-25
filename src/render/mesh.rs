@@ -10,7 +10,7 @@ pub struct Vertex {
     pub normal: [i8; 4],
     // Alpha is the tint slot: 0 fixed, 1 tint A, 2 tint B
     pub color: [u8; 4],
-    // Gloss, glow, and two spare
+    // Gloss, glow, how many prints it lies over, and one spare
     pub look: [u8; 4],
 }
 
@@ -102,12 +102,17 @@ impl Builder {
     }
 
     pub fn vertex(&mut self, pos: Vec3, normal: Vec3) -> u16 {
+        self.print(pos, normal, 0)
+    }
+
+    // A corner of something printed just over another surface, `layer` prints up. Rough copies keep them apart
+    pub fn print(&mut self, pos: Vec3, normal: Vec3, layer: u8) -> u16 {
         let normal = (self.at.matrix3.inverse().transpose() * normal).normalize_or(Vec3::Y);
         self.mesh.verts.push(Vertex {
             pos: self.at.transform_point3(pos).to_array(),
             normal: pack(normal),
             color: self.paint.color.alpha(self.paint.slot as u8).0,
-            look: [(self.paint.gloss * 255.0) as u8, (self.paint.glow * 255.0) as u8, 0, 0],
+            look: [(self.paint.gloss * 255.0) as u8, (self.paint.glow * 255.0) as u8, layer, 0],
         });
         (self.mesh.verts.len() - 1) as u16
     }

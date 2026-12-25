@@ -5,6 +5,7 @@ pub mod events;
 pub mod fx;
 pub mod game;
 pub mod hud;
+pub mod intro;
 pub mod props;
 pub mod render;
 pub mod sim;
@@ -12,6 +13,7 @@ pub mod world;
 
 use crate::character::Act;
 use crate::core::Rgb;
+use crate::course::mesh::Skins;
 use crate::events::{EVENT_FLOATS, Event};
 use crate::game::{Game, Screen};
 use crate::render::{Library, Meshes, Queue, Renderer};
@@ -69,12 +71,17 @@ impl App {
 
     pub fn start(&mut self, level: u32) {
         let slide = self.game.start(level);
-        self.renderer.set_slide(&slide);
+        self.build(&slide);
+    }
+
+    fn build(&mut self, slide: &Skins) {
+        self.renderer.set_slide(slide);
         self.renderer.set_hills(&self.game.world.hills);
         let course = &self.game.course;
         let (lagoon, hole) = if course.hole.is_some() { (0.0, HOLE) } else { (LAGOON, 0.0) };
         self.renderer.set_lagoon(course.pool, lagoon);
         self.renderer.set_hole(course.pool, hole);
+        self.renderer.set_land(&self.game.world.land);
     }
 
     // Called by web/js/quality.js. `shadow` is texels across the shadow map, 0 for none
@@ -83,10 +90,10 @@ impl App {
         self.game.fx.particles.limit = particles;
     }
 
-    // Dash says hello before the title
+    // Dash says hello and shows the game off until another screen opens. `Hud::take` is the scene that is on
     pub fn intro(&mut self) {
-        self.game.screen = Screen::Intro;
-        self.game.turn = 0.0;
+        let slide = self.game.intro();
+        self.build(&slide);
     }
 
     // The wings button
@@ -95,13 +102,11 @@ impl App {
     }
 
     pub fn title(&mut self) {
-        self.game.screen = Screen::Title;
-        self.game.turn = 0.0;
+        self.game.rest(Screen::Title);
     }
 
     pub fn wardrobe(&mut self) {
-        self.game.screen = Screen::Wardrobe;
-        self.game.turn = 0.0;
+        self.game.rest(Screen::Wardrobe);
     }
 
     pub fn pause(&mut self, paused: bool) {
@@ -168,6 +173,13 @@ impl App {
         self.queue.clear();
         let view = self.game.wardrobe.icon(slot, item, Rgb::hex(a), Rgb::hex(b), &mut self.queue);
         self.renderer.thumbnail(&view, &crate::world::Theme::of(1), &self.queue, size)
+    }
+
+    // As `thumbnail`, of Dash. Only for tools/still.mjs
+    pub fn still(&mut self, arm: bool, size: u32) -> Vec<u8> {
+        self.queue.clear();
+        let view = self.game.still(arm, &mut self.queue);
+        self.renderer.thumbnail(&view, &crate::world::home(), &self.queue, size)
     }
 
     pub fn theme(&self) -> String {

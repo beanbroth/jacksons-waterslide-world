@@ -1,6 +1,6 @@
 use super::beasts::{antlers, duck, frog, octopus, shark, unicorn};
 use super::catalog::{Item, item};
-use super::kit::{CLIMB, HEAD, Ring, Sheet, chip, drum, head_ring, hoop, hug, loft, scalp, sculpt, sides, star, tube, turned};
+use super::kit::{CLIMB, HEAD, LIFT, Ring, Sheet, chip, drum, head_ring, hoop, hug, loft, scalp, sculpt, sides, star, tube, turned};
 use crate::core::Rgb;
 use crate::core::color::WHITE;
 use crate::core::{mix, ramp};
@@ -100,13 +100,13 @@ fn snorkel(b: &mut Builder) {
     loft(b, &frame, &[(MAIN.gloss(0.6), &rim), (GLASS, &[(-0.07, 0.12), (-0.09, 0.09)])]);
     b.at(Affine3A::IDENTITY);
     b.paint(WHITES);
-    let glint = Sheet::flat(mask, 0.1);
+    let glint = Sheet::flat(mask, 0.107);
     glint.fan(b, &[Vec2::new(-0.36, -0.04), Vec2::new(-0.3, -0.06), Vec2::new(-0.16, 0.16), Vec2::new(-0.24, 0.16)]);
     b.paint(TRIM.gloss(0.6));
-    let pipe = [(0.42, -0.34, 0.72), (0.66, -0.36, 0.6), (0.84, -0.18, 0.32), (0.86, 0.2, 0.12), (0.82, 0.75, -0.06), (0.76, 1.12, -0.2)];
+    let pipe = [(0.42, -0.34, 0.72), (0.76, -0.38, 0.66), (0.96, -0.18, 0.36), (0.96, 0.2, 0.12), (0.88, 0.75, -0.06), (0.8, 1.12, -0.2)];
     tube(b, &pipe.map(|(x, y, z)| (Vec3::new(x, y, z), 0.085)), 7);
     b.paint(MAIN.gloss(0.6));
-    tube(b, &[(Vec3::new(0.785, 0.98, -0.15), 0.1), (Vec3::new(0.76, 1.13, -0.205), 0.1)], 7);
+    tube(b, &[(Vec3::new(0.83, 0.98, -0.15), 0.1), (Vec3::new(0.8, 1.13, -0.205), 0.1)], 7);
 }
 
 fn swim_cap(b: &mut Builder) {
@@ -116,14 +116,14 @@ fn swim_cap(b: &mut Builder) {
     b.paint(TRIM.gloss(0.8));
     let over = |turn: f32, low: f32| (0..=8).map(move |i| {
         let v = i as f32 / 8.0;
-        let p = scalp(turn, low, v, 0.062 + 0.05 * ramp(0.5, 1.0, v));
+        let p = scalp(turn, low, v, 0.075 + 0.05 * ramp(0.5, 1.0, v));
         Vec2::new(p.z, p.y)
     });
     let path: Vec<Vec2> = over(0.0, 0.2).chain(over(PI, -0.1).rev().skip(1)).collect();
     ribbon(b, 0.3, &path);
     b.surface(24, 1, |u, v| {
         let turn = u * TAU;
-        let p = scalp(turn, edge(turn) + 0.075 * v - 0.004, 0.0, 0.062);
+        let p = scalp(turn, edge(turn) + 0.075 * v - 0.004, 0.0, 0.07);
         (p, Vec3::new(p.x, 0.0, p.z).normalize())
     });
 }
@@ -159,7 +159,7 @@ fn cap(b: &mut Builder, way: f32) {
         gap.fan(b, &hole);
     } else {
         b.paint(TRIM.gloss(0.2));
-        let badge = Sheet::flat(turned(0.0, 0.56, 0.66, Quat::from_rotation_x(-0.42)), 0.005);
+        let badge = Sheet::flat(turned(0.0, 0.56, 0.66, Quat::from_rotation_x(-0.42)), LIFT);
         badge.fan(b, &star(0.0, 0.0, 0.19, 5, 0.5));
     }
 }
@@ -210,8 +210,8 @@ fn straw(b: &mut Builder) {
     let mut dome = shell(LINE + 0.02, 0.52, 0.94, FIT);
     dome[1].0 = FIT + 0.02;
     loft(b, &head_ring(16), &[(CLOTH, &dome)]);
-    let band = [(0.05, 0.3), (0.125, 0.31), (0.125, 0.46), (0.05, 0.47)];
-    loft(b, &head_ring(16), &[(TRIM, &band)]);
+    let band = [(0.05, 0.33), (0.125, 0.34), (0.125, 0.48), (0.05, 0.49)];
+    hoop(b, &head_ring(16), &[(TRIM, &band)]);
 }
 
 fn santa(b: &mut Builder) {
@@ -245,9 +245,9 @@ fn bucket(b: &mut Builder) {
     let wall = [(0.0, 0.38), (-0.17, 1.08), (-0.2, 1.12), (-0.24, 1.12)];
     loft(b, &ring, &[(TRIM, &side), (MAIN, &wall)]);
     b.paint(TRIM);
-    let shape = Sheet::flat(turned(0.0, 0.7, 0.655, Quat::from_rotation_x(-0.236)), 0.012);
+    let shape = Sheet::flat(turned(0.0, 0.7, 0.655, Quat::from_rotation_x(-0.236)), 0.02);
     shape.fan(b, &star(0.0, 0.0, 0.25, 5, 0.55));
-    let shape = Sheet::flat(turned(0.0, 0.7, -0.655, Quat::from_rotation_y(PI) * Quat::from_rotation_x(-0.236)), 0.012);
+    let shape = Sheet::flat(turned(0.0, 0.7, -0.655, Quat::from_rotation_y(PI) * Quat::from_rotation_x(-0.236)), 0.02);
     shape.fan(b, &star(0.0, 0.0, 0.25, 5, 0.55));
     // The handle has flopped down round the back
     let handle: Vec<(Vec3, f32)> = (0..=8).map(|i| {
@@ -324,7 +324,7 @@ fn pirate(b: &mut Builder) {
         let rise = mix(if turn.cos() > 0.0 { 0.78 } else { 0.64 }, 0.24, side);
         base + out * (v * mix(0.16, 0.62, side) + 0.05 * (v * PI).sin()) + Vec3::Y * rise * v
     };
-    let outer = |turn: f32, v: f32| brim(turn, v) + Vec3::new(turn.sin(), -0.3, turn.cos()) * 0.055;
+    let outer = |turn: f32, v: f32| brim(turn, v) + Vec3::new(turn.sin(), -0.3, turn.cos()) * 0.075;
     b.paint(CLOTH);
     sculpt(b, 28, 3, &|u, v| outer(u * TAU, v));
     b.paint(CLOTH.shade(DARK));
@@ -333,7 +333,7 @@ fn pirate(b: &mut Builder) {
     b.surface(28, 2, |u, v| {
         let turn = u * TAU;
         let out = Vec3::new(turn.sin(), 0.0, turn.cos());
-        let (inner, outer) = (brim(turn, 0.98) - out * 0.02, outer(turn, 0.98) + out * 0.02);
+        let (inner, outer) = (brim(turn, 0.98) - out * 0.035, outer(turn, 0.98) + out * 0.035);
         let p = outer.lerp(inner, v) + Vec3::Y * 0.045 * (v * PI).sin();
         (p, (out * (1.0 - v * 2.0) + Vec3::Y * 0.6).normalize())
     });

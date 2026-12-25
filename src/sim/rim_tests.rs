@@ -24,7 +24,7 @@ fn follow(course: &Course, leap: &Leap, x: f32, speed: f32, fps: f32) -> (usize,
         let next = row.iter().find(|s| s.spot.s > eye).unwrap_or(&row[row.len() - 1]);
         let axis = ((next.spot.x - rider.spot.x) * 0.8).clamp(-1.0, 1.0);
         rider.step(&course, Input { axis, drag: 0.0 }, 1.0 / fps, &mut fx);
-        stars.step(rider.pos, 1.0 / fps, &mut fx);
+        stars.step(rider.pos, false, 1.0 / fps, &mut fx);
         air += if rider.mode == Mode::Rim { 1.0 / fps } else { 0.0 };
     }
     (stars.count as usize, row.len(), air)

@@ -1,72 +1,138 @@
-use super::models::{Kind, stage::POT};
-use super::scenery::dress;
-use super::thing::Thing;
-use super::{STAGE, Scene, Theme};
-use crate::core::{Rgb, Rng, color::STAR_GOLD, color::WHITE};
-use glam::Vec3;
+use super::models::{Kind, Models};
+use super::piece::Piece;
+use super::{Ground, Scene, Theme};
+use crate::core::{Rgb, color::WHITE, mix, ramp, wave};
+use crate::render::{Library, Meshes, Queue, Slot, Sprite, SpriteShape, View};
+use glam::{Affine3A, Quat, Vec3};
+use std::f32::consts::FRAC_PI_2;
 
-// Kind, place round the stage, yaw and scale. The camera looks down -z with the character right of the middle on a wide
-// screen, and sees a tenth as far to each side as ahead on a tall one
-const SKY: [(Kind, [f32; 3], f32, f32); 14] = [
-    (Kind::Islet, [-19.0, 3.0, -40.0], 0.6, 1.0),
-    (Kind::Islet, [17.0, 6.5, -44.0], 2.4, 1.1),
-    (Kind::Balloon, [-7.0, 14.0, -66.0], 0.0, 1.2),
-    (Kind::Balloon, [27.0, 13.0, -62.0], 1.0, 1.3),
-    (Kind::Balloon, [40.0, 19.0, -80.0], 2.0, 1.6),
-    (Kind::Balloon, [-46.0, 23.0, -96.0], 0.5, 1.9),
-    (Kind::Cloud, [-24.0, -5.0, -44.0], 0.2, 1.7),
-    (Kind::Cloud, [30.0, -4.0, -50.0], 0.4, 1.9),
-    (Kind::Cloud, [9.0, -9.0, -78.0], 0.0, 2.6),
-    (Kind::Cloud, [-52.0, 9.0, -110.0], -0.2, 3.0),
-    (Kind::Cloud, [62.0, 30.0, -140.0], 0.1, 3.6),
-    (Kind::Cloud, [-14.0, 30.0, -150.0], 0.3, 2.8),
-    (Kind::Blimp, [-70.0, 34.0, -170.0], 1.1, 3.0),
-    (Kind::Bunting, [-13.0, 2.5, -25.0], 1.2, 0.9),
-];
-const SEA: [(Kind, [f32; 2], f32, f32); 12] = [
-    (Kind::WheelStand, [62.0, -122.0], -0.35, 1.45),
-    (Kind::Corkscrew, [-78.0, -128.0], 0.4, 1.35),
-    (Kind::HillIsle, [-34.0, -262.0], 0.6, 1.9),
-    (Kind::BeaconIsle, [118.0, -235.0], 0.3, 1.7),
-    (Kind::BeachIsle, [62.0, -330.0], 2.6, 2.3),
-    (Kind::BeachIsle, [-190.0, -300.0], 1.0, 2.3),
-    (Kind::Swoop, [-140.0, -200.0], 0.9, 1.5),
-    (Kind::Skelter, [18.0, -215.0], 0.3, 1.7),
-    (Kind::Duck, [-78.0, -215.0], 0.7, 5.5),
-    (Kind::Flamingo, [62.0, -225.0], -0.6, 5.5),
-    (Kind::Boat, [-8.0, -330.0], 1.2, 3.2),
-    (Kind::Boat, [160.0, -290.0], -1.0, 3.0),
-];
-const STARS: [[f32; 3]; 2] = [[0.95, 2.4, -1.3], [2.6, 1.3, -0.5]];
+// Where the character stands on the title and wardrobe screens, facing +z, out of sight of any slide
+pub const STAGE: Vec3 = Vec3::new(0.0, 48.0, 4000.0);
 
-// The little deck the character stands on for the title screen and the wardrobe, and what lies behind it
-pub fn build(theme: &Theme, things: &mut Vec<Thing>) {
-    let mut rng = Rng::new(12);
-    things.clear();
-    let mut put = |kind: Kind, at: Vec3, yaw: f32, scale: f32, tint: Option<(Rgb, Rgb)>| {
-        let (a, b) = dress(kind, theme, &mut rng);
-        let (a, b) = tint.unwrap_or((a, b));
-        things.push(Thing::new(kind, STAGE + at, yaw, scale).tint(a, b));
-    };
-    let sea = Vec3::NEG_Y * STAGE.y;
-    put(Kind::Deck, Vec3::ZERO, 0.0, 1.0, None);
-    put(Kind::DeckSlide, Vec3::ZERO, 0.0, 1.0, None);
-    put(Kind::Tree, POT + Vec3::Y * 0.5, 0.8, if theme.scene == Scene::Christmas { 0.26 } else { 0.34 }, None);
-    put(Kind::Duck, Vec3::new(-1.4, 0.13, 0.25), 0.5, 0.17, Some((Rgb::hex(0xffcc26), WHITE)));
-    put(Kind::BeachBall, Vec3::new(1.45, 0.07, -0.2), 0.3, 0.15, None);
-    for at in STARS {
-        put(Kind::Star, at.into(), at[0], 0.26, Some((STAR_GOLD, WHITE)));
+// Where the camera stands and what it looks at, from the stage, and where the tree goes and how big it is. The menu's column takes the left
+// of a wide screen and the bottom of a tall one
+struct Shot {
+    eye: Vec3,
+    target: Vec3,
+    tree: Vec3,
+    grown: f32,
+}
+const WIDE: Shot = Shot { eye: Vec3::new(-1.1, 1.25, 4.9), target: Vec3::new(-1.1, 1.2, 0.0), tree: Vec3::new(2.75, -0.17, -3.1), grown: 0.75 };
+const TALL: Shot = Shot { eye: Vec3::new(0.12, 0.95, 7.2), target: Vec3::new(0.12, 0.04, 0.0), tree: Vec3::new(1.0, -0.17, -2.9), grown: 0.66 };
+// Closer, with room over the head for what Dash says
+const WIDE_HELLO: Shot = Shot { eye: Vec3::new(-0.8, 1.3, 4.5), target: Vec3::new(-0.8, 1.2, 0.0), ..WIDE };
+const TALL_HELLO: Shot = Shot { eye: Vec3::new(0.15, 1.2, 6.4), target: Vec3::new(0.15, 1.45, 0.0), ..TALL };
+const FOV: f32 = 0.75;
+
+const STAR: Vec3 = Vec3::new(0.0, 4.54, 0.0);
+// Turns a second the lights take to go from one half to the other, and the least they glow
+const TWINKLE: f32 = 0.45;
+const DIM: f32 = 0.66;
+// Vertices of one bulb are never further apart than this
+const BULB: f32 = 0.16;
+const HALO: f32 = 0.34;
+const POOL: f32 = 0.45;
+// How far the snow is under the character's feet
+const SNOW: f32 = 0.12;
+const MOON: Vec3 = Vec3::new(17.3, 42.2, -143.0);
+
+// Santa flies past from left to right: metres from the stage at the start and the end, and seconds for that and the rest
+const PASS: [Vec3; 2] = [Vec3::new(-95.0, 22.0, -118.0), Vec3::new(105.0, 46.0, -132.0)];
+const PASS_SECONDS: f32 = 15.0;
+const REST_SECONDS: f32 = 9.0;
+
+pub fn theme() -> Theme {
+    Theme {
+        name: "HOME",
+        scene: Scene::Christmas,
+        sun_direction: Vec3::new(-0.5, 0.55, 0.62).normalize(),
+        sun: Rgb::hex(0xffecd8),
+        sky: Rgb::hex(0x3658c8),
+        horizon: Rgb::hex(0xffbfa0),
+        bounce: Rgb::hex(0xa9b0f0),
+        sea: Rgb::hex(0x55a2ec),
+        shallows: Rgb::hex(0xa4e6f8),
+        cloud: Rgb::hex(0xfff2fa),
+        night: 0.35,
+        snow: 0.5,
+        haze: 0.006,
+        ground: Ground::Sea,
     }
-    for (kind, at, yaw, scale) in SKY {
-        let kind = match (kind, theme.scene) {
-                            _ => kind,
+}
+
+// A snowy rooftop in New York at Christmas
+pub struct Stage {
+    deck: Piece,
+    tree: Piece,
+    skyline: Piece,
+    // By piece, the deck's and the tree's: place, colour and which half it twinkles with
+    bulbs: [Vec<(Vec3, Rgb, bool)>; 2],
+}
+
+// Finds the bulbs in a model by the tint slots only they use
+fn bulbs(piece: &Piece, meshes: &Meshes) -> Vec<(Vec3, Rgb, bool)> {
+    let mut found: Vec<(Vec3, Rgb, bool)> = Vec::new();
+    for v in &meshes.0[piece.model.mesh.0 as usize].verts {
+        let [r, g, b, slot] = v.color;
+        let at = Vec3::from(v.pos);
+        if slot != 0 && !found.iter().any(|f| f.0.distance(at) < BULB) {
+            found.push((at, Rgb([r, g, b, 255]), slot == Slot::A as u8));
+        }
+    }
+    found
+}
+
+impl Stage {
+    pub fn new(library: &Library, meshes: &Meshes) -> Self {
+        let piece = |name| Piece::new(library, name, STAGE, 0.0);
+        let (deck, tree) = (piece("stage_deck"), piece("stage_tree"));
+        Self { deck, tree, skyline: piece("stage_skyline"), bulbs: [bulbs(&deck, meshes), bulbs(&tree, meshes)] }
+    }
+
+    // Sets the scene for a screen `aspect` times as wide as high. Returns the eye, what it looks at and how much it sees
+    pub fn frame(&mut self, aspect: f32, hello: bool, clock: f32) -> (Vec3, Vec3, f32) {
+        let shot = match (aspect > 1.0, hello) {
+            (true, false) => WIDE,
+            (true, true) => WIDE_HELLO,
+            (false, false) => TALL,
+            (false, true) => TALL_HELLO,
         };
-        put(kind, at.into(), yaw, scale, None);
+        self.tree = Piece { pos: STAGE + shot.tree, scale: Vec3::splat(shot.grown), ..self.tree };
+        let drift = Vec3::new(0.12 * wave(clock * 0.05), 0.05 * wave(clock * 0.08), 0.0);
+        (STAGE + shot.eye + drift, STAGE + shot.target, FOV)
     }
-    for (kind, [x, z], yaw, scale) in SEA {
-        put(kind, sea + Vec3::new(x, 0.0, z), yaw, scale, None);
-    }
-    if theme.scene == Scene::Christmas {
-        put(Kind::Sleigh, Vec3::new(4.0, 17.0, -92.0), 0.0, 1.5, None);
+
+    pub fn draw(&self, models: &Models, clock: f32, view: &View, queue: &mut Queue) {
+        let beat = wave(clock * TWINKLE);
+        let lamp = |on: f32| WHITE.scale(mix(DIM, 1.0, ramp(-0.5, 0.5, on)));
+        let (a, b) = (lamp(beat), lamp(-beat));
+        for piece in [self.deck, self.tree, self.skyline] {
+            piece.tint(a, b).draw(clock, view, queue);
+        }
+        let glow = |at: Vec3, size: f32, color: Rgb| Sprite::new(SpriteShape::Glow, at, size, Vec3::ZERO, 0.0, color);
+        for (piece, bulbs) in [self.deck, self.tree].iter().zip(&self.bulbs) {
+            for &(at, color, first) in bulbs {
+                let on = ramp(-0.5, 0.5, if first { beat } else { -beat });
+                let color = color.alpha(mix(20.0, 90.0, on) as u8);
+                let place = piece.pos + at * piece.scale;
+                // Those round the stand light the snow, where an upright halo would be cut off
+                queue.sprites.push(if at.y < 0.0 {
+                    Sprite::flat(SpriteShape::Glow, place.with_y(STAGE.y - SNOW), POOL, Vec3::Y, 0.0, color)
+                } else {
+                    glow(place, HALO, color)
+                });
+            }
+        }
+        let t = clock.rem_euclid(PASS_SECONDS + REST_SECONDS) / PASS_SECONDS;
+        if t < 1.0 {
+            let way = PASS[1] - PASS[0];
+            let at = STAGE + PASS[0] + way * t + Vec3::Y * 2.0 * wave(t * 2.0);
+            let turn = Quat::from_rotation_y(FRAC_PI_2 - 0.2) * Quat::from_rotation_x(-0.16 - 0.12 * wave(t * 2.0 + 0.25));
+            queue.push(models.of(Scene::Christmas)[Kind::Sleigh as usize].far, Affine3A::from_scale_rotation_translation(Vec3::splat(1.5), turn, at), WHITE, WHITE);
+        }
+        queue.sprites.push(glow(STAGE + MOON, 21.0, Rgb::hex(0xffe9b0).alpha(50)));
+        let star = self.tree.pos + STAR * self.tree.scale;
+        let warm = Rgb::hex(0xffc860);
+        queue.sprites.push(glow(star, 1.1 + 0.08 * wave(clock * 0.7), warm.alpha(90)));
     }
 }

@@ -23,8 +23,14 @@ pub enum Act {
     Dance,
     // Turning to look at a new outfit
     Admire,
+    // A big wave hello that goes on and on
+    Hail,
+    // Pointing down at the button in front
+    Point,
     // Up over the rim of the slide, showing off
     Trick,
+    // On wings, like a superhero
+    Soar,
     // Thrown about down the hole, in a heap at the bottom, then sitting there seeing stars
     Flop,
     Sprawl,
@@ -168,7 +174,7 @@ impl Puppet {
     }
 
     fn change(&mut self, act: Act) {
-        if matches!(self.act, Act::Fly | Act::Trick) && act == Act::Belly {
+        if matches!(self.act, Act::Fly | Act::Trick | Act::Soar) && act == Act::Belly {
             self.splat = SPLAT_SECONDS;
             self.squash.kick(SQUASH_KICK, SQUASH);
         }
@@ -205,7 +211,10 @@ impl Puppet {
             Act::Cheer => emotes::cheer(&cue),
             Act::Dance => dances::dance(&cue),
             Act::Admire => emotes::admire(&cue),
+            Act::Hail => emotes::hail(&cue),
+            Act::Point => emotes::point(&cue),
             Act::Trick => moves::trick(&cue),
+            Act::Soar => moves::soar(&cue),
             Act::Flop => falls::flop(&cue),
             Act::Sprawl => falls::sprawl(&cue),
             Act::Dizzy => falls::dizzy(&cue),
@@ -333,8 +342,10 @@ mod tests {
     use super::super::rig::SIZE;
     use super::*;
 
-    const ACTS: [Act; 14] =
-        [Act::Flop, Act::Sprawl, Act::Dizzy, Act::Trick, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire];
+    const ACTS: [Act; 17] = [
+        Act::Trick, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire,
+        Act::Hail, Act::Point, Act::Soar, Act::Flop, Act::Sprawl, Act::Dizzy,
+    ];
 
     // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step
     fn thrash(seed: u32, seconds: f32, check: impl Fn(&Puppet, &Drive)) {

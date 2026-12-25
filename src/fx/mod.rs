@@ -4,22 +4,27 @@ mod ouch;
 mod particles;
 mod rush;
 mod shake;
+mod soar;
 mod spray;
 mod styles;
 mod trail;
+mod wake;
 
 pub use ouch::{Strike, dizzy};
 pub use particles::{Look, Particles};
 pub use shake::Shake;
 
 use crate::core::{Rng, Spring, Tune};
+use crate::course::Course;
 use crate::events::{Event, Events};
 use crate::render::{Queue, View};
+use crate::sim::Rider;
 use finale::Finale;
 use glam::Vec3;
 use rush::Rush;
 use spray::Spray;
 use trail::Trail;
+use wake::Wake;
 
 const STOP_PACE: f32 = 0.08;
 // Between hit stops, or a long row of things to smash would crawl
@@ -37,6 +42,8 @@ pub struct Fx {
     pub strikes: Vec<Strike>,
     // The way the camera looks
     pub looking: Vec3,
+    // The screen's width over its height
+    pub aspect: f32,
     // Seconds of near-frozen time left, after a big hit
     stop: f32,
     stop_rest: f32,
@@ -44,6 +51,7 @@ pub struct Fx {
     pace: Spring,
     trail: Trail,
     spray: Spray,
+    wake: Wake,
     rush: Rush,
     finale: Finale,
 }
@@ -59,12 +67,14 @@ impl Default for Fx {
             rush: Rush::new(&mut rng),
             rng,
             looking: Vec3::NEG_Z,
+            aspect: 1.0,
             stop: 0.0,
             stop_rest: 0.0,
             slow: 0.0,
             pace: Spring::at(1.0),
             trail: Trail::default(),
             spray: Spray::default(),
+            wake: Wake::default(),
             finale: Finale::default(),
         }
     }
@@ -75,6 +85,7 @@ impl Fx {
     pub fn reset(&mut self) {
         self.particles.clear();
         self.spray.clear();
+        self.wake.clear();
         self.stop = 0.0;
         self.slow = 0.0;
         self.pace = Spring::at(1.0);
@@ -114,10 +125,21 @@ impl Fx {
         dt
     }
 
+    // Foam round everyone in the water: the player first, then the rest with whether each is on the slide
+    pub fn wakes<'a>(&mut self, course: &Course, riders: impl Iterator<Item = (&'a Rider, bool)>, dt: f32) {
+        self.wake.step(course, riders, dt);
+    }
+
+    pub fn draw_wakes(&self, course: &Course, queue: &mut Queue) {
+        self.wake.draw(course, &mut queue.foam);
+    }
+
     pub fn draw(&self, view: &View, queue: &mut Queue) {
         self.spray.draw(view, self.particles.drift, queue);
         self.particles.draw(view, queue);
-        self.rush.draw(view, queue);
+        if !self.shake.off {
+            self.rush.draw(view, self.aspect, queue);
+        }
     }
 }
 

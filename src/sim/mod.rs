@@ -5,11 +5,14 @@ mod flight;
 mod pilot;
 mod rider;
 mod rim;
+mod soar;
 mod swivel;
 #[cfg(test)]
 mod fall_tests;
 #[cfg(test)]
 mod rim_tests;
+#[cfg(test)]
+mod soar_tests;
 #[cfg(test)]
 mod tests;
 
@@ -17,7 +20,7 @@ pub use camera::{Camera, aim};
 pub use crowd::{Crowd, RACERS};
 pub use flight::Flight;
 pub use pilot::Pilot;
-pub use rider::{BALL, Mode, Rider};
+pub use rider::{BALL, CRUISE, Mode, Rider};
 pub use swivel::Swivel;
 
 // The player's hand: `axis` is held keys, -1 to 1. `drag` is how far a finger moved since last frame, as a share of the

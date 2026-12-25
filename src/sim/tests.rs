@@ -74,14 +74,23 @@ enum Hand {
 const HANDS: [Hand; 5] = [Hand::Still, Hand::Left, Hand::Right, Hand::Wild, Hand::Finger];
 
 // Seconds to the pool. Fails on any jump the rider's speed does not explain
-fn run(course: &Course, hand: Hand, fps: f32) -> f32 {
+// `wings` are put on again whenever they can be, at any moment
+fn run(course: &Course, hand: Hand, fps: f32, wings: bool) -> f32 {
     let mut rider = Rider::new(course, Spot { lane: 0, s: 4.0, x: 0.0 });
     rider.player = true;
     let (mut fx, mut rng) = (Fx::default(), Rng::new(course.level as u64 + fps as u64));
     // As the game splits a frame
     let dt = 1.0 / fps / (1.0 / fps / SUBSTEP).ceil();
-    let (mut time, mut turn, mut input) = (0.0, 0.0, Input::default());
+    let (mut time, mut turn, mut input, mut gone) = (0.0, 0.0, Input::default(), 0.0);
+    let (mut wait, mut flights) = (rng.range(0.0, 12.0), 0);
     while !rider.mode.past() {
+        if wings && rider.soar <= 0.0 {
+            wait -= dt;
+        }
+        if wait < 0.0 && rider.can_soar(course) {
+            rider.soar(course, &mut fx);
+            (wait, flights) = (rng.range(0.0, 6.0), flights + 1);
+        }
         turn -= dt;
         if turn <= 0.0 {
             turn = rng.range(0.1, 0.8);
@@ -103,9 +112,19 @@ fn run(course: &Course, hand: Hand, fps: f32) -> f32 {
             let edge = course.frame(rider.spot).half_width();
             assert!(rider.spot.x.abs() < edge, "level {} {hand:?}: over the rim at {:?}", course.level, rider.spot);
         }
+        if rider.mode == Mode::Soar {
+            let f = course.frame(rider.spot);
+            let (aside, high) = ((rider.pos - f.pos).dot(f.right).abs(), (rider.pos - f.pos).dot(f.up));
+            let over = rider.wings.is_some_and(|w| w.over_gap().is_some());
+            let what = format!("level {} {hand:?} {fps} fps: {high:.1} m up and {aside:.1} m aside at {:?}", course.level, rider.spot);
+            assert!(rider.distance(course) > gone - 0.5, "{what} going backwards");
+            assert!(over || (0.4..9.0).contains(&high) && aside < f.half_width() + 1.0, "{what}");
+        }
+        gone = rider.distance(course);
         time += dt;
         assert!(time < 120.0, "level {} {hand:?} {fps} fps: stuck at {:?} {:?}", course.level, rider.spot, rider.mode);
     }
+    assert!(!wings || flights > 0, "level {} never flew", course.level);
     time
 }
 
@@ -114,13 +133,24 @@ fn every_hand_reaches_the_pool() {
     let courses = std::iter::once(forked()).chain((1..=12).chain([20, 30, 40]).map(generate::generate));
     for course in courses {
         for hand in HANDS {
-            let times = [30.0, 120.0].map(|fps| run(&course, hand, fps));
+            let times = [30.0, 120.0].map(|fps| run(&course, hand, fps, false));
             println!("level {} {hand:?} {:.0} m {times:.1?}", course.level, course.length);
             for time in times {
                 // The test course is a short one
                 let least = if course.level > 0 { 45.0 } else { 20.0 };
                 assert!((least..85.0).contains(&time), "level {} {hand:?} took {time:.1} s over {:.0} m", course.level, course.length);
             }
+        }
+    }
+}
+
+#[test]
+fn wings_take_every_hand_to_the_pool() {
+    let courses = std::iter::once(forked()).chain((1..=20).chain([25, 30, 40]).map(generate::generate));
+    for course in courses {
+        for hand in HANDS {
+            let times = [30.0, 60.0, 90.0, 144.0].map(|fps| run(&course, hand, fps, true));
+            println!("level {} {hand:?} {:.0} m on wings {times:.1?}", course.level, course.length);
         }
     }
 }
@@ -249,18 +279,18 @@ fn the_crowd_races() {
             crowd.step(&course, &mut player, dt, &mut fx);
             fx.step(dt);
             last.resize(crowd.riders().count(), (Vec3::ZERO, Vec3::ZERO, f32::MIN));
-            for ((rider, parked), last) in crowd.riders().zip(&mut last) {
+            for ((rider, there), last) in crowd.riders().zip(&mut last) {
                 let at = rider.distance(&course);
-                let fresh = parked || at - last.2 > 60.0;
+                let fresh = !there || at - last.2 > 60.0;
                 let off = (rider.pos - last.0 - rider.vel * dt).length().min((rider.pos - last.0 - last.1 * dt).length());
                 let loose = matches!(rider.mode, Mode::Fall | Mode::Floor);
                 assert!(off < POP || fresh || loose, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
                 *last = (rider.pos, rider.vel, at);
             }
-            for (rider, _) in crowd.riders().filter(|(r, parked)| !parked && r.mode == Mode::Slide) {
+            for (rider, _) in crowd.riders().filter(|(r, there)| *there && r.mode == Mode::Slide) {
                 (wet, slid) = (wet + rider.wet, slid + 1.0);
             }
-            flying = flying.max(crowd.riders().filter(|(r, parked)| !parked && r.mode == Mode::Fly && r.pos.distance(player.pos) < 25.0).count());
+            flying = flying.max(crowd.riders().filter(|(r, there)| *there && r.mode == Mode::Fly && r.pos.distance(player.pos) < 25.0).count());
             let view = camera.follow(&course, &player, 1.78, time, &Default::default(), dt);
             if let Some(last) = eye {
                 let step = view.eye.distance(last);

@@ -28,6 +28,8 @@ const FORM_FADE: f32 = 0.05;
 const FORM_LEAD: f32 = 9.0;
 // Metres down the first lane and share of its half width
 const START: [(f32, f32); RIVALS] = [(8.0, -0.55), (7.0, 0.55), (4.5, -0.42), (3.5, 0.44), (0.8, -0.2)];
+// Metres ahead of someone and to their right, for a group picture
+const BUNCH: [(f32, f32); RIVALS] = [(5.0, -2.0), (3.0, 2.1), (-3.5, -1.5), (-5.0, 1.8), (9.0, 0.4)];
 // Share of the rows of stars over the rim that a rival rides
 const DARING: f32 = 0.3;
 const CHASE: f32 = 0.012;
@@ -245,6 +247,18 @@ impl Crowd {
         self.rank(course, player);
     }
 
+    // Brings the rivals round `spot`, `lead` metres further on, all going
+    pub fn gather(&mut self, course: &Course, spot: Spot, lead: f32) {
+        for (o, (along, across)) in self.others.iter_mut().filter(|o| o.role == Role::Rival).zip(BUNCH) {
+            let s = (spot.s + along + lead).max(0.0);
+            let half = course.frame(Spot { s, ..spot }).half_width();
+            let twist = o.rider.twist;
+            o.rider = Rider::new(course, Spot { s, x: (spot.x + across).clamp(-half * 0.7, half * 0.7), ..spot });
+            (o.rider.twist, o.rider.speed) = (twist, CRUISE);
+            (o.down, o.rest, o.far) = (0.0, REST, true);
+        }
+    }
+
     // Steering for the player when nobody is at the controls
     pub fn autopilot(&mut self, course: &Course, player: &Rider, dt: f32) -> Input {
         let others = self.near.get(1..).unwrap_or(&[]);
@@ -390,6 +404,11 @@ impl Crowd {
         out.extend(self.others.iter().filter(near).map(|o| (o.rider.pos, o.rider.vel)));
     }
 
+    // Everyone, with whether each is on the slide
+    pub fn riders(&self) -> impl Iterator<Item = (&Rider, bool)> {
+        self.others.iter().map(|o| (&o.rider, !o.parked))
+    }
+
     // Moves the bodies, once a frame
     pub fn pose(&mut self, eye: Vec3, dt: f32) {
         for o in self.others.iter_mut().filter(|o| !o.parked) {
@@ -503,9 +522,5 @@ impl Crowd {
         for (i, o) in self.others.iter_mut().enumerate() {
             o.rider = Rider::new(course, Spot { s: player.spot.s - 3.0 * (i + 1) as f32, x: (i as f32 - 2.0) * 0.8, ..player.spot });
         }
-    }
-
-    pub fn riders(&self) -> impl Iterator<Item = (&Rider, bool)> {
-        self.others.iter().map(|o| (&o.rider, o.parked))
     }
 }

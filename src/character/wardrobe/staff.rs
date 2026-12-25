@@ -1,10 +1,5 @@
-use super::crowd::{SKINS, named};
-use super::faces::FACES;
-use super::hair::HAIR;
-use super::hats::HATS;
-use super::pants::PANTS;
-use super::shirts::SHIRTS;
-use super::shoes::SHOES;
+use super::catalog::named;
+use super::crowd::SKINS;
 use super::{Outfit, Wear};
 use crate::core::Rgb;
 
@@ -36,18 +31,10 @@ pub fn dress(job: Job, seed: u32) -> Outfit {
         Job::Crew => CREW,
         Job::Mate => MATE,
     };
-    let find: [fn(&str) -> u8; 6] = [
-        |n| named(FACES, |f| &f.0, n),
-        |n| named(HAIR, |h| &h.0, n),
-        |n| named(HATS, |h| &h.0, n),
-        |n| named(SHIRTS, |s| &s.item, n),
-        |n| named(PANTS, |p| &p.item, n),
-        |n| named(SHOES, |s| &s.item, n),
-    ];
     let slots = [Wear::Face, Wear::Hair, Wear::Hat, Wear::Shirt, Wear::Pants, Wear::Shoes];
     let mut outfit = Outfit::default();
-    for (slot, (find, (name, a, b))) in slots.into_iter().zip(find.into_iter().zip(uniform)) {
-        outfit.items[slot as usize] = find(name);
+    for (slot, (name, a, b)) in slots.into_iter().zip(uniform) {
+        outfit.items[slot as usize] = named(slot, name).0;
         outfit.colors[slot as usize] = [Rgb::hex(a), Rgb::hex(b)];
     }
     outfit.items[Wear::Back as usize] = 0;

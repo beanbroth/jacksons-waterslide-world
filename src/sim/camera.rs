@@ -22,6 +22,9 @@ const WIDE: f32 = 1.78;
 const FOLLOW: f32 = 0.6;
 const FOLLOW_NARROW: f32 = 0.9;
 const AHEAD: f32 = 24.0;
+// On wings it looks further ahead, from further back
+const SOAR_AHEAD: f32 = 46.0;
+const SOAR_BACK: f32 = 1.08;
 // Share of a jump over the rim that the camera goes up with
 const RISE: f32 = 0.6;
 // How far the view turns from the rider's way to the road ahead
@@ -48,6 +51,8 @@ const DUCK: f32 = 18.0;
 const DUCK_HIGH: f32 = 4.5;
 const DUCK_WIDE: f32 = 0.45;
 const RUSH: f32 = 0.012;
+// Share the view widens by at top speed
+const WIDEN: f32 = 0.12;
 const ROLL: f32 = 0.09;
 
 const ANCHOR: Tune = Tune::new(1.7, 1.0);
@@ -142,17 +147,21 @@ impl Camera {
 
     // Where the road goes, a second ahead. Off the end of a ramp it is the landing
     fn road(course: &Course, rider: &Rider) -> Vec3 {
+        if let Some(to) = rider.wings.as_ref().and_then(|w| w.over_gap()) {
+            return to;
+        }
         if let Some(flight) = &rider.flight {
             return flight.to + rider.along * AHEAD * 0.4 * flight.share();
         }
-        match course.advance(rider.spot, AHEAD) {
+        let ahead = if rider.mode == Mode::Soar { SOAR_AHEAD } else { AHEAD };
+        match course.advance(rider.spot, ahead) {
             Step::On(spot) => {
                 let f = course.frame(spot);
                 f.pos + f.right * spot.x * 0.3
             }
             Step::Off { lane } => {
                 let l = &course.lanes[lane];
-                let over = rider.spot.s + AHEAD - l.len();
+                let over = rider.spot.s + ahead - l.len();
                 let next = l.exits.first().map_or(course.pool, |e| course.lanes[e.lane].frame(0.0).pos);
                 let end = l.frame(l.len()).pos;
                 end + (next - end).normalize_or(Vec3::NEG_Z) * over
@@ -182,6 +191,7 @@ impl Camera {
                 let over = (rider.pos - rider.ground).dot(f.up);
                 (moved.project_onto_normalized(rider.along), f.pos + f.right * rider.spot.x * mix(FOLLOW, FOLLOW_NARROW, narrow) + f.up * over * RISE)
             }
+            Mode::Soar => (moved.project_onto_normalized(rider.along), rider.pos),
             Mode::Fly => (moved * Vec3::new(1.0, 0.7, 1.0), rider.pos),
             Mode::Pool => (moved * Vec3::new(1.0, 0.0, 1.0), Vec3::new(rider.pos.x, course.pool.y + 0.5, rider.pos.z)),
             Mode::Fall => (moved * Vec3::new(0.4, 0.9, 0.4), rider.pos),
@@ -189,8 +199,8 @@ impl Camera {
         };
 
         let (offset, look) = match rider.mode {
-            Mode::Slide | Mode::Rim => {
-                let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.2));
+            Mode::Slide | Mode::Rim | Mode::Soar => {
+                let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.12)) * if rider.mode == Mode::Soar { SOAR_BACK } else { 1.0 };
                 let slope = rider.along.y.clamp(-0.6, 0.1);
                 let road = level(Self::road(course, rider) - target).normalize_or(ahead);
                 // Back along the bend, not straight back over its rim
@@ -238,12 +248,12 @@ impl Camera {
         if self.was == Mode::Fly && rider.mode == Mode::Slide {
             self.thump.kick(-0.3 - 0.4 * rider.impact, THUMP);
         }
-        if self.was == Mode::Rim && rider.mode == Mode::Slide {
+        if matches!(self.was, Mode::Rim | Mode::Soar) && rider.mode == Mode::Slide {
             self.thump.kick(-0.3 * rider.impact, THUMP);
         }
         self.was = rider.mode;
         let thump = self.thump.step(0.0, THUMP, dt);
-        let tall = self.fov.step(tall * (1.0 + (rush * RUSH).clamp(-0.05, 0.16)), ZOOM, dt);
+        let tall = self.fov.step(tall * (1.0 + WIDEN * shake.rush()), ZOOM, dt);
         let turn = (rider.bend * rider.speed * rider.speed * 0.005).clamp(-ROLL, ROLL);
         let roll = self.roll.step(turn, TILT, dt);
 

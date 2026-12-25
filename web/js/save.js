@@ -8,7 +8,10 @@ const STARTER = [0, 1, 0, 0, 0, 0, 0, 0];
 const fresh = () => ({
   version: VERSION,
   stars: GIFT,
+  // The furthest level reached
   level: 1,
+  // The best place in each level from the first, 0 or a hole for none
+  best: [],
   // 'slot:item' for each bought
   owned: [],
   worn: [...STARTER],
@@ -38,6 +41,7 @@ function read() {
   if (old?.version !== VERSION) return save;
   save.stars = Math.floor(count(old.stars, 0, 1e9, save.stars));
   save.level = Math.floor(count(old.level, 1, 1e6, save.level));
+  if (Array.isArray(old.best)) save.best = old.best.slice(0, save.level).map(place => Number.isInteger(place) ? count(place, 0, 6, 0) : 0);
   if (Array.isArray(old.owned)) save.owned = old.owned.filter(key => /^\d+:\d+$/.test(key));
   if (Array.isArray(old.worn)) save.worn = save.worn.map((item, slot) => Number.isInteger(old.worn[slot]) && old.worn[slot] >= 0 ? old.worn[slot] : item);
   for (const [key, pair] of Object.entries(old.paints ?? {}))
