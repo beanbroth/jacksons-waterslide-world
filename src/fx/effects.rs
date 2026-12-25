@@ -190,8 +190,9 @@ impl Fx {
             let ring = Look { size: (1.0, 1.2), life: (0.25, 0.3), ..SHOCK };
             self.particles.flat(&ring, ahead, at, vel * (0.98 - 0.14 * i as f32), &mut self.rng);
         }
-        for i in 0..34 {
-            let turn = Vec2::from_angle(i as f32 / 34.0 * TAU) * self.rng.range(0.5, 1.1);
+        for i in 0..28 {
+            // Wide of the rider, who stays in view through it
+            let turn = Vec2::from_angle(i as f32 / 28.0 * TAU) * self.rng.range(1.1, 1.5);
             self.jet(at + a * turn.x + b * turn.y, vel);
         }
         self.shake.kick(Vec3::new(0.035, 0.0, 0.0));
