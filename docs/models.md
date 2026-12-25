@@ -22,7 +22,10 @@ art/models/<set>/recipe.json + the source files  ->  bash tools/pack.sh <set>  -
 | `turn` | Degrees about the up axis, so that it faces +z in the game |
 | `triangles` | The most it may have, 2000 unless set. Thinned by Blender |
 | `smooth` | Edges sharper than this many degrees stay hard, 35 unless set |
+| `puffy` | `true` for a model with bevels: its big faces stay flat and its bevels round. Set `smooth` to 60 with it |
 | `paint` | By material name, by `#rrggbb` as the tool prints it, or `*` for all: `color`, `slot` (`A` or `B` takes a tint in the game), `gloss` 0 to 1, `glow` 0 to 1 |
+
+A script can set `slot`, `gloss` and `glow` on its materials as custom properties instead of `paint`.
 
 3. Run the tool and look at the sheet it draws in `shots/`. Textures become flat colours, one a face.
 4. A new set goes in `PACKS` in `web/js/models.js`.
