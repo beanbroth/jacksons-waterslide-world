@@ -108,13 +108,14 @@ fn run(course: &Course, hand: Hand, fps: f32) -> f32 {
 
 #[test]
 fn every_hand_reaches_the_pool() {
-    let courses = std::iter::once(forked()).chain([1, 2, 3, 5, 8, 13, 30].map(generate::generate));
+    let courses = std::iter::once(forked()).chain((1..=12).chain([20, 30, 40]).map(generate::generate));
     for course in courses {
         for hand in HANDS {
             let times = [30.0, 120.0].map(|fps| run(&course, hand, fps));
             for time in times {
-                let least = 40f32.min(course.length / 32.0);
-                assert!((least..95.0).contains(&time), "level {} {hand:?} took {time:.1} s over {:.0} m", course.level, course.length);
+                // The test course is a short one
+                let least = if course.level > 0 { 45.0 } else { 20.0 };
+                assert!((least..85.0).contains(&time), "level {} {hand:?} took {time:.1} s over {:.0} m", course.level, course.length);
             }
             println!("level {} {hand:?} {:.0} m: {times:.1?}", course.level, course.length);
         }

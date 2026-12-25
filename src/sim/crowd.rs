@@ -18,7 +18,7 @@ pub const RACERS: usize = RIVALS + 1;
 
 // Metres ahead of the player each rival likes to be, early in the race and by its end
 const EARLY: [f32; RIVALS] = [20.0, 13.0, 6.0, -14.0, -20.0];
-const LATE: [f32; RIVALS] = [2.0, -7.0, -13.0, -20.0, -26.0];
+const LATE: [f32; RIVALS] = [-1.0, -9.0, -14.0, -20.0, -26.0];
 const LUCK: f32 = 7.0;
 // How a bump and a neat move change the player's form, and the metres it is worth against the rivals
 const CLUMSY: f32 = 0.3;

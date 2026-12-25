@@ -19,7 +19,8 @@ const GET_GOING: f32 = 5.0;
 const RAMP: f32 = 34.0;
 const RAMP_SLOPE: f32 = 0.12;
 const BOOST: f32 = 40.0;
-const BOOST_REACH: f32 = 2.0;
+// Half a booster pad's length and width, and a little grace across
+const PAD: [f32; 2] = [2.2, 1.8];
 const BOOST_REST: f32 = 0.6;
 // Across it
 const GRAVITY: f32 = 22.0;
@@ -237,11 +238,13 @@ impl Rider {
         let by = self.speed * dt / track.length().clamp(0.7, 1.5);
         let x = self.spot.x + (self.drift * dt + pulled) * lean + slip * (after.flat - before.flat) / (ahead + behind) * by;
         let held = x.clamp(low.min(high), high.max(low));
-        let mut side = here.across * (self.drift + pulled / dt);
+        // Up a curved wall the ball goes round a smaller circle than the surface under it
+        let inner = if lean < 0.999 { (1.0 - (BALL + self.lift) / f.radius).max(0.0) } else { 1.0 };
+        let mut side = here.across * (self.drift + pulled / dt) * inner;
         if held != x {
             self.pull = 0.0;
             self.drift = (held - self.spot.x) / dt;
-            side = f.right * self.drift;
+            side = f.right * self.drift * inner;
         }
         self.spot.x = held;
         let vel = track / dt * by + side;
@@ -290,7 +293,7 @@ impl Rider {
             return;
         }
         let s = self.spot;
-        let on = |b: &Spot| b.lane == s.lane && (b.s - s.s).abs() < BOOST_REACH && (b.x - s.x).abs() < BOOST_REACH;
+        let on = |b: &Spot| b.lane == s.lane && (b.s - s.s).abs() < PAD[0] && (b.x - s.x).abs() < PAD[1];
         if course.boosts.iter().any(on) {
             self.speed = self.speed.max(BOOST * self.pace.clamp(0.7, 1.0));
             self.boost_rest = BOOST_REST;
