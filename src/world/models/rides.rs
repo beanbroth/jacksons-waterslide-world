@@ -1,8 +1,8 @@
-use super::kit::{ball, gores, rod, sheet, slab, spot};
+use super::kit::{Kit, ball, gores, rod, sheet, slab, spot};
 use super::look::{Look, glowing, shiny};
 use super::nature::{bead, star};
 use crate::core::Rgb;
-use crate::render::{Builder, Paint};
+use crate::render::Paint;
 use crate::world::Scene;
 use glam::{Affine3A, Vec3};
 use std::f32::consts::{PI, TAU};
@@ -11,12 +11,12 @@ const WHITE: Paint = shiny(0xffffff);
 const STEEL: Paint = Paint::fixed(Rgb::hex(0xa3abb5)).gloss(0.6);
 const LEAN: f32 = 8.0;
 
-fn chute(b: &mut Builder, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
+fn chute(b: &mut Kit, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
     pipe(b, Paint::A.gloss(0.8), 5, count, wide, path);
 }
 
 // A half pipe along a path, seen from both sides, with white lips
-pub fn pipe(b: &mut Builder, paint: Paint, across: usize, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
+pub fn pipe(b: &mut Kit, paint: Paint, across: usize, count: usize, wide: f32, path: impl Fn(f32) -> Vec3) {
     // It leans into its bends
     let slice = |v: f32| {
         const E: f32 = 0.004;
@@ -34,6 +34,7 @@ pub fn pipe(b: &mut Builder, paint: Paint, across: usize, count: usize, wide: f3
         let out = right * turn.sin() - up * turn.cos();
         (middle + out * wide, out)
     };
+    let (across, count) = if b.far { (3, count / 2) } else { (across, count) };
     b.at(Affine3A::IDENTITY).paint(paint).surface(across, count, |u, v| {
         let (p, out) = at(u, v);
         (p, -out)
@@ -48,23 +49,23 @@ pub fn pipe(b: &mut Builder, paint: Paint, across: usize, count: usize, wide: f3
     }
 }
 
-fn pontoon(b: &mut Builder, radius: f32) {
+fn pontoon(b: &mut Kit, radius: f32) {
     b.at(spot(0.0, 0.5, 0.0)).paint(WHITE).cylinder(radius, radius, 1.6, 0.4, 20);
     b.at(spot(0.0, 1.32, 0.0)).paint(Paint::B.gloss(0.3)).lathe(&[(radius * 0.86, 0.0), (0.0, 0.05)], 20);
 }
 
-fn tower(b: &mut Builder, x: f32, z: f32, height: f32, half: f32) {
+fn tower(b: &mut Kit, x: f32, z: f32, height: f32, half: f32) {
     let at = spot(x, 0.0, z);
     b.paint(STEEL);
     for (sx, sz) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
         rod(b, at, [sx * half * 1.25, 0.0, sz * half * 1.25], [sx * half, height, sz * half], (0.35, 0.3), 5);
     }
-    for i in 0..4 {
+    for i in if b.far { 0..0 } else { 0..4 } {
         let (low, high) = (height * i as f32 / 4.0, height * (i + 1) as f32 / 4.0);
         rod(b, at, [-half, low, half], [half, high, half], (0.14, 0.14), 3);
         rod(b, at, [half, low, -half], [-half, high, -half], (0.14, 0.14), 3);
     }
-    b.at(at * spot(0.0, height, 0.0)).paint(WHITE).block(Vec3::new(half * 2.9, 0.7, half * 2.9), 0.25, 1);
+    b.at(at * spot(0.0, height, 0.0)).paint(WHITE).block(Vec3::new(half * 2.9, 0.7, half * 2.9), 0.25);
     for (sx, sz) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
         rod(b, at, [sx * half * 1.25, height, sz * half * 1.25], [sx * half * 1.2, height + 4.2, sz * half * 1.2], (0.16, 0.16), 4);
     }
@@ -73,7 +74,7 @@ fn tower(b: &mut Builder, x: f32, z: f32, height: f32, half: f32) {
     star(b, at * spot(0.0, height + 7.9, 0.0), 0.95);
 }
 
-pub fn skelter(b: &mut Builder, look: &Look) {
+pub fn skelter(b: &mut Kit, look: &Look) {
     pontoon(b, 9.5);
     let radius = |y: f32| 3.6 - y * 0.085;
     for i in 0..6 {
@@ -94,7 +95,7 @@ pub fn skelter(b: &mut Builder, look: &Look) {
     for (y, yaw) in [(5.0, 0.4), (9.0, 2.6), (13.0, 4.4)] {
         slab(b, Affine3A::from_rotation_y(yaw), [0.0, y, radius(y) - 0.05], [0.9, 1.3, 0.2]);
     }
-    chute(b, 40, 1.05, |v| {
+    chute(b, 34, 1.05, |v| {
         let turn = v * TAU * 2.6;
         let r = 4.3 + 2.4 * v * v;
         Vec3::new(turn.sin() * r, 17.6 - 15.4 * v, turn.cos() * r)
@@ -102,7 +103,7 @@ pub fn skelter(b: &mut Builder, look: &Look) {
 }
 
 // A tall slide that winds down round itself
-pub fn corkscrew(b: &mut Builder, _look: &Look) {
+pub fn corkscrew(b: &mut Kit, _look: &Look) {
     pontoon(b, 6.0);
     tower(b, 0.0, 0.0, 34.0, 2.2);
     let path = |v: f32| {
@@ -110,7 +111,7 @@ pub fn corkscrew(b: &mut Builder, _look: &Look) {
         let r = 4.0 + 8.5 * (v * 5.0).clamp(0.0, 1.0);
         Vec3::new(turn.sin() * r, 35.8 - 34.0 * v, turn.cos() * r)
     };
-    chute(b, 64, 1.9, path);
+    chute(b, 52, 1.9, path);
     b.paint(STEEL);
     for i in 0..9 {
         let p = path(0.16 + 0.095 * i as f32);
@@ -119,7 +120,7 @@ pub fn corkscrew(b: &mut Builder, _look: &Look) {
 }
 
 // A long slide that drops in humps away from its tower along z
-pub fn swoop(b: &mut Builder, _look: &Look) {
+pub fn swoop(b: &mut Kit, _look: &Look) {
     b.at(spot(0.0, 0.4, 28.0)).paint(WHITE).cylinder(5.5, 5.5, 1.4, 0.4, 16);
     tower(b, 0.0, 28.0, 30.0, 2.2);
     let path = |v: f32| Vec3::new(3.5 * (v * 6.0).sin() * v, 31.8 - 30.0 * v + 2.4 * (v * TAU * 2.0).sin() * (1.0 - v), 27.0 - 62.0 * v);
@@ -137,7 +138,7 @@ pub const WHEEL_HUB: f32 = 21.0;
 const PODS: usize = 10;
 
 // Turns about z. Its cabins are round so they look right at any angle
-pub fn wheel(b: &mut Builder, look: &Look) {
+pub fn wheel(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     let point = |i: f32, count: f32, r: f32, z: f32| {
         let (s, c) = (i / count * TAU).sin_cos();
@@ -152,6 +153,9 @@ pub fn wheel(b: &mut Builder, look: &Look) {
         for i in 0..PODS {
             rod(b, at, [0.0, 0.0, z * 0.8], point(i as f32, PODS as f32, 15.5, z), (0.2, 0.16), 3);
         }
+        if b.far {
+            continue;
+        }
         b.paint(glowing(0xffe27a, if look.scene == Scene::Night { 1.0 } else { 0.5 }));
         for i in 0..20 {
             bead(b, at, point(i as f32, 20.0, 15.5, z * 1.25), 0.42);
@@ -160,16 +164,19 @@ pub fn wheel(b: &mut Builder, look: &Look) {
     b.at(at * Affine3A::from_rotation_x(PI * 0.5)).paint(Paint::A.gloss(0.7)).cylinder(1.7, 1.7, 3.6, 0.3, 12);
     for i in 0..PODS {
         b.paint(look.accents[i % 4]);
-        ball(b, at, point(i as f32, PODS as f32, 17.0, 0.0), [1.75, 1.75, 1.5], 9);
+        ball(b, at, point(i as f32, PODS as f32, 17.0, 0.0), [1.75, 1.75, 1.5], if b.far { 6 } else { 9 });
+        if b.far {
+            continue;
+        }
         b.paint(WHITE);
         let p = Vec3::from(point(i as f32, PODS as f32, 17.0, 0.0));
         b.at(at * Affine3A::from_translation(p) * Affine3A::from_rotation_x(PI * 0.5)).lathe(&[(1.72, -0.35), (1.85, 0.0), (1.72, 0.35)], 9);
     }
 }
 
-pub fn wheel_stand(b: &mut Builder) {
+pub fn wheel_stand(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
-    b.at(spot(0.0, 0.4, 0.0)).paint(WHITE).block(Vec3::new(24.0, 1.6, 12.0), 0.5, 1);
+    b.at(spot(0.0, 0.4, 0.0)).paint(WHITE).block(Vec3::new(24.0, 1.6, 12.0), 0.5);
     b.paint(Paint::A.gloss(0.6));
     for z in [-3.4, 3.4] {
         for x in [-9.0, 9.0] {
@@ -183,7 +190,7 @@ pub fn wheel_stand(b: &mut Builder) {
     slab(b, at, [7.5, 4.2, 0.0], [5.2, 0.6, 4.8]);
 }
 
-pub fn buoy(b: &mut Builder) {
+pub fn buoy(b: &mut Kit) {
     b.at(Affine3A::IDENTITY).paint(Paint::A.gloss(0.7)).lathe(&[(0.0, -0.75), (0.75, -0.5), (0.95, 0.0)], 10);
     b.paint(WHITE).lathe(&[(0.95, 0.0), (0.85, 0.4)], 10);
     b.paint(Paint::A.gloss(0.7)).lathe(&[(0.85, 0.4), (0.5, 0.95), (0.18, 1.2), (0.14, 1.9), (0.0, 1.9)], 10);
@@ -194,7 +201,7 @@ pub fn buoy(b: &mut Builder) {
 pub const POOL_RING: f32 = 26.0;
 
 // The striped rope round the pool, and two lane ropes down it along z
-pub fn ropes(b: &mut Builder) {
+pub fn ropes(b: &mut Kit) {
     let stripes = [shiny(0xf0393f), WHITE];
     let ring: Vec<Vec3> = (0..=100).map(|i| (i as f32 / 100.0 * TAU).sin_cos()).map(|(s, c)| Vec3::new(s * POOL_RING, 0.12, c * POOL_RING)).collect();
     super::kit::tube(b, Affine3A::IDENTITY, &ring, &stripes, 5, |_| 0.27);
@@ -204,42 +211,35 @@ pub fn ropes(b: &mut Builder) {
     }
 }
 
-const LETTERS: [(char, [u8; 5]); 6] = [
-    ('F', [0b111, 0b100, 0b110, 0b100, 0b100]),
-    ('I', [0b111, 0b010, 0b010, 0b010, 0b111]),
-    ('N', [0b101, 0b111, 0b111, 0b101, 0b101]),
-    ('S', [0b111, 0b100, 0b111, 0b001, 0b111]),
-    ('H', [0b101, 0b101, 0b111, 0b101, 0b101]),
-    (' ', [0; 5]),
+const SIGN: [&str; 5] = [
+    "###.###.#..#.###.###.#.#",
+    "#....#..##.#..#..#...#.#",
+    "##...#..#.##..#..###.###",
+    "#....#..#..#..#....#.#.#",
+    "#...###.#..#.###.###.#.#",
 ];
 
 // Chunky letters from slabs, centred, facing +z
-pub fn lettering(b: &mut Builder, at: Affine3A, text: &str, cell: f32) {
-    let start = -(text.len() as f32 * 4.0 - 1.0) * 0.5;
-    for (i, letter) in text.chars().enumerate() {
-        let Some((_, rows)) = LETTERS.iter().find(|(c, _)| *c == letter) else { continue };
-        for (row, bits) in rows.iter().enumerate() {
-            let y = (2.0 - row as f32) * cell;
-            let mut from = 0;
-            while from < 3 {
-                let run = (from..3).take_while(|k| bits >> (2 - k) & 1 == 1).count();
-                if run > 0 {
-                    let x = (start + i as f32 * 4.0 + from as f32 + run as f32 * 0.5) * cell;
-                    slab(b, at, [x, y, 0.0], [run as f32 * cell, cell, cell * 0.8]);
-                }
-                from += run.max(1);
+fn lettering(b: &mut Kit, at: Affine3A, cell: f32) {
+    for (row, line) in SIGN.iter().enumerate() {
+        let mut x = -(line.len() as f32) * 0.5;
+        for run in line.split_inclusive('.') {
+            let long = run.trim_end_matches('.').len() as f32;
+            if long > 0.0 {
+                slab(b, at, [(x + long * 0.5) * cell, (2.0 - row as f32) * cell, 0.0], [long * cell, cell, cell * 0.8]);
             }
+            x += run.len() as f32;
         }
     }
 }
 
 // The floating dock at the far side of the pool with the arch everyone splashes down in front of. Faces +z
-pub fn arch(b: &mut Builder, look: &Look) {
+pub fn arch(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     let a = look.accents;
-    b.at(spot(0.0, 0.35, 0.0)).paint(look.wood).block(Vec3::new(30.0, 0.8, 7.0), 0.2, 1);
+    b.at(spot(0.0, 0.35, 0.0)).paint(look.wood).block(Vec3::new(30.0, 0.8, 7.0), 0.2);
     b.paint(look.wood.shade(look.wood.color.scale(0.85)));
-    for i in 0..9 {
+    for i in if b.far { 0..0 } else { 0..9 } {
         slab(b, at, [i as f32 * 3.4 - 13.6, 0.78, 0.0], [0.16, 0.06, 7.0]);
     }
     b.paint(WHITE);
@@ -261,11 +261,11 @@ pub fn arch(b: &mut Builder, look: &Look) {
             ball(b, at, [x + side * 2.2, 3.0 + 1.5 * i as f32, 0.9 - 0.8 * (i % 2) as f32], [0.85, 1.0, 0.85], 8);
         }
     }
-    b.at(at * spot(0.0, 9.0, 0.0)).paint(WHITE).block(Vec3::new(19.0, 4.4, 1.3), 0.45, 1);
-    b.at(at * spot(0.0, 9.0, 0.35)).paint(a[0]).block(Vec3::new(18.0, 3.5, 1.1), 0.35, 1);
+    b.at(at * spot(0.0, 9.0, 0.0)).paint(WHITE).block(Vec3::new(19.0, 4.4, 1.3), 0.45);
+    b.at(at * spot(0.0, 9.0, 0.35)).paint(a[0]).block(Vec3::new(18.0, 3.5, 1.1), 0.35);
     b.paint(glowing(0xffffff, 0.35));
-    lettering(b, at * spot(0.0, 9.0, 0.95), "FINISH", 0.52);
-    for i in 0..24 {
+    lettering(b, at * spot(0.0, 9.0, 0.95), 0.54);
+    for i in if b.far { 0..0 } else { 0..24 } {
         b.paint(if i % 2 == 0 { shiny(0x2a2734) } else { WHITE });
         slab(b, at, [i as f32 * 0.72 - 8.28, 6.45, 0.0], [0.72, 0.72, 0.5]);
         b.paint(if i % 2 == 1 { shiny(0x2a2734) } else { WHITE });
@@ -279,9 +279,9 @@ pub const STAND_FRONT: f32 = 1.6;
 pub const STAND_DEPTH: f32 = 1.5;
 
 // Three rows of floating seats under a striped roof, facing +z. Its floor rows rise away from the water
-pub fn stand(b: &mut Builder, look: &Look) {
+pub fn stand(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
-    b.at(spot(0.0, 0.2, -0.4)).paint(WHITE).block(Vec3::new(11.5, 0.9, 7.2), 0.3, 1);
+    b.at(spot(0.0, 0.2, -0.4)).paint(WHITE).block(Vec3::new(11.5, 0.9, 7.2), 0.3);
     for row in 0..STAND_ROWS {
         let (y, z) = (0.65 + row as f32 * STAND_RISE, STAND_FRONT - row as f32 * STAND_DEPTH);
         b.paint(if row % 2 == 0 { Paint::A.gloss(0.5) } else { Paint::B.gloss(0.5) });

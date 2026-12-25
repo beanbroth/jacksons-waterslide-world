@@ -1,20 +1,21 @@
-use super::kit::{ball, cloth, rod, slab, spot, tube, turned};
+use super::kit::{Kit, ball, cloth, rod, slab, spot, tube, turned};
 use super::look::{Look, glowing, shiny};
 use crate::core::{Rgb, Rng};
-use crate::render::{Builder, Paint};
+use crate::render::Paint;
 use crate::world::Scene;
 use glam::{Affine3A, Vec2, Vec3};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 // A tree of the scene's own kind, about eight units tall
-pub fn tree(b: &mut Builder, at: Affine3A, look: &Look, seed: u32, fine: bool) {
+pub fn tree(b: &mut Kit, at: Affine3A, look: &Look, seed: u32, fine: bool) {
     if look.scene == Scene::Winter { pine(b, at, look, seed, fine) } else { palm(b, at, look, seed, fine) }
 }
 
-pub fn palm(b: &mut Builder, at: Affine3A, look: &Look, seed: u32, fine: bool) {
+pub fn palm(b: &mut Kit, at: Affine3A, look: &Look, seed: u32, fine: bool) {
     let mut rng = Rng::new(seed as u64 + 300);
     let lean = Vec2::from_angle(rng.unit() * TAU) * rng.range(0.9, 1.9);
     let height = rng.range(6.2, 7.6);
+    let fine = fine && !b.far;
     let steps = if fine { 7 } else { 3 };
     let bend = |t: f32| Vec3::new(lean.x * t * t, height * t, lean.y * t * t);
     let path: Vec<Vec3> = (0..=steps).map(|i| bend(i as f32 / steps as f32)).collect();
@@ -22,7 +23,7 @@ pub fn palm(b: &mut Builder, at: Affine3A, look: &Look, seed: u32, fine: bool) {
     tube(b, at, &path, &bands, if fine { 7 } else { 4 }, |t| 0.42 - 0.2 * t);
 
     let top = at * Affine3A::from_translation(bend(1.0));
-    let (count, rows) = if fine { (9, 6) } else { (6, 3) };
+    let (count, rows) = if fine { (9, 6) } else { (6, if b.far { 4 } else { 3 }) };
     let neon = look.leaves[seed as usize % 3];
     for i in 0..count {
         let yaw = (i as f32 + rng.range(-0.25, 0.25)) / count as f32 * TAU;
@@ -47,9 +48,10 @@ pub fn palm(b: &mut Builder, at: Affine3A, look: &Look, seed: u32, fine: bool) {
 
 const LIGHTS: [u32; 5] = [0xffd23f, 0xff7fc4, 0x58d5ff, 0x9dff7a, 0xffa04a];
 
-pub fn pine(b: &mut Builder, at: Affine3A, look: &Look, seed: u32, fine: bool) {
+pub fn pine(b: &mut Kit, at: Affine3A, look: &Look, seed: u32, fine: bool) {
     let mut rng = Rng::new(seed as u64 + 500);
     let tall = rng.range(0.85, 1.15);
+    let fine = fine && !b.far;
     let sides = if fine { 12 } else { 8 };
     b.paint(look.trunk);
     rod(b, at, [0.0; 3], [0.0, 1.6, 0.0], (0.4, 0.35), 6);
@@ -58,7 +60,7 @@ pub fn pine(b: &mut Builder, at: Affine3A, look: &Look, seed: u32, fine: bool) {
         b.at(at).paint(look.leaves[i]).lathe(&[(wide * 0.3, low + 0.3), (wide, low), (0.0, high)], sides);
         let snow = |t: f32| (wide * (1.0 - t) + 0.07, low + (high - low) * t + 0.07);
         b.paint(look.turf).lathe(&[(snow(0.4).0 - 0.12, snow(0.4).1 - 0.1), snow(0.4), (0.0, high + 0.15)], sides);
-        let beads = if fine { 7 - i } else { 4 - i };
+        let beads = if fine { 7 - i } else if b.far { 0 } else { 4 - i };
         for k in 0..beads {
             let turn = (k as f32 + 0.4 * i as f32) / beads as f32 * TAU;
             b.paint(glowing(LIGHTS[(k + i * 2) % LIGHTS.len()], 0.9));
@@ -71,7 +73,7 @@ pub fn pine(b: &mut Builder, at: Affine3A, look: &Look, seed: u32, fine: bool) {
 }
 
 // The smallest thing that still reads as round
-pub fn bead(b: &mut Builder, at: Affine3A, center: [f32; 3], radius: f32) {
+pub fn bead(b: &mut Kit, at: Affine3A, center: [f32; 3], radius: f32) {
     b.at(at * Affine3A::from_translation(center.into()));
     let ring = [Vec3::X, Vec3::NEG_Z, Vec3::NEG_X, Vec3::Z].map(|v| v * radius);
     for i in 0..4 {
@@ -80,18 +82,21 @@ pub fn bead(b: &mut Builder, at: Affine3A, center: [f32; 3], radius: f32) {
     }
 }
 
-pub fn star(b: &mut Builder, at: Affine3A, radius: f32) {
+pub fn star(b: &mut Kit, at: Affine3A, radius: f32) {
+    if b.far {
+        return bead(b, at, [0.0; 3], radius * 0.8);
+    }
     let outline: Vec<Vec2> =
         (0..10).map(|i| Vec2::from_angle(TAU * (i as f32 / 10.0 + 0.25)) * radius * if i % 2 == 0 { 1.0 } else { 0.5 }).collect();
     b.at(at).extrude(&outline, radius * 0.25, radius * 0.18);
 }
 
-pub fn lucky_star(b: &mut Builder) {
+pub fn lucky_star(b: &mut Kit) {
     b.paint(Paint::A.gloss(0.9).glow(0.25));
     star(b, Affine3A::IDENTITY, 1.0);
 }
 
-pub fn candy_cane(b: &mut Builder, at: Affine3A, height: f32, stripe: Paint) {
+pub fn candy_cane(b: &mut Kit, at: Affine3A, height: f32, stripe: Paint) {
     let hook = height * 0.2;
     let path: Vec<Vec3> = (0..=14)
         .map(|i| {
@@ -103,10 +108,11 @@ pub fn candy_cane(b: &mut Builder, at: Affine3A, height: f32, stripe: Paint) {
             Vec3::new(hook * (1.0 - turn.cos()), height - hook + hook * turn.sin(), 0.0)
         })
         .collect();
-    tube(b, at, &path, &[shiny(0xffffff), stripe], 7, |_| height * 0.062);
+    let sides = if b.far { 5 } else { 7 };
+    tube(b, at, &path, &[shiny(0xffffff), stripe], sides, |_| height * 0.062);
 }
 
-pub fn present(b: &mut Builder, at: Affine3A, size: f32, paper: Paint, ribbon: Paint) {
+pub fn present(b: &mut Kit, at: Affine3A, size: f32, paper: Paint, ribbon: Paint) {
     let s = size;
     b.paint(paper);
     slab(b, at, [0.0, s * 0.42, 0.0], [s, s * 0.84, s]);
@@ -114,22 +120,28 @@ pub fn present(b: &mut Builder, at: Affine3A, size: f32, paper: Paint, ribbon: P
     b.paint(ribbon);
     slab(b, at, [0.0, s * 0.49, 0.0], [s * 0.22, s, s * 1.14]);
     slab(b, at, [0.0, s * 0.49, 0.0], [s * 1.14, s, s * 0.22]);
+    if b.far {
+        return;
+    }
     for side in [-1.0, 1.0] {
         let bow = at * spot(side * s * 0.2, s * 1.12, 0.0) * Affine3A::from_rotation_z(side * 0.5);
         ball(b, bow, [0.0; 3], [s * 0.24, s * 0.13, s * 0.12], 6);
     }
 }
 
-pub fn snowman(b: &mut Builder, at: Affine3A, look: &Look, scarf: Paint) {
+pub fn snowman(b: &mut Kit, at: Affine3A, look: &Look, scarf: Paint) {
     b.paint(look.turf);
     ball(b, at, [0.0, 0.9, 0.0], [1.15, 1.05, 1.15], 10);
     ball(b, at, [0.0, 2.35, 0.0], [0.85, 0.8, 0.85], 10);
     ball(b, at, [0.0, 3.5, 0.0], [0.65; 3], 10);
-    b.at(at * spot(0.0, 3.0, 0.0)).paint(scarf).cylinder(0.72, 0.72, 0.3, 0.1, 10);
-    slab(b, at, [0.4, 2.6, 0.75], [0.3, 0.9, 0.12]);
     b.paint(shiny(0x2a2734));
     rod(b, at, [0.0, 3.95, 0.0], [0.0, 4.8, 0.0], (0.5, 0.5), 9);
-    b.at(at * spot(0.0, 4.8, 0.0)).lathe(&[(0.5, 0.0), (0.0, 0.0)], 9);
+    if b.far {
+        return;
+    }
+    b.at(at * spot(0.0, 3.0, 0.0)).paint(scarf).cylinder(0.72, 0.72, 0.3, 0.1, 10);
+    slab(b, at, [0.4, 2.6, 0.75], [0.3, 0.9, 0.12]);
+    b.at(at * spot(0.0, 4.8, 0.0)).paint(shiny(0x2a2734)).lathe(&[(0.5, 0.0), (0.0, 0.0)], 9);
     b.at(at * spot(0.0, 3.98, 0.0)).cylinder(0.85, 0.85, 0.12, 0.02, 9);
     for (x, y, z) in [(-0.24, 3.66, 0.6), (0.24, 3.66, 0.6), (0.0, 2.6, 0.85), (0.0, 2.2, 0.86)] {
         bead(b, at, [x, y, z], 0.11);
@@ -142,7 +154,7 @@ pub fn snowman(b: &mut Builder, at: Affine3A, look: &Look, scarf: Paint) {
     }
 }
 
-pub fn gingerbread_house(b: &mut Builder, at: Affine3A, look: &Look) {
+pub fn gingerbread_house(b: &mut Kit, at: Affine3A, look: &Look) {
     let icing = shiny(0xffffff);
     b.paint(look.wall);
     slab(b, at, [0.0, 1.5, 0.0], [5.0, 3.0, 4.0]);
@@ -152,12 +164,18 @@ pub fn gingerbread_house(b: &mut Builder, at: Affine3A, look: &Look) {
     }
     for side in [-1.0, 1.0] {
         let slope = at * spot(side * 1.45, 4.25, 0.0) * Affine3A::from_rotation_z(-side * FRAC_PI_2 * 0.5);
-        b.at(slope).paint(look.roof).block(Vec3::new(4.3, 0.5, 5.2), 0.22, 1);
+        b.at(slope).paint(look.roof).block(Vec3::new(4.3, 0.5, 5.2), 0.22);
+        if b.far {
+            continue;
+        }
         for i in 0..6 {
             b.paint(look.accents[i % 4]);
             bead(b, slope, [side * (i / 3) as f32 * 1.5, 0.35, (i % 3) as f32 * 1.6 - 1.6], 0.32);
         }
         candy_cane(b, at * turned(side * 1.5, 0.0, 2.4, if side > 0.0 { 0.0 } else { std::f32::consts::PI }), 2.6, look.accents[2]);
+    }
+    if b.far {
+        return;
     }
     b.paint(icing);
     slab(b, at, [0.0, 0.95, 2.02], [1.35, 1.95, 0.12]);

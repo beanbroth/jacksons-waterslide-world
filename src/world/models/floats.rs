@@ -1,8 +1,8 @@
-use super::kit::{ball, cloth, rod, slab, spot, tube};
+use super::kit::{Kit, ball, cloth, rod, slab, spot, tube};
 use super::look::shiny;
 use super::nature::bead;
 use crate::core::Rgb;
-use crate::render::{Builder, Paint};
+use crate::render::Paint;
 use glam::{Affine3A, Vec3};
 use std::f32::consts::{PI, TAU};
 
@@ -12,19 +12,22 @@ const ORANGE: Paint = shiny(0xff8f1f);
 const VINYL_A: Paint = Paint::A.gloss(0.8);
 const VINYL_B: Paint = Paint::B.gloss(0.8);
 
-fn eyes(b: &mut Builder, at: Affine3A, apart: f32, y: f32, z: f32, size: f32) {
+fn eyes(b: &mut Kit, at: Affine3A, apart: f32, y: f32, z: f32, size: f32) {
     for side in [-1.0, 1.0] {
         b.paint(WHITE);
         ball(b, at, [side * apart, y, z], [size * 0.7, size, size * 0.7], 6);
         b.paint(BLACK);
         ball(b, at, [side * (apart + size * 0.3), y, z + size * 0.35], [size * 0.5, size * 0.68, size * 0.5], 6);
+        if b.far {
+            continue;
+        }
         b.paint(WHITE);
         bead(b, at, [side * (apart + size * 0.55), y + size * 0.3, z + size * 0.78], size * 0.16);
     }
 }
 
 // Inflatables face +z and float with the waterline at y = 0, about four units long
-pub fn duck(b: &mut Builder) {
+pub fn duck(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     b.paint(VINYL_A);
     ball(b, at, [0.0, 0.85, -0.1], [1.75, 1.35, 2.1], 14);
@@ -41,7 +44,7 @@ pub fn duck(b: &mut Builder) {
     eyes(b, at, 0.5, 3.45, 1.82, 0.3);
 }
 
-pub fn flamingo(b: &mut Builder) {
+pub fn flamingo(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     b.at(at * spot(0.0, 0.35, 0.0)).paint(VINYL_A).torus(1.65, 0.68, 20, 8);
     let neck: Vec<Vec3> = (0..=10)
@@ -73,7 +76,7 @@ pub fn flamingo(b: &mut Builder) {
 
 const RAINBOW: [u32; 6] = [0xff6b7d, 0xffa53a, 0xffdd3d, 0x5edc6a, 0x45b8ff, 0xb07bff];
 
-pub fn unicorn(b: &mut Builder) {
+pub fn unicorn(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     b.at(at * spot(0.0, 0.35, 0.0)).paint(VINYL_A).torus(1.65, 0.7, 20, 8);
     let neck: Vec<Vec3> = (0..=5).map(|i| i as f32 / 5.0).map(|t| Vec3::new(0.0, 0.5 + 2.7 * t, 1.7 + 0.5 * t * t)).collect();
@@ -100,13 +103,13 @@ pub fn unicorn(b: &mut Builder) {
     eyes(b, at, 0.5, 3.62, 2.72, 0.2);
 }
 
-pub fn crocodile(b: &mut Builder) {
+pub fn crocodile(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     b.paint(VINYL_A);
     ball(b, at, [0.0, 0.45, -0.3], [1.25, 0.75, 2.4], 12);
     let tail: Vec<Vec3> = (0..=6).map(|i| i as f32 / 6.0).map(|t| Vec3::new(0.9 * (t * 3.4).sin(), 0.5 + 0.35 * t, -2.0 - 2.8 * t)).collect();
     tube(b, at, &tail, &[VINYL_A], 8, |t| 0.75 * (1.0 - t) + 0.05);
-    b.at(at * spot(0.0, 0.72, 2.75)).block(Vec3::new(1.55, 0.6, 2.5), 0.28, 1);
+    b.at(at * spot(0.0, 0.72, 2.75)).block(Vec3::new(1.55, 0.6, 2.5), 0.28);
     for side in [-1.0, 1.0] {
         ball(b, at, [side * 0.48, 1.12, 1.75], [0.38; 3], 7);
         ball(b, at, [side * 0.34, 1.05, 3.75], [0.2; 3], 6);
@@ -115,7 +118,7 @@ pub fn crocodile(b: &mut Builder) {
         }
     }
     b.paint(shiny(0xffffff));
-    b.at(at * spot(0.0, 0.32, 2.65)).block(Vec3::new(1.4, 0.35, 2.4), 0.15, 1);
+    b.at(at * spot(0.0, 0.32, 2.65)).block(Vec3::new(1.4, 0.35, 2.4), 0.15);
     for i in 0..5 {
         for side in [-1.0, 1.0] {
             bead(b, at, [side * 0.76, 0.5, 1.9 + 0.45 * i as f32], 0.14);
@@ -129,7 +132,7 @@ pub fn crocodile(b: &mut Builder) {
     eyes(b, at, 0.42, 1.28, 1.95, 0.22);
 }
 
-pub fn donut(b: &mut Builder) {
+pub fn donut(b: &mut Kit) {
     b.at(spot(0.0, 0.3, 0.0)).paint(shiny(0xf0b56c)).torus(1.6, 0.78, 20, 8);
     b.paint(VINYL_A).surface(20, 5, |u, v| {
         let (turn, roll) = (u * TAU, PI * (0.92 + 1.16 * v));
@@ -145,13 +148,13 @@ pub fn donut(b: &mut Builder) {
     }
 }
 
-pub fn beach_ball(b: &mut Builder) {
+pub fn beach_ball(b: &mut Kit) {
     let paints = [shiny(0xffffff), VINYL_A, shiny(0xffffff), VINYL_B, shiny(0xffffff), shiny(0xffd02e)];
     let profile: Vec<(f32, f32)> = (0..=7).map(|i| (i as f32 / 7.0 * PI).sin_cos()).map(|(r, y)| (r.max(0.0) * 1.8, 1.4 - y * 1.8)).collect();
     super::kit::gores(b, Affine3A::IDENTITY, &profile, &paints, 6, 0.0);
 }
 
-pub fn sailboat(b: &mut Builder) {
+pub fn sailboat(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     let wide = |t: f32| 1.35 * (1.0 - (t * 1.05 - 0.35).max(0.0).powi(2) * 1.95).max(0.02) * (0.8 + 0.2 * (t * 4.0).min(1.0));
     let hull = |u: f32, v: f32| {

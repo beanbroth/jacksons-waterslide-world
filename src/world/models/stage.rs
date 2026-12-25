@@ -1,10 +1,10 @@
 use super::beach::{flag_line, umbrella};
-use super::kit::{ball, land, rod, sized, slab, spot, tube};
+use super::kit::{Kit, ball, land, rod, sized, slab, spot, tube};
 use super::look::{Look, glowing, shiny};
 use super::nature::{bead, candy_cane, present, snowman, star};
 use super::rides::pipe;
 use crate::core::{Rgb, color::SLIDE_RED, color::STEEL};
-use crate::render::{Builder, Paint};
+use crate::render::Paint;
 use crate::world::{STAGE, Scene};
 use glam::{Affine3A, Vec3};
 use std::f32::consts::{PI, TAU};
@@ -22,7 +22,7 @@ fn rim(turn: f32, r: f32, y: f32) -> Vec3 {
 }
 
 // The round top of a start tower, its floor at y = 0
-pub fn deck(b: &mut Builder, look: &Look) {
+pub fn deck(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     let winter = look.scene == Scene::Winter;
     b.at(at).paint(look.wood.shade(look.wood.color.scale(0.68))).lathe(&[(DECK, -0.1), (0.0, -0.1)], 32);
@@ -145,7 +145,7 @@ const BENDS: [[f32; 3]; 17] = [
 ];
 
 // The red slide that leaves the deck and winds away behind it on grey steel
-pub fn slide(b: &mut Builder, _look: &Look) {
+pub fn slide(b: &mut Kit, _look: &Look) {
     let out = rim(MOUTH, 1.0, 0.0);
     let mut knots = vec![out * (DECK - 1.9), out * (DECK - 0.35) + Vec3::Y * 0.14, out * (DECK + 0.9)];
     knots.extend(BENDS.map(Vec3::from));

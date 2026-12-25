@@ -1,9 +1,9 @@
 use super::beach::{hut, lighthouse, lounger, umbrella};
-use super::kit::{cloth, land, rock, shore, sized, spot};
+use super::kit::{Kit, cloth, land, rock, shore, sized, spot};
 use super::look::{Look, glowing};
 use super::nature::{bead, candy_cane, gingerbread_house, present, snowman, star, tree};
 use crate::core::{Rgb, Rng, mix};
-use crate::render::{Builder, Paint};
+use crate::render::Paint;
 use crate::world::Scene;
 use glam::{Affine3A, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -12,7 +12,8 @@ const WATERFALL: Paint = glowing(0xbdf3ff, 0.25);
 const FOAM: Paint = glowing(0xffffff, 0.2);
 
 // The bright water round a beach, painted with the instance's second colour, and the foam at its edge
-fn shallows(b: &mut Builder, at: Affine3A, radius: f32, seed: u32, sides: usize) {
+fn shallows(b: &mut Kit, at: Affine3A, radius: f32, seed: u32, sides: usize) {
+    let sides = if b.far { sides * 4 / 5 } else { sides };
     for (paint, near, far, high, low) in [(Paint::B.gloss(0.6).glow(0.15), 0.85, 1.32, 0.3, -0.25), (FOAM, 0.9, 1.05, 0.42, 0.18)] {
         b.at(at).paint(paint).surface(sides, 1, |u, v| {
             let r = radius * shore(seed, u) * mix(far, near, v);
@@ -21,20 +22,20 @@ fn shallows(b: &mut Builder, at: Affine3A, radius: f32, seed: u32, sides: usize)
     }
 }
 
-fn boulders(b: &mut Builder, at: Affine3A, look: &Look, places: &[(f32, f32, f32, f32)], seed: u32) {
+fn boulders(b: &mut Kit, at: Affine3A, look: &Look, places: &[(f32, f32, f32, f32)], seed: u32) {
     b.paint(look.rock);
     for (i, (x, y, z, size)) in places.iter().enumerate() {
         rock(b, at * spot(*x, *y, *z), [*size, size * 0.8, size * 0.9], 6, 2, seed + i as u32);
     }
 }
 
-fn trees(b: &mut Builder, at: Affine3A, look: &Look, places: &[(f32, f32, f32)], scale: f32) {
+fn trees(b: &mut Kit, at: Affine3A, look: &Look, places: &[(f32, f32, f32)], scale: f32) {
     for (i, (x, y, z)) in places.iter().enumerate() {
         tree(b, at * sized(*x, *y, *z, i as f32, scale * (1.0 + 0.12 * (i % 3) as f32)), look, i as u32 * 7 + 1, false);
     }
 }
 
-pub fn small(b: &mut Builder, look: &Look) {
+pub fn small(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     shallows(b, at, 13.0, 3, 18);
     b.paint(look.sand);
@@ -52,7 +53,7 @@ pub fn small(b: &mut Builder, look: &Look) {
     }
 }
 
-pub fn beach(b: &mut Builder, look: &Look) {
+pub fn beach(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     shallows(b, at, 28.0, 8, 24);
     b.paint(look.sand);
@@ -82,14 +83,14 @@ pub fn beach(b: &mut Builder, look: &Look) {
     }
 }
 
-fn mesa(b: &mut Builder, at: Affine3A, look: &Look, radius: f32, height: f32, seed: u32) {
+fn mesa(b: &mut Kit, at: Affine3A, look: &Look, radius: f32, height: f32, seed: u32) {
     b.paint(look.rock);
     land(b, at, radius, height, 0.22, seed, 16);
     b.paint(look.turf);
     land(b, at * spot(0.0, height * 0.88, 0.0), radius * 1.06, height * 0.28, 0.4, seed, 16);
 }
 
-pub fn hill(b: &mut Builder, look: &Look) {
+pub fn hill(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     shallows(b, at, 36.0, 14, 26);
     b.paint(look.sand);
@@ -118,7 +119,7 @@ pub fn hill(b: &mut Builder, look: &Look) {
     }
 }
 
-pub fn beacon(b: &mut Builder, look: &Look) {
+pub fn beacon(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     shallows(b, at, 16.0, 23, 18);
     b.paint(look.sand);
@@ -129,7 +130,7 @@ pub fn beacon(b: &mut Builder, look: &Look) {
     boulders(b, at, look, &[(10.0, 0.6, 5.0, 3.0), (-9.0, 0.4, 8.0, 3.6), (-11.0, 0.3, -5.0, 2.6)], 41);
 }
 
-pub fn rocks(b: &mut Builder, look: &Look) {
+pub fn rocks(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     let winter = look.scene == Scene::Winter;
     shallows(b, at, if winter { 9.0 } else { 6.0 }, 33, 14);
@@ -148,7 +149,7 @@ pub fn rocks(b: &mut Builder, look: &Look) {
 }
 
 // A scrap of island that floats at the slide's height
-pub fn islet(b: &mut Builder, look: &Look) {
+pub fn islet(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     b.paint(look.turf);
     land(b, at * spot(0.0, -0.3, 0.0), 3.6, 1.1, 0.4, 44, 14);
@@ -180,9 +181,9 @@ pub fn islet(b: &mut Builder, look: &Look) {
 }
 
 // A bar of land bent round the pool, open towards +z. Its ends taper into the water
-pub fn crescent(b: &mut Builder, look: &Look) {
+pub fn crescent(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
-    let bar = |b: &mut Builder, paint: Paint, middle: f32, half: f32, low: f32, high: f32, edge: f32, span: f32, cols: usize| {
+    let bar = |b: &mut Kit, paint: Paint, middle: f32, half: f32, low: f32, high: f32, edge: f32, span: f32, cols: usize| {
         let point = |u: f32, v: f32| {
             let turn = (u - 0.5) * 2.0 * span;
             let taper = (1.0 - ((u - 0.5) * 2.0).powi(4)).max(0.0).sqrt();

@@ -8,9 +8,9 @@ use glam::{Vec3, Vec3Swizzles};
 use std::f32::consts::TAU;
 
 // Metres of slide between one thing whipping past and the next, sides taking turns
-const NEAR_EVERY: f32 = 13.0;
+const NEAR_EVERY: f32 = 11.0;
 const MID_EVERY: f32 = 42.0;
-const SEA_EVERY: f32 = 26.0;
+const SEA_EVERY: f32 = 34.0;
 const TRIES: usize = 10;
 // Sky things stay this far over the water
 const DRY: f32 = 3.0;
@@ -29,26 +29,11 @@ const MID: [Picks; 4] = [
     &[(Kind::Balloon, 6), (Kind::Cloud, 5), (Kind::Blimp, 2)],
     &[(Kind::Balloon, 3), (Kind::Cloud, 4), (Kind::Lantern, 5), (Kind::Blimp, 1)],
 ];
-const BIG: Picks = &[
-    (Kind::BeachIsle, 5),
-    (Kind::HillIsle, 4),
-    (Kind::BeaconIsle, 2),
-    (Kind::SmallIsle, 3),
-    (Kind::Corkscrew, 3),
-    (Kind::Swoop, 3),
-    (Kind::Skelter, 2),
-    (Kind::WheelStand, 3),
-];
-const FLOATS: Picks = &[
-    (Kind::Boat, 6),
-    (Kind::Rocks, 3),
-    (Kind::Duck, 2),
-    (Kind::Flamingo, 2),
-    (Kind::Unicorn, 2),
-    (Kind::Crocodile, 1),
-    (Kind::Donut, 2),
-    (Kind::BeachBall, 1),
-];
+const ISLES: Picks = &[(Kind::BeachIsle, 5), (Kind::HillIsle, 4), (Kind::BeaconIsle, 2), (Kind::SmallIsle, 3)];
+const CALM: Picks = &[(Kind::Boat, 2), (Kind::Rocks, 1)];
+// A level has two of the rides and two of the floats, which keeps levels apart and models few
+const RIDES: [Kind; 4] = [Kind::WheelStand, Kind::Corkscrew, Kind::Skelter, Kind::Swoop];
+const FLOATS: [Kind; 6] = [Kind::Duck, Kind::Flamingo, Kind::Donut, Kind::Unicorn, Kind::BeachBall, Kind::Crocodile];
 
 fn pick(from: Picks, rng: &mut Rng) -> Kind {
     let mut left = rng.below(from.iter().map(|(_, odds)| *odds as usize).sum()) as u32;
@@ -84,6 +69,8 @@ struct Scatter<'a> {
     keepout: &'a Keepout,
     rng: Rng,
     things: &'a mut Vec<Thing>,
+    rides: [Kind; 2],
+    floats: [Kind; 2],
 }
 
 impl Scatter<'_> {
@@ -109,7 +96,7 @@ impl Scatter<'_> {
             let gap = f.half_width() + 3.5 + self.rng.range(0.0, 10.0) + go as f32 * 1.5;
             let along = ahead.x.atan2(ahead.z);
             let done = if y + shape(kind).low * scale < DRY {
-                let kind = pick(FLOATS, &mut self.rng);
+                let kind = if self.rng.chance(0.3) { Kind::Boat } else { self.floats[self.rng.below(2)] };
                 let scale = self.rng.range(1.2, 2.2);
                 let pos = f.pos + ahead.cross(Vec3::Y) * side * (gap + shape(kind).radius * scale);
                 let yaw = self.rng.range(0.0, TAU);
@@ -138,18 +125,21 @@ impl Scatter<'_> {
         }
     }
 
-    // On the water, big enough to read from however high the slide is
-    fn sea(&mut self, f: &Frame, side: f32, picks: Picks) {
+    // Land and rides are big enough to read from however high the slide is, and inflatables are giants down there
+    fn sea(&mut self, f: &Frame, side: f32, big: bool) {
         let high = f.pos.y;
         for go in 0..TRIES {
-            let kind = pick(picks, &mut self.rng);
-            let ride = matches!(kind, Kind::Corkscrew | Kind::Swoop | Kind::Skelter | Kind::WheelStand);
-            let scale = if picks.len() == FLOATS.len() && kind as usize >= Kind::Rocks as usize && !ride {
-                self.rng.range(2.0, 3.6) + high * 0.02
-            } else if ride {
-                (high * self.rng.range(0.6, 1.0) / shape(kind).high).clamp(0.9, 2.6)
-            } else {
-                self.rng.range(0.8, 1.2) + high * 0.007
+            let toy = self.rng.chance(0.45);
+            let kind = match (big, toy) {
+                (true, true) => self.rides[self.rng.below(2)],
+                (true, false) => pick(ISLES, &mut self.rng),
+                (false, true) => self.floats[self.rng.below(2)],
+                (false, false) => pick(CALM, &mut self.rng),
+            };
+            let scale = match (big, toy) {
+                (true, true) => (high * self.rng.range(0.6, 1.0) / shape(kind).high).clamp(0.9, 2.6),
+                (true, false) => self.rng.range(0.8, 1.2) + high * 0.007,
+                (false, _) => self.rng.range(2.0, 3.6) + high * 0.02,
             };
             let radius = shape(kind).radius * scale;
             let far = radius + 12.0 + self.rng.unit().powf(1.4) * (120.0 + high * 2.0) + go as f32 * 8.0;
@@ -162,9 +152,16 @@ impl Scatter<'_> {
     }
 }
 
+// Two different ones out of a list, every pair coming up as levels go by
+fn pair<const N: usize>(from: [Kind; N], level: usize) -> [Kind; 2] {
+    let first = level % N;
+    [from[first], from[(first + 1 + level / N % (N - 1)) % N]]
+}
+
 // Fills the sky and sea along the whole slide, round what is already in `things`
 pub fn scatter(course: &Course, theme: &Theme, keepout: &Keepout, things: &mut Vec<Thing>) {
-    let mut s = Scatter { theme, keepout, rng: Rng::new(course.level as u64 + 4000), things };
+    let level = course.level as usize;
+    let mut s = Scatter { theme, keepout, rng: Rng::new(level as u64 + 4000), things, rides: pair(RIDES, level), floats: pair(FLOATS, level) };
     // Branches of a fork cover the same stretch, so only the first one counts
     let mut covered = 0.0;
     let mut road = Vec::new();
@@ -194,8 +191,8 @@ pub fn scatter(course: &Course, theme: &Theme, keepout: &Keepout, things: &mut V
             }
         }
     };
-    every(SEA_EVERY, 0.0, &mut |s, f, side| s.sea(f, side, BIG));
-    every(SEA_EVERY, 9.0, &mut |s, f, side| s.sea(f, side, FLOATS));
+    every(SEA_EVERY, 0.0, &mut |s, f, side| s.sea(f, side, true));
+    every(SEA_EVERY, 11.0, &mut |s, f, side| s.sea(f, side, false));
     every(MID_EVERY, 5.0, &mut |s, f, side| s.mid(f, side));
     every(NEAR_EVERY, 14.0, &mut |s, f, side| s.near(f, side));
 }

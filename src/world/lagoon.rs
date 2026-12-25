@@ -26,15 +26,15 @@ const STANDS: [(f32, f32); 4] = [(-0.58, 31.5), (0.58, 31.5), (-1.02, 31.5), (1.
 const SEATS: [(usize, f32); 5] = [(0, -3.6), (0, 0.1), (0, 3.7), (1, -1.8), (2, 2.0)];
 const DANCERS: [f32; 4] = [-6.0, -2.6, 2.4, 6.2];
 const FLOATS: [(Kind, f32, f32, f32); 9] = [
-    (Kind::Flamingo, -0.62, 21.0, 1.3),
-    (Kind::Duck, 0.62, 21.0, 1.35),
-    (Kind::Unicorn, 1.08, 20.5, 1.3),
-    (Kind::Donut, -1.05, 20.5, 1.3),
+    (Kind::Flamingo, -0.8, 21.0, 1.25),
+    (Kind::Duck, 0.8, 21.0, 1.3),
+    (Kind::Unicorn, 1.36, 20.5, 1.3),
+    (Kind::Donut, -1.36, 20.5, 1.3),
     (Kind::BeachBall, 0.28, 23.0, 0.8),
-    (Kind::Crocodile, -1.5, 19.5, 1.3),
-    (Kind::Donut, 1.55, 20.0, 1.2),
+    (Kind::Crocodile, -1.8, 19.5, 1.3),
+    (Kind::Donut, 1.84, 20.0, 1.2),
     (Kind::BeachBall, -0.3, 23.0, 0.7),
-    (Kind::Duck, -2.0, 21.0, 1.1),
+    (Kind::Duck, -2.2, 21.0, 1.1),
 ];
 const FLAGS: [f32; 6] = [-1.28, -0.8, -0.36, 0.36, 0.8, 1.28];
 const BEHIND: [(Kind, f32, f32, f32, f32); 11] = [

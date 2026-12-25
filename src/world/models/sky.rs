@@ -1,8 +1,8 @@
 use super::beach::flag_line;
-use super::kit::{ball, cloth, gores, rod, sheet, slab, spot, tube};
+use super::kit::{Kit, ball, cloth, gores, rod, sheet, slab, spot, tube};
 use super::look::{Look, glowing, shiny};
 use super::nature::{bead, present};
-use crate::render::{Builder, Paint};
+use crate::render::Paint;
 use glam::{Affine3A, Vec3};
 use std::f32::consts::{PI, TAU};
 
@@ -10,7 +10,7 @@ const WHITE: Paint = shiny(0xffffff);
 const FLUFF: Paint = Paint::A.gloss(0.0).glow(0.12);
 
 // Things in the sky are centred on their middle
-pub fn cloud(b: &mut Builder) {
+pub fn cloud(b: &mut Kit) {
     b.paint(FLUFF);
     for (center, radii, sides) in [
         ([0.0, 0.2, 0.0], [2.7, 2.1, 2.1], 16),
@@ -21,11 +21,13 @@ pub fn cloud(b: &mut Builder) {
         ([4.3, -0.8, 0.1], [1.2, 0.95, 1.1], 8),
         ([-4.1, -0.9, 0.1], [1.1, 0.85, 1.0], 8),
     ] {
-        ball(b, Affine3A::IDENTITY, center, radii, sides);
+        if !(b.far && sides == 10) {
+            ball(b, Affine3A::IDENTITY, center, radii, sides);
+        }
     }
 }
 
-pub fn balloon(b: &mut Builder) {
+pub fn balloon(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     let skin = [Paint::A.gloss(0.5).glow(0.08), WHITE, Paint::B.gloss(0.5).glow(0.08), WHITE];
     let profile = [(0.75, -3.4), (1.5, -2.5), (2.7, -0.9), (3.45, 0.7), (3.45, 2.1), (2.8, 3.4), (1.6, 4.35), (0.0, 4.7)];
@@ -42,11 +44,11 @@ pub fn balloon(b: &mut Builder) {
     }
 }
 
-pub fn bird_body(b: &mut Builder) {
+pub fn bird_body(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     b.paint(Paint::A.gloss(0.2));
-    ball(b, at, [0.0; 3], [0.22, 0.2, 0.55], 8);
-    ball(b, at, [0.0, 0.14, 0.5], [0.17; 3], 7);
+    ball(b, at, [0.0; 3], [0.22, 0.2, 0.55], 6);
+    ball(b, at, [0.0, 0.14, 0.5], [0.17; 3], 5);
     sheet(b, at, &[Vec3::new(-0.05, 0.03, -0.4), Vec3::new(0.05, 0.03, -0.4), Vec3::new(0.2, 0.06, -0.85), Vec3::new(-0.2, 0.06, -0.85)]);
     b.paint(shiny(0xff9a1f));
     rod(b, at, [0.0, 0.13, 0.62], [0.0, 0.08, 0.88], (0.07, 0.0), 4);
@@ -56,7 +58,7 @@ pub fn bird_body(b: &mut Builder) {
 }
 
 // The wing on +x. The other is this one turned half round, so it is the same front to back
-pub fn bird_wing(b: &mut Builder) {
+pub fn bird_wing(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     for (paint, inner, outer, wide, tip) in [(Paint::A, 0.1, 0.85, 0.3, 0.24), (Paint::B, 0.85, 1.35, 0.24, 0.02)] {
         b.paint(paint.gloss(0.2));
@@ -71,7 +73,7 @@ pub fn bird_wing(b: &mut Builder) {
 }
 
 // Two bunches of party balloons holding up a line of flags, seventeen units long down z
-pub fn bunting(b: &mut Builder, look: &Look) {
+pub fn bunting(b: &mut Kit, look: &Look) {
     let at = Affine3A::IDENTITY;
     let paints = [Paint::A.gloss(0.7), look.accents[1], Paint::B.gloss(0.7), look.accents[2], look.accents[0]];
     for (end, z) in [(0, -8.5), (1, 8.5)] {
@@ -88,7 +90,7 @@ pub fn bunting(b: &mut Builder, look: &Look) {
     flag_line(b, at, Vec3::new(0.0, 0.0, -8.5), Vec3::new(0.0, 0.0, 8.5), 1.7, 13, &paints);
 }
 
-pub fn lantern(b: &mut Builder) {
+pub fn lantern(b: &mut Kit) {
     let rows = [
         (glowing(0xfff0a0, 1.0), [(0.5, -0.9), (0.72, -0.55)]),
         (glowing(0xffc04a, 0.9), [(0.72, -0.55), (0.88, 0.1)]),
@@ -101,7 +103,7 @@ pub fn lantern(b: &mut Builder) {
     b.paint(glowing(0xfff6c0, 1.0)).lathe(&[(0.0, -0.7), (0.5, -0.9)], 8);
 }
 
-pub fn parcel(b: &mut Builder) {
+pub fn parcel(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     let silk = [Paint::A.gloss(0.4), WHITE];
     let dome = [(2.3, 1.2), (2.05, 2.0), (1.3, 2.75), (0.0, 3.05)];
@@ -115,7 +117,7 @@ pub fn parcel(b: &mut Builder) {
     present(b, at * spot(0.0, -3.1, 0.0), 1.9, Paint::B.gloss(0.6), shiny(0xffd23f));
 }
 
-pub fn blimp(b: &mut Builder) {
+pub fn blimp(b: &mut Kit) {
     let along = Affine3A::from_rotation_x(PI * 0.5);
     let profile = [(0.0, -7.6), (1.1, -7.0), (2.2, -5.0), (2.9, -2.0), (3.0, 1.0), (2.6, 4.0), (1.7, 6.2), (0.7, 7.3), (0.0, 7.6)];
     let skin = [Paint::A.gloss(0.7), Paint::A.gloss(0.7), WHITE, Paint::B.gloss(0.7), WHITE];
@@ -123,20 +125,20 @@ pub fn blimp(b: &mut Builder) {
     b.paint(Paint::B.gloss(0.7));
     for i in 0..4 {
         let fin = Affine3A::from_rotation_z(PI * 0.5 * i as f32) * spot(0.0, 2.3, -5.9);
-        b.at(fin).block(Vec3::new(0.3, 2.6, 2.4), 0.12, 1);
+        b.at(fin).block(Vec3::new(0.3, 2.6, 2.4), 0.12);
     }
-    b.at(spot(0.0, -3.3, 0.6)).paint(WHITE).block(Vec3::new(1.3, 1.1, 3.6), 0.4, 1);
+    b.at(spot(0.0, -3.3, 0.6)).paint(WHITE).block(Vec3::new(1.3, 1.1, 3.6), 0.4);
     b.paint(shiny(0x3aa0dc));
     slab(b, Affine3A::IDENTITY, [0.0, -3.15, 0.7], [1.36, 0.45, 2.6]);
 }
 
 // Santa's sleigh and four reindeer in pairs, flying towards +z
-pub fn sleigh(b: &mut Builder) {
+pub fn sleigh(b: &mut Kit) {
     let at = Affine3A::IDENTITY;
     let (red, gold) = (shiny(0xd8323c), shiny(0xffcf3a));
-    b.at(at * spot(0.0, 0.9, -5.0)).paint(red).block(Vec3::new(1.9, 0.9, 3.2), 0.35, 1);
-    b.at(at * spot(0.0, 1.7, -6.3)).block(Vec3::new(1.9, 1.5, 0.6), 0.25, 1);
-    b.at(at * spot(0.0, 1.35, -3.5) * Affine3A::from_rotation_x(0.35)).block(Vec3::new(1.8, 1.0, 0.4), 0.18, 1);
+    b.at(at * spot(0.0, 0.9, -5.0)).paint(red).block(Vec3::new(1.9, 0.9, 3.2), 0.35);
+    b.at(at * spot(0.0, 1.7, -6.3)).block(Vec3::new(1.9, 1.5, 0.6), 0.25);
+    b.at(at * spot(0.0, 1.35, -3.5) * Affine3A::from_rotation_x(0.35)).block(Vec3::new(1.8, 1.0, 0.4), 0.18);
     b.paint(gold);
     slab(b, at, [0.0, 1.38, -4.9], [2.0, 0.12, 2.6]);
     for side in [-0.8, 0.8] {
@@ -167,7 +169,7 @@ pub fn sleigh(b: &mut Builder) {
     }
 }
 
-fn reindeer(b: &mut Builder, at: Affine3A, lead: bool) {
+fn reindeer(b: &mut Kit, at: Affine3A, lead: bool) {
     let coat = shiny(0xa8693a);
     b.paint(coat);
     ball(b, at, [0.0, 0.6, 0.0], [0.38, 0.4, 0.85], 8);
@@ -187,7 +189,7 @@ fn reindeer(b: &mut Builder, at: Affine3A, lead: bool) {
 }
 
 // A flag flying along +x from the top of a six unit pole, with a standing ripple in it
-pub fn pennant(b: &mut Builder) {
+pub fn pennant(b: &mut Kit) {
     b.paint(WHITE);
     rod(b, Affine3A::IDENTITY, [0.0, -6.0, 0.0], [0.0, 0.2, 0.0], (0.13, 0.1), 5);
     bead(b, Affine3A::IDENTITY, [0.0, 0.3, 0.0], 0.24);

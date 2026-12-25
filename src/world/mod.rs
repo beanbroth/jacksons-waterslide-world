@@ -51,13 +51,16 @@ impl World {
     }
 
     pub fn draw(&self, view: &View, wardrobe: &Wardrobe, queue: &mut Queue) {
-        let meshes = self.models.of(self.theme.scene);
+        let models = self.models.of(self.theme.scene);
         let staged = view.eye.distance(STAGE) < 20.0;
         for thing in if staged { &self.stage } else { &self.things } {
-            thing.draw(&meshes, &self.theme, self.clock, view, queue);
+            thing.draw(models, &self.theme, self.clock, view, queue);
         }
         if !staged {
             self.lagoon.draw(view, wardrobe, queue);
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
