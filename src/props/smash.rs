@@ -387,7 +387,7 @@ impl Smash {
             fx.shake.kick(Vec3::new(0.02, 0.0, 0.03 * way) * power);
             fx.stop(0.02 + 0.05 * power);
             if power > 0.7 {
-                fx.confetti(moment.at, vel * 0.9 + Vec3::Y * 6.0, 0.5 * power);
+                fx.confetti(moment.at, vel * 0.9 + Vec3::Y * 6.0, 0.3 * power);
             }
         }
     }

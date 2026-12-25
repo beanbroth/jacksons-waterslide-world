@@ -53,7 +53,7 @@ impl Picture {
         };
         self.storage = [
             store(&self.smooth, Gl::COLOR_ATTACHMENT0, Gl::RGBA8, SAMPLES),
-            store(&self.smooth, Gl::DEPTH_ATTACHMENT, Gl::DEPTH_COMPONENT16, SAMPLES),
+            store(&self.smooth, Gl::DEPTH_ATTACHMENT, Gl::DEPTH_COMPONENT24, SAMPLES),
             store(&self.plain, Gl::COLOR_ATTACHMENT0, Gl::RGBA8, 0),
         ];
     }

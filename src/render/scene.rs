@@ -7,7 +7,7 @@ use std::f32::consts::TAU;
 // Seconds after which the shaders' clock starts again. Everything they animate by it repeats in this time
 const LOOP: f32 = 64.0;
 // Pattern repeats a second that each layer of water on the slide runs down it, then turns a second of the clouds
-const RUSH: [f64; 4] = [0.27, 0.3, 0.9, 0.0016];
+const RUSH: [f64; 4] = [0.18, 0.38, 0.5, 0.0016];
 // Pattern repeats a second that the sea's two layers drift, x and z of each
 const SWELL: [f64; 4] = [0.0065, 0.004, -0.009, 0.013];
 const AMBIENT: f32 = 0.6;
@@ -21,14 +21,6 @@ const GREY: Vec3 = Vec3::new(0.25, 0.6, 0.15);
 pub struct Lagoon {
     pub center: Vec3,
     pub radius: f32,
-}
-
-// The rider cutting through the water
-#[derive(Clone, Copy, Default)]
-pub struct Wake {
-    pub at: Vec3,
-    pub up: Vec3,
-    pub velocity: Vec3,
 }
 
 // Mirrored by the Scene block in shaders/scene.glsl
@@ -53,9 +45,6 @@ pub struct Scene {
     lagoon: [f32; 4],
     rush: [f32; 4],
     swell: [f32; 4],
-    wake: [f32; 4],
-    wake_ahead: [f32; 4],
-    wake_side: [f32; 4],
     map: [f32; 4],
 }
 
@@ -88,9 +77,6 @@ impl Scene {
             lagoon: [0.0; 4],
             rush: scroll(RUSH),
             swell: scroll(SWELL),
-            wake: [0.0; 4],
-            wake_ahead: [0.0; 4],
-            wake_side: [0.0; 4],
             map: shadow.map_or([0.0; 4], |(map, _)| [map.texel(), map.soft() as u32 as f32, 0.0, 0.0]),
         }
     }
@@ -103,15 +89,6 @@ impl Scene {
 
     pub fn lagoon(mut self, lagoon: Lagoon) -> Self {
         self.lagoon = lagoon.center.extend(lagoon.radius).to_array();
-        self
-    }
-
-    pub fn wake(mut self, wake: Wake) -> Self {
-        let speed = wake.velocity.length();
-        let ahead = wake.velocity.normalize_or_zero();
-        self.wake = wake.at.extend((speed / 12.0).min(1.0)).to_array();
-        self.wake_ahead = ahead.extend(0.0).to_array();
-        self.wake_side = ahead.cross(wake.up).normalize_or_zero().extend(0.0).to_array();
         self
     }
 }

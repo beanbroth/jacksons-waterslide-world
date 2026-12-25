@@ -1,4 +1,5 @@
 use super::effects::DROP;
+use super::rush::SPEEDS;
 use super::{Fx, due};
 use crate::core::ramp;
 use crate::course::{Course, Spot};
@@ -69,6 +70,7 @@ impl Fx {
             (Mode::Fly | Mode::Rim, Mode::Slide) => {
                 let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0) * if before == Mode::Rim { 0.6 } else { 1.0 };
                 self.crown(course, rider.spot, rider.speed, rider.drift, strength * rider.wet);
+                self.wake.ring(rider, strength * rider.wet);
                 self.shake.kick(Vec3::new(-0.05, 0.0, 0.0) * strength);
             }
             (Mode::Slide | Mode::Fly, Mode::Pool) => self.big_splash(rider.pos, rider.vel),
@@ -83,6 +85,7 @@ impl Fx {
             return;
         }
         self.rush.at(rider.vel);
+        self.shake.fast = ramp(SPEEDS.0, SPEEDS.1, rider.vel.length());
         let speed = rider.vel.length();
         let pace = ramp(4.0, 30.0, speed);
         let ahead = rider.vel.normalize_or(Vec3::NEG_Z);

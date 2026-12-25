@@ -15,6 +15,8 @@ const RIM: f32 = 0.3;
 const STEADY: f32 = 24.0;
 // Metres from a fork or a join where the water starts to widen over the whole floor and where it is done
 const WIDEN: [f32; 2] = [54.0, 22.0];
+// Metres off the slide that clears the water, for signs painted on it
+pub const SURFACE: f32 = 0.13;
 // Metres past the edge of the water where a rider is quite dry, and metres in where it is quite wet
 const SHORE: [f32; 2] = [-0.4, 0.5];
 
@@ -65,24 +67,28 @@ fn dry(f: &Frame) -> f32 {
 }
 
 // Metres either side of a rising divider that the water has drawn back
-fn parted(f: &Frame) -> f32 {
+pub fn parted(f: &Frame) -> f32 {
     dry(f) * ramp(0.0, 1.0, f.ridge)
 }
 
-impl Lane {
-    // The water's edges across a slice, left and right: one pair, or one for each trough that dividers part it into
-    pub fn waters(&self, s: f32) -> impl Iterator<Item = [f32; 2]> {
-        let (f, water) = (self.frame(s), self.stream(s));
-        let (lanes, gap) = (f.lanes.max(1) as usize, parted(&f));
-        (0..lanes).map(move |i| {
-            let (middle, half) = (f.lane_center(i), f.lane_width() * 0.5 - gap);
-            [
-                if i == 0 { water.x - water.half } else { middle - half },
-                if i + 1 == lanes { water.x + water.half } else { middle + half },
-            ]
-        })
-    }
+// The water's edges across a slice, left and right: one pair, or one for each trough that dividers part it into
+pub fn edges(f: &Frame, water: Stream) -> impl Iterator<Item = [f32; 2]> + use<> {
+    let (f, gap, lanes) = (*f, parted(f), f.lanes.max(1) as usize);
+    (0..lanes).map(move |i| {
+        let (middle, half) = (f.lane_center(i), f.lane_width() * 0.5 - gap);
+        [
+            if i == 0 { water.x - water.half } else { middle - half },
+            if i + 1 == lanes { water.x + water.half } else { middle + half },
+        ]
+    })
+}
 
+// How far up the outside wall a bend has thrown it: -1 as far left as it goes, 1 as far right
+pub fn thrown(f: &Frame, water: Stream) -> f32 {
+    water.x / (f.half_width() - RIM - water.half)
+}
+
+impl Lane {
     // How far into the water a spot is, 0 on dry plastic to 1
     pub fn wet(&self, s: f32, x: f32) -> f32 {
         let (f, water) = (self.frame(s), self.stream(s));

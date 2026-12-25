@@ -1,5 +1,6 @@
 mod bake;
 mod cull;
+mod foam;
 mod gl;
 mod hills;
 mod library;
@@ -17,11 +18,12 @@ mod toys;
 
 pub use cull::Ball;
 pub use hills::{HillMesh, HillVertex};
+pub use foam::{Foam, FoamKind, FoamVertex};
 pub use library::{Library, Model};
 pub use mesh::{Builder, MeshData, Paint, Slot};
 pub use queue::{Instance, MeshId, Meshes, Queue, Sprite, SpriteShape};
 pub use renderer::Renderer;
-pub use scene::Wake;
+pub use thin::{Stretch, thin};
 
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
@@ -52,32 +54,34 @@ pub struct SlideVertex {
     // Metres across from the centre and along from the lane's start
     pub flow: [f32; 2],
     pub normal: [i8; 4],
-    // Alpha is how wet the surface is
+    // The water packs its state in here instead, see course/water.rs
     pub color: [u8; 4],
     // Down the slide, along the surface. `SlideChunk::new` works it out
     pub along: [i8; 4],
 }
 
 impl SlideVertex {
-    pub fn new(pos: Vec3, normal: Vec3, x: f32, s: f32, color: Rgb, wet: u8) -> Self {
-        Self { pos: pos.to_array(), flow: [x, s], normal: mesh::pack(normal), color: color.alpha(wet).0, along: [0; 4] }
+    pub fn new(pos: Vec3, normal: Vec3, x: f32, s: f32, color: Rgb) -> Self {
+        Self { pos: pos.to_array(), flow: [x, s], normal: mesh::pack(normal), color: color.0, along: [0; 4] }
     }
 }
 
 pub struct SlideChunk {
     pub verts: Vec<SlideVertex>,
     pub indices: Vec<u16>,
+    // Fewer triangles over the same corners, for when it is far away
+    pub far: Vec<u16>,
     pub center: Vec3,
     pub reach: f32,
 }
 
 impl SlideChunk {
-    pub fn new(mut verts: Vec<SlideVertex>, indices: Vec<u16>) -> Self {
+    pub fn new(mut verts: Vec<SlideVertex>, indices: Vec<u16>, far: Vec<u16>) -> Self {
         assert!(verts.len() < 65_536, "slide chunk has too many vertices for 16-bit indices");
         let center = verts.iter().map(|v| Vec3::from(v.pos)).sum::<Vec3>() / verts.len().max(1) as f32;
         let reach = verts.iter().map(|v| Vec3::from(v.pos).distance(center)).fold(0.0, f32::max);
         downhill(&mut verts, &indices);
-        Self { verts, indices, center, reach }
+        Self { verts, indices, far, center, reach }
     }
 }
 
@@ -104,9 +108,9 @@ mod tests {
 
     #[test]
     fn water_runs_the_way_the_flow_grows() {
-        let point = |x: f32, s: f32| SlideVertex::new(Vec3::new(-s, 0.0, -x), Vec3::Y, x, s, Rgb::hex(0), 255);
+        let point = |x: f32, s: f32| SlideVertex::new(Vec3::new(-s, 0.0, -x), Vec3::Y, x, s, Rgb::hex(0));
         for indices in [vec![0, 1, 2, 2, 1, 3], vec![0, 2, 1, 2, 3, 1]] {
-            let chunk = SlideChunk::new(vec![point(0.0, 0.0), point(1.0, 0.0), point(0.0, 1.0), point(1.0, 1.0)], indices);
+            let chunk = SlideChunk::new(vec![point(0.0, 0.0), point(1.0, 0.0), point(0.0, 1.0), point(1.0, 1.0)], indices, Vec::new());
             assert!(chunk.verts.iter().all(|v| v.along == [-127, 0, 0, 0]));
         }
     }

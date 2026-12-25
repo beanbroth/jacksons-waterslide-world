@@ -125,7 +125,7 @@ impl Stars {
                 let push = vel * 0.92;
                 fx.particles.add(&BLOOM, at, vel, &mut fx.rng);
                 fx.particles.add(&SHINE, at, vel, &mut fx.rng);
-                fx.sparkle(at, push, STAR_GOLD, 0.15 + 0.05 * (*combo).min(10) as f32);
+                fx.sparkle(at, push, STAR_GOLD, 0.02 * (*combo).min(10) as f32);
             }
             true
         });

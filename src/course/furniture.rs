@@ -1,5 +1,6 @@
 use super::models::{ARCH_HALF, DISC_HEIGHT, GATE_HALF, Models};
 use super::pillars::Pillars;
+use super::stream::SURFACE;
 use super::{Course, Flavor, Frame, Lane};
 use crate::core::color::{INK, STEEL, WHITE};
 use crate::core::{Rgb, wave};
@@ -83,7 +84,7 @@ impl Furniture {
             let f = course.frame(*spot);
             let up = f.normal(spot.x);
             let turned = Mat3::from_cols(f.tangent.cross(up), up, -f.tangent);
-            Affine3A::from_mat3_translation(turned, f.point(spot.x) + up * 0.03)
+            Affine3A::from_mat3_translation(turned, f.point(spot.x) + up * SURFACE)
         }));
 
         let top = course.lanes[0].frames[0];
