@@ -27,6 +27,8 @@ const FORM_FADE: f32 = 0.05;
 const FORM_LEAD: f32 = 9.0;
 // Metres down the first lane and share of its half width
 const START: [(f32, f32); RIVALS] = [(8.0, -0.55), (7.0, 0.55), (4.5, -0.42), (3.5, 0.44), (0.8, -0.2)];
+// Metres ahead of someone and to their right, for a group picture
+const BUNCH: [(f32, f32); RIVALS] = [(5.0, -2.0), (3.0, 2.1), (-3.5, -1.5), (-5.0, 1.8), (9.0, 0.4)];
 const CHASE: f32 = 0.012;
 const CROWDING: f32 = 11.0;
 const HELD_BACK: f32 = 0.22;
@@ -231,6 +233,18 @@ impl Crowd {
         self.meet(player, dt, fx);
         self.push_apart(dt);
         self.rank(course, player);
+    }
+
+    // Brings the rivals round `spot`, `lead` metres further on, all going
+    pub fn gather(&mut self, course: &Course, spot: Spot, lead: f32) {
+        for (o, (along, across)) in self.others.iter_mut().filter(|o| o.role == Role::Rival).zip(BUNCH) {
+            let s = (spot.s + along + lead).max(0.0);
+            let half = course.frame(Spot { s, ..spot }).half_width();
+            let twist = o.rider.twist;
+            o.rider = Rider::new(course, Spot { s, x: (spot.x + across).clamp(-half * 0.7, half * 0.7), ..spot });
+            (o.rider.twist, o.rider.speed) = (twist, CRUISE);
+            (o.down, o.rest, o.far) = (0.0, REST, true);
+        }
     }
 
     // Steering for the player when nobody is at the controls

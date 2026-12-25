@@ -3,8 +3,10 @@ import { tell } from './events.js';
 
 // Mirrors Phase in src/game.rs
 export const PHASE = Object.freeze({ Count: 0, Run: 1, Pool: 2, Done: 3 });
+// Mirrors Take in src/intro.rs
+export const TAKE = Object.freeze({ Hello: 0, Bend: 1, Jump: 2, Smash: 3, Stars: 4, Wings: 5, Ready: 6 });
 // Mirrors Hud in src/hud.rs
-const HUD = ['phase', 'progress', 'speed', 'stars', 'place', 'racers', 'airborne', 'time', 'steer', 'length', 'wings', 'soar', 'wet'];
+const HUD = ['phase', 'progress', 'speed', 'stars', 'place', 'racers', 'airborne', 'time', 'steer', 'length', 'wings', 'soar', 'wet', 'take', 'headX', 'headY'];
 const EVENT_FLOATS = 6;
 
 export const hud = Object.fromEntries(HUD.map(name => [name, 0]));

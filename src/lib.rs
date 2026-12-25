@@ -5,6 +5,7 @@ pub mod events;
 pub mod fx;
 pub mod game;
 pub mod hud;
+pub mod intro;
 pub mod props;
 pub mod render;
 pub mod sim;
@@ -14,7 +15,7 @@ use crate::character::Act;
 use crate::core::Rgb;
 use crate::events::{EVENT_FLOATS, Event};
 use crate::game::{Game, Screen};
-use crate::render::{Library, Meshes, Queue, Renderer};
+use crate::render::{Library, Meshes, Queue, Renderer, SlideChunk};
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
 
@@ -67,7 +68,11 @@ impl App {
 
     pub fn start(&mut self, level: u32) {
         let slide = self.game.start(level);
-        self.renderer.set_slide(&slide);
+        self.build(&slide);
+    }
+
+    fn build(&mut self, slide: &[SlideChunk]) {
+        self.renderer.set_slide(slide);
         self.renderer.set_hills(&self.game.world.hills);
         self.renderer.set_lagoon(self.game.course.pool, LAGOON);
     }
@@ -78,10 +83,10 @@ impl App {
         self.game.fx.particles.limit = particles;
     }
 
-    // Dash says hello before the title
+    // Dash says hello and shows the game off until another screen opens. `Hud::take` is the scene that is on
     pub fn intro(&mut self) {
-        self.game.screen = Screen::Intro;
-        self.game.turn = 0.0;
+        let slide = self.game.intro();
+        self.build(&slide);
     }
 
     // The wings button
@@ -90,13 +95,11 @@ impl App {
     }
 
     pub fn title(&mut self) {
-        self.game.screen = Screen::Title;
-        self.game.turn = 0.0;
+        self.game.rest(Screen::Title);
     }
 
     pub fn wardrobe(&mut self) {
-        self.game.screen = Screen::Wardrobe;
-        self.game.turn = 0.0;
+        self.game.rest(Screen::Wardrobe);
     }
 
     pub fn pause(&mut self, paused: bool) {

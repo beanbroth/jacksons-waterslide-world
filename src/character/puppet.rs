@@ -23,6 +23,10 @@ pub enum Act {
     Dance,
     // Turning to look at a new outfit
     Admire,
+    // A big wave hello that goes on and on
+    Hail,
+    // Pointing down at the button in front
+    Point,
 }
 
 // What moves a character this frame. `root` is the torso's middle, facing +z, with no scale
@@ -199,6 +203,8 @@ impl Puppet {
             Act::Cheer => emotes::cheer(&cue),
             Act::Dance => dances::dance(&cue),
             Act::Admire => emotes::admire(&cue),
+            Act::Hail => emotes::hail(&cue),
+            Act::Point => emotes::point(&cue),
         }
     }
 
@@ -323,8 +329,10 @@ mod tests {
     use super::super::rig::SIZE;
     use super::*;
 
-    const ACTS: [Act; 10] =
-        [Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire];
+    const ACTS: [Act; 12] = [
+        Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire, Act::Hail,
+        Act::Point,
+    ];
 
     // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step
     fn thrash(seed: u32, seconds: f32, check: impl Fn(&Puppet, &Drive)) {
