@@ -1,3 +1,4 @@
+use super::rim::Rim;
 use super::{Flight, Input, Swivel};
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp, wave};
 use crate::course::{Course, Frame, Spot, Step};
@@ -9,6 +10,12 @@ pub const BALL: f32 = 0.45;
 // Along the lane: `PULL` is how fast speed settles, and CRUISE is held on a slope whose sine is CRUISE_SLOPE
 pub const CRUISE: f32 = 26.0;
 const PULL: f32 = 70.0;
+// Shares of that on dry plastic and in the stream, how much sooner the stream has a rider up to speed, and how fast it
+// takes a rider along sideways
+const DRY: f32 = 0.88;
+const WET: f32 = 1.08;
+const HURRY: f32 = 1.8;
+const CARRY: f32 = 2.5;
 const CRUISE_SLOPE: f32 = 0.13;
 const STEEPEST: f32 = 0.25;
 const SLOWEST: f32 = 14.0;
@@ -59,6 +66,8 @@ pub enum Mode {
     Slide,
     Fly,
     Pool,
+    // Up over the edge of the slide and back
+    Rim,
 }
 
 // A sphere sliding in the trough: `s` along and `x` across the lane while it is on the slide, a guided body off a ramp
@@ -93,11 +102,14 @@ pub struct Rider {
     // Share of the flight on wings still left, 0 when not flying
     pub soar: f32,
     pub flight: Option<Flight>,
+    pub rim: Option<Rim>,
+    pub(super) swing: f32,
+    pub(super) rim_rest: f32,
     lift: f32,
     rise: f32,
     pull: f32,
     hold: f32,
-    seam: SpringVec3,
+    pub(super) seam: SpringVec3,
     face: Swivel,
     lean: Spring,
     boost_rest: f32,
@@ -153,9 +165,12 @@ impl Rider {
             player: false,
             impact: 0.0,
             knock: Vec3::ZERO,
-            wet: 1.0,
+            wet: course.lanes[spot.lane].wet(spot.s, spot.x),
             soar: 0.0,
             flight: None,
+            rim: None,
+            swing: 0.0,
+            rim_rest: 0.0,
             lift: 0.0,
             rise: 0.0,
             pull: 0.0,
@@ -181,13 +196,14 @@ impl Rider {
         self.boost_rest -= dt;
         self.hold = (self.hold - dt).max(if input.drag != 0.0 { FINGER_HOLD } else { KEY_HOLD * input.axis.abs() });
         self.pull += input.drag;
-        let most = if self.mode == Mode::Fly { FOLLOW_AIR } else { FOLLOW_MOST } * dt;
+        let most = if self.mode == Mode::Slide { FOLLOW_MOST } else { FOLLOW_AIR } * dt;
         let pulled = (self.pull * (1.0 - (-FOLLOW * dt).exp())).clamp(-most, most);
         self.pull -= pulled;
         match self.mode {
             Mode::Slide => self.slide(course, input.axis, pulled, dt, fx),
             Mode::Fly => self.fly(course, input.axis, pulled, dt, fx),
             Mode::Pool => self.bathe(course, dt),
+            Mode::Rim => self.over_rim(course, dt, fx),
         }
         self.steer = self.lean.step((input.axis + pulled / dt / STEER).clamp(-1.0, 1.0), LEAN, dt);
         self.face.step(self.heading(), FACE, dt);
@@ -212,8 +228,9 @@ impl Rider {
 
         let least = if lane.jump && lane.len() - self.spot.s < RAMP { RAMP_SLOPE } else { CRUISE_SLOPE * (SLOWEST / CRUISE).powi(2) };
         let slope = (-f.tangent.y).clamp(least, STEEPEST);
-        let share = self.speed / (CRUISE * self.pace);
-        self.speed += PULL * (slope - CRUISE_SLOPE * share * share) * dt;
+        self.wet = lane.wet(self.spot.s, self.spot.x);
+        let share = self.speed / (CRUISE * self.pace * mix(DRY, WET, self.wet));
+        self.speed += PULL * mix(1.0, HURRY, self.wet) * (slope - CRUISE_SLOPE * share * share) * dt;
         self.speed += (SLOWEST * self.pace - self.speed).max(0.0) * GET_GOING * dt;
         self.boost(course, fx);
 
@@ -226,11 +243,21 @@ impl Rider {
             let near = (1.0 - off.abs() / DIVIDER_NEAR).max(0.0) * (f.ridge * 4.0).min(1.0);
             self.drift += DIVIDER_SHOVE * near * off.signum() * dt;
         }
-        let grip = if self.hold > 0.0 { GRIP } else { GLIDE };
+        let grip = if self.hold > 0.0 {
+            GRIP
+        } else {
+            let stream = (lane.stream(front).x - lane.stream(back).x) / (front - back).max(0.5) * self.speed;
+            self.drift += (stream - self.drift) * CARRY * self.wet * dt;
+            GLIDE
+        };
         self.drift = axis * STEER + (self.drift - axis * STEER) * (-grip * dt).exp();
 
         let (low, high) = walls(&f, self.spot.x);
-        self.drift = self.drift.min(((high - self.spot.x) * RIM).max(0.0)).max(((low - self.spot.x) * RIM).min(0.0));
+        let clear = self.clears(course, &f, self.drift + pulled / dt);
+        if clear.is_none() {
+            self.drift = self.drift.min(((high - self.spot.x) * RIM).max(0.0)).max(((low - self.spot.x) * RIM).min(0.0));
+        }
+        let climb = self.drift.abs() + pulled.abs() / dt;
         let by = self.speed * dt / track.length().clamp(0.7, 1.5);
         let x = self.spot.x + (self.drift * dt + pulled) * lean + slip * (after.flat - before.flat) / (ahead + behind) * by;
         let held = x.clamp(low.min(high), high.max(low));
@@ -242,6 +269,7 @@ impl Rider {
             self.drift = (held - self.spot.x) / dt;
             side = f.right * self.drift * inner;
         }
+        self.swing_by(held - self.spot.x, dt);
         self.spot.x = held;
         let vel = track / dt * by + side;
 
@@ -251,7 +279,7 @@ impl Rider {
             self.lift = (self.lift + self.rise * dt).min(HOP_MOST);
             if self.lift <= 0.0 {
                 if self.rise < -4.0 {
-                    fx.spray(self.ground, self.vel * 0.7 + self.up * 2.0, 0.3);
+                    fx.crown(course, self.spot, self.speed, self.drift, 0.2 * self.wet);
                 }
                 (self.lift, self.rise) = (0.0, 0.0);
             }
@@ -264,6 +292,9 @@ impl Rider {
                 }
                 self.spot = spot;
                 self.settle(course, vel, dt);
+                if let Some(side) = clear {
+                    self.leap(course, side, climb, fx);
+                }
             }
             Step::Off { lane: end } => {
                 self.spot = Spot { lane: end, s: course.lanes[end].len(), x: self.spot.x };
@@ -278,7 +309,7 @@ impl Rider {
                 if self.player {
                     fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
                 } else {
-                    fx.spray(self.ground, self.vel * 0.7 + Vec3::Y * 3.0, 0.7);
+                    fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
                 }
             }
         }
@@ -321,14 +352,20 @@ impl Rider {
         if jump.length() > SEAM + SEAM_RATE * dt {
             self.seam.value += jump;
         }
-        self.pos = at + self.seam.step(Vec3::ZERO, SMOOTH, dt);
+        self.pos = at + self.settling(dt);
         self.ground = self.pos - self.up * BALL;
+    }
+
+    // What is left of the last seam, on its way out
+    pub(super) fn settling(&mut self, dt: f32) -> Vec3 {
+        self.seam.step(Vec3::ZERO, SMOOTH, dt)
     }
 
     fn fly(&mut self, course: &Course, axis: f32, pulled: f32, dt: f32, fx: &mut Fx) {
         let Some(mut flight) = self.flight else { return self.mode = Mode::Slide };
+        self.wet = 0.0;
         let last = self.pos;
-        self.pos = flight.step(axis, pulled, dt) + self.seam.step(Vec3::ZERO, SMOOTH, dt);
+        self.pos = flight.step(axis, pulled, dt) + self.settling(dt);
         self.vel = (self.pos - last) / dt;
         self.along = flight.heading();
         self.across = flight.right();
@@ -354,19 +391,21 @@ impl Rider {
         // Heights are only true between the rims, and the flight is planned to be there by its end
         let inside = spot.s >= 0.0 && (spot.x.abs() < f.half_width() || flight.time > flight.length);
         if (height < BALL && inside && falling && flight.time > flight.length * 0.4) || flight.time > LOST {
-            self.land(course, Spot { s: spot.s.max(0.0), x: spot.x.clamp(-edge, edge), ..spot }, fx);
+            self.land(course, Spot { s: spot.s.max(0.0), x: spot.x.clamp(-edge, edge), ..spot }, 1.0, fx);
         }
     }
 
-    fn land(&mut self, course: &Course, spot: Spot, fx: &mut Fx) {
+    // `weight` is how much of the fall is felt
+    pub(super) fn land(&mut self, course: &Course, spot: Spot, weight: f32, fx: &mut Fx) {
         let f = course.frame(spot);
         let seat = seat(&f, spot.x);
-        let fall = -self.vel.dot(seat.up);
+        let fall = -self.vel.dot(seat.up) * weight;
         self.impact = (fall / 14.0).clamp(0.15, 1.0);
         self.speed = self.vel.dot(f.tangent).max(self.speed * 0.95).clamp(SLOWEST * self.pace, BOOST);
         self.drift = self.vel.dot(seat.across) * 0.5;
         (self.lift, self.rise) = (0.0, (fall * BOUNCE).clamp(0.0, BOUNCE_MOST));
         self.spot = spot;
+        self.wet = course.lanes[spot.lane].wet(spot.s, spot.x);
         self.mode = Mode::Slide;
         self.flight = None;
         self.seam = SpringVec3 { value: self.pos - (seat.ground + seat.up * BALL), speed: Vec3::ZERO };
@@ -374,15 +413,16 @@ impl Rider {
         (self.up, self.across, self.along, self.ground) = (seat.up, seat.across, f.tangent, self.pos - seat.up * BALL);
         if self.player {
             fx.say(Event::Land, self.pos, self.impact, 0.0, 0.0);
-            fx.shake.add(0.2 + 0.4 * self.impact);
+            fx.shake.add((0.2 + 0.4 * self.impact) * weight);
         } else {
-            fx.spray(self.ground, self.vel * 0.7 + seat.up * 4.0, 1.0);
+            fx.crown(course, spot, self.speed, self.drift, 0.4 * self.wet);
         }
     }
 
     fn splash(&mut self, course: &Course, fx: &mut Fx) {
         self.mode = Mode::Pool;
         self.flight = None;
+        self.wet = 1.0;
         self.impact = (-self.vel.y / 20.0).clamp(0.3, 1.0);
         self.bob = Spring { value: self.pos.y - course.pool.y, speed: self.vel.y * 0.45 };
         if self.player {
@@ -432,12 +472,14 @@ impl Rider {
         let yaw = (self.vel.dot(self.across) / self.speed.max(8.0)).atan().clamp(-0.6, 0.6);
         let (forward, up) = match &self.flight {
             Some(f) => ((self.along + Vec3::Y * mix(0.35, -0.3, f.share())).normalize(), Vec3::Y),
+            None if self.mode == Mode::Rim => ((self.along + Vec3::Y * self.vel.y / self.speed.max(8.0) * 0.5).normalize(), self.up),
             None => (self.along, self.up),
         };
         let up = up.reject_from_normalized(forward).normalize_or(Vec3::Y);
         let base = Quat::from_mat3(&Mat3::from_cols(up.cross(forward), up, forward));
         // Turning right is about -y and leaning right about +z, as the body's right hand is at -x
         let body = base * Quat::from_rotation_y(-0.8 * yaw) * Quat::from_rotation_z(self.steer * 0.3);
+        let body = self.rim.map_or(body, |r| body * r.trick(self.twist));
         self.flight.as_ref().map_or(body, |f| body * f.tumble())
     }
 

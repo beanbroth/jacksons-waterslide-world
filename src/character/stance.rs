@@ -129,6 +129,7 @@ pub fn variety(act: Act) -> (usize, f32, f32) {
         Act::Cheer => (emotes::JOYS.len(), 2.4, 3.4),
         Act::Dance => (dances::DANCES.len(), 4.0, 4.0),
         Act::Admire => (emotes::POSES.len(), 2.8, 2.8),
+        Act::Trick => (moves::TRICKS.len(), 9.0, 9.0),
     }
 }
 

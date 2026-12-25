@@ -55,15 +55,16 @@ function start() {
   return worker;
 }
 
-// Pops `text` up in `layer` at a share of the screen, holds it, then lets it float off. Returns a function that ends it
-export function shout(layer, text, { x, y, size = 40, paint = YELLOW, hold = 0.7, rise = RISE }) {
+// Pops `text` up in `layer`, holds it, then lets it float off. `at` is a share of the screen, without it the layer places
+// the word. Returns a function that ends it
+export function shout(layer, text, { at, size = 40, paint = YELLOW, hold = 0.7, rise = RISE }) {
   const art = sticker(text, size, paint);
   // The same word twice at once needs a second canvas
   const canvas = art.isConnected ? art.cloneNode() : art;
   if (canvas !== art) canvas.getContext('2d').drawImage(art, 0, 0);
   const halfX = art.wide / 2 * px(), halfY = art.high / 2 * px();
-  const left = clamp(x * innerWidth, halfX, innerWidth - halfX) - halfX;
-  const top = clamp(y * innerHeight, halfY + 60 * px(), innerHeight - halfY) - halfY;
+  const left = at ? clamp(at[0] * innerWidth, halfX, innerWidth - halfX) - halfX : 0;
+  const top = at ? clamp(at[1] * innerHeight, halfY + 60 * px(), innerHeight - halfY) - halfY : 0;
   const grow = new Spring(POP, calm.matches ? 1 : 0.2), lean = new Spring(POP, calm.matches ? 0 : (Math.random() < 0.5 ? -1 : 1) * LEAN * 2);
   const rest = calm.matches ? 0 : (Math.random() - 0.5) * LEAN;
   let age = 0, gone = false;

@@ -1,0 +1,5 @@
+[
+  { "name": "stage_tree", "script": "stage.py", "origin": "keep", "triangles": 9000, "smooth": 62 },
+  { "name": "stage_deck", "script": "stage.py", "origin": "keep", "triangles": 9000, "smooth": 62 },
+  { "name": "stage_skyline", "script": "stage.py", "origin": "keep", "triangles": 9000, "smooth": 62 }
+]

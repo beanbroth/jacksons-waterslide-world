@@ -3,7 +3,10 @@ mod crowd;
 mod flight;
 mod pilot;
 mod rider;
+mod rim;
 mod swivel;
+#[cfg(test)]
+mod rim_tests;
 #[cfg(test)]
 mod tests;
 
