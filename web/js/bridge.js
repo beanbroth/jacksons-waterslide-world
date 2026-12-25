@@ -2,7 +2,7 @@ import init, { App } from '../pkg/waterslide.js';
 import { tell } from './events.js';
 
 // Mirrors Phase in src/game.rs
-export const PHASE = Object.freeze({ Count: 0, Run: 1, Pool: 2, Done: 3 });
+export const PHASE = Object.freeze({ Count: 0, Run: 1, Pool: 2, Done: 3, Fall: 4, Ground: 5 });
 // Mirrors Hud in src/hud.rs
 const HUD = ['phase', 'progress', 'speed', 'stars', 'place', 'racers', 'airborne', 'time', 'steer', 'length', 'wings', 'soar', 'wet'];
 const EVENT_FLOATS = 6;

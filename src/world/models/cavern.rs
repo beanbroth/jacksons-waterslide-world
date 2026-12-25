@@ -39,7 +39,7 @@ fn facets(b: &mut Kit, rings: &[Vec<Vec3>], rng: &mut Rng, paint: impl Fn(Vec3, 
         for i in 0..SIDES {
             let j = (i + 1) % SIDES;
             let [a, c, d, e] = [pair[0][i], pair[0][j], pair[1][j], pair[1][i]];
-            let faces = if rng.chance(0.5) { [[a, e, d], [a, d, c]] } else { [[a, e, c], [e, d, c]] };
+            let faces = if rng.chance(0.5) { [[a, c, d], [a, d, e]] } else { [[a, c, e], [e, c, d]] };
             for face in faces {
                 b.paint(paint((face[0] + face[1] + face[2]) / 3.0, rng.signed()));
                 b.flat_polygon(&face);
