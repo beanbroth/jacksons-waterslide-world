@@ -1,5 +1,6 @@
 use super::Plot;
 use crate::core::Rgb;
+use crate::world::land::{Land, Soil};
 use crate::world::scenery;
 use crate::world::{Scene, Theme};
 use glam::Vec3;
@@ -23,5 +24,7 @@ pub fn theme() -> Theme {
 }
 
 pub fn furnish(plot: &mut Plot) {
+    let land = Land::new(plot.course, 9.0);
+    *plot.land = land.mesh(|site| Soil { color: Rgb::hex(0x7fbf3f), patchy: 0.8, path: Rgb::hex(0xe8d2a8), inside: 3.0 - (site.near - 26.0).abs() });
     scenery::scatter(plot.course, plot.theme, plot.keepout, plot.things);
 }
