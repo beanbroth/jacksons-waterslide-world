@@ -20,6 +20,8 @@ const FLOW: f32 = 0.8;
 const NARROW: f32 = 0.5;
 const SPREAD: f32 = 2.2;
 const NODES: usize = 16;
+// How fast a sharp bend in it rounds off, as a share of the bend each second
+const SMOOTH: f32 = 14.0;
 const ACROSS: usize = 9;
 const ACROSS_OTHERS: usize = 5;
 // Metres between two nodes that a jump or a fork has parted
@@ -101,6 +103,13 @@ impl Track {
             n.spot = spot;
             n.age < 1.0
         });
+        for i in 1..self.nodes.len().saturating_sub(1) {
+            let (before, after) = (self.nodes[i - 1].spot, self.nodes[i + 1].spot);
+            let spot = &mut self.nodes[i].spot;
+            if before.lane == spot.lane && after.lane == spot.lane {
+                spot.x += ((before.x + after.x) * 0.5 - spot.x) * (SMOOTH * dt).min(1.0);
+            }
+        }
         self.ring = self.ring.and_then(|r| match course.advance(r.spot, r.along * dt) {
             Step::On(spot) if r.age < 1.0 => Some(Ring { spot, age: r.age + dt / RING_LIFE, ..r }),
             _ => None,
