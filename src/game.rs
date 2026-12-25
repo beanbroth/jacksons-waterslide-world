@@ -1,6 +1,6 @@
 use crate::character::{Act, Drive, Outfit, Puppet, STAND, Wardrobe};
 use crate::core::{Spring, Tune, wave};
-use crate::course::{Course, Spot, generate, mesh};
+use crate::course::{Course, Furniture, Spot, generate, mesh};
 use crate::events::Event;
 use crate::fx::Fx;
 use crate::hud::Hud;
@@ -51,6 +51,7 @@ pub struct Game {
     puppet: Puppet,
     crowd: Crowd,
     stars: Stars,
+    furniture: Furniture,
     smash: Smash,
     world: World,
     camera: Camera,
@@ -85,6 +86,7 @@ impl Game {
             puppet: Puppet::new(0),
             crowd: Crowd::new(meshes),
             stars: Stars::new(meshes),
+            furniture: Furniture::new(meshes),
             smash: Smash::new(meshes),
             world: World::new(meshes),
             camera: Camera::default(),
@@ -110,6 +112,7 @@ impl Game {
         self.player.player = true;
         self.crowd.reset(&self.course, &self.wardrobe);
         self.stars.reset(&self.course);
+        self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
         self.world.build(&self.course, &self.theme);
         self.camera.cut(&self.player);
@@ -140,6 +143,7 @@ impl Game {
 
     fn race(&mut self, dt: f32, real: f32, aspect: f32) -> View {
         self.phase_clock += dt;
+        self.furniture.step(dt);
         if self.phase == Phase::Count {
             let left = (COUNT_SECONDS - self.phase_clock) / COUNT_SECONDS * 3.0;
             if left <= 0.0 {
@@ -245,6 +249,7 @@ impl Game {
         if self.screen == Screen::Race {
             self.crowd.draw(&self.wardrobe, view.eye, queue);
             self.stars.draw(view.eye, queue);
+            self.furniture.draw(view.eye, queue);
             self.smash.draw(view.eye, queue);
         }
     }
