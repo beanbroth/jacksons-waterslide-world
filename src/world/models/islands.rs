@@ -192,7 +192,8 @@ pub fn crescent(b: &mut Kit, look: &Look) {
             let r = middle - out.signum() * out.abs().powf(edge) * wide;
             Vec3::new(turn.sin() * r, low + high * taper * up.max(0.0).powf(edge), -turn.cos() * r)
         };
-        b.at(at).paint(paint).surface(cols, 6, |u, v| {
+        let (cols, rows) = if b.far { (cols * 5 / 8, 4) } else { (cols, 6) };
+        b.at(at).paint(paint).surface(cols, rows, |u, v| {
             const E: f32 = 0.01;
             let (u0, v0) = (u.clamp(E, 1.0 - E), v.clamp(E, 1.0 - E));
             let n = (point(u0 + E, v0) - point(u0 - E, v0)).cross(point(u0, v0 + E) - point(u0, v0 - E));

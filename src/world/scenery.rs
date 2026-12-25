@@ -9,8 +9,8 @@ use std::f32::consts::TAU;
 
 // Metres of slide between one thing whipping past and the next, sides taking turns
 const NEAR_EVERY: f32 = 11.0;
-const MID_EVERY: f32 = 42.0;
-const SEA_EVERY: f32 = 34.0;
+const MID_EVERY: f32 = 46.0;
+const SEA_EVERY: f32 = 40.0;
 const TRIES: usize = 10;
 // Sky things stay this far over the water
 const DRY: f32 = 3.0;
@@ -192,7 +192,7 @@ pub fn scatter(course: &Course, theme: &Theme, keepout: &Keepout, things: &mut V
         }
     };
     every(SEA_EVERY, 0.0, &mut |s, f, side| s.sea(f, side, true));
-    every(SEA_EVERY, 11.0, &mut |s, f, side| s.sea(f, side, false));
+    every(SEA_EVERY, 20.0, &mut |s, f, side| s.sea(f, side, false));
     every(MID_EVERY, 5.0, &mut |s, f, side| s.mid(f, side));
     every(NEAR_EVERY, 14.0, &mut |s, f, side| s.near(f, side));
 }

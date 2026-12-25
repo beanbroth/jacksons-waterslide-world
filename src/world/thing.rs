@@ -10,7 +10,7 @@ const SIGHT: f32 = 36.0;
 const FARTHEST: f32 = 560.0;
 const GROW: f32 = 0.85;
 // Metres, and times its own size, past which a thing is drawn with its plain model
-const PLAIN: f32 = 130.0;
+const PLAIN: f32 = 115.0;
 const PLAIN_SIZE: f32 = 12.0;
 // Cosine of the widest angle from the middle of the view that can be on screen. The renderer culls to the exact view
 const EDGE: f32 = 0.3;

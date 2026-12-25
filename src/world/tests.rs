@@ -11,7 +11,7 @@ use glam::{Vec3, Vec3Swizzles, Vec4};
 const BESIDE: f32 = 2.5;
 const ABOVE: f32 = 12.0;
 const FLIGHT_ROOM: f32 = 4.0;
-const MOST_TRIANGLES: usize = 45_000;
+const MOST_TRIANGLES: usize = 40_000;
 const MOST_MODELS: usize = 35;
 
 fn park(course: &Course, theme: &Theme) -> Vec<Thing> {
@@ -106,7 +106,7 @@ fn the_view_stays_in_budget() {
     let own = meshes.0.len();
     let wardrobe = Wardrobe::new(&mut meshes);
     let mut queue = Queue::new(meshes.0.len());
-    for level in 1..=8 {
+    for level in 1..=12 {
         let course = generate(level);
         world.build(&course, &Theme::of(level), &wardrobe);
         for f in course.lanes.iter().flat_map(|l| l.frames.iter().step_by(20)) {
