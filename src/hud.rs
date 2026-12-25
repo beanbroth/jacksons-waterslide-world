@@ -22,6 +22,9 @@ pub struct Hud {
     pub soar: f32,
     // How far into the stream the player is, 0 to 1
     pub wet: f32,
+    // Take of the intro as a number, and where the top of Dash's head is on screen, 0 to 1 from the top left
+    pub take: f32,
+    pub head: [f32; 2],
 }
 
 pub const HUD_FLOATS: usize = size_of::<Hud>() / 4;

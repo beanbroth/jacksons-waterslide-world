@@ -1,4 +1,5 @@
 use super::cull::{Frustum, Sight};
+use super::foam::FoamBuffers;
 use super::gl::compile;
 use super::hills::{Hillside, HillMesh};
 use super::picture::Picture;
@@ -36,6 +37,7 @@ struct Programs {
     cloud: WebGlProgram,
     stars: WebGlProgram,
     snow: WebGlProgram,
+    foam: WebGlProgram,
     sprite: WebGlProgram,
 }
 
@@ -49,6 +51,7 @@ pub struct Renderer {
     slide: Slide,
     water: Slide,
     hills: Hillside,
+    foam: FoamBuffers,
     sprites: Sprites,
     shadow: ShadowMap,
     picture: Picture,
@@ -83,6 +86,7 @@ impl Renderer {
             slide: Slide::default(),
             water: Slide::default(),
             hills: Hillside::default(),
+            foam: FoamBuffers::new(&gl),
             sprites: Sprites::new(&gl),
             shadow: ShadowMap::new(&gl, SHADOW_SIZE),
             picture: Picture::default(),
@@ -128,7 +132,7 @@ impl Renderer {
         let map = self.shadow.on().then(|| self.shadow.fit(theme.sun_direction, view.focus));
         let light = map.as_ref().map(light_box);
         let scene = Scene::new(view, &matrix, self.aspect(), theme, map.as_ref().map(|m| (&self.shadow, m)));
-        self.share(&scene.lagoon(self.lagoon).wake(queue.wake));
+        self.share(&scene.lagoon(self.lagoon));
         self.toys.upload(gl, queue, Some(&camera), light.as_ref());
 
         if let Some(light) = &light {
@@ -174,6 +178,8 @@ impl Renderer {
             gl.use_program(Some(&programs.water));
             self.water.draw(gl, &camera.frustum, Some(view.eye));
         }
+        gl.use_program(Some(&programs.foam));
+        self.foam.draw(gl, &queue.foam);
         gl.use_program(Some(&programs.sprite));
         self.sprites.draw(gl, &queue.sprites);
         if theme.snow > 0.0 {
@@ -227,6 +233,7 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
     let cloud = compile(gl, "cloud", include_str!("shaders/cloud.vert"), include_str!("shaders/cloud.frag"))?;
     let stars = compile(gl, "stars", include_str!("shaders/stars.vert"), speck)?;
     let snow = compile(gl, "snow", include_str!("shaders/snow.vert"), speck)?;
+    let foam = compile(gl, "foam", include_str!("shaders/foam.vert"), include_str!("shaders/foam.frag"))?;
     let sprite = compile(gl, "sprite", include_str!("shaders/sprite.vert"), include_str!("shaders/sprite.frag"))?;
     Ok(Programs {
         toy: toy.ready(gl)?,
@@ -240,6 +247,7 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
         cloud: cloud.ready(gl)?,
         stars: stars.ready(gl)?,
         snow: snow.ready(gl)?,
+        foam: foam.ready(gl)?,
         sprite: sprite.ready(gl)?,
     })
 }
