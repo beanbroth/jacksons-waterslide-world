@@ -7,7 +7,8 @@ use super::shadow::ShadowMap;
 use super::slide::Slide;
 use super::sprites::Sprites;
 use super::toys::{Toys, light_box};
-use super::{Meshes, Queue, SlideChunk, View, bake};
+use super::{Meshes, Queue, View, bake};
+use crate::course::mesh::Skins;
 use crate::world::Theme;
 use glam::Vec3;
 use wasm_bindgen::{JsCast, JsValue};
@@ -28,6 +29,7 @@ struct Programs {
     toy_depth: WebGlProgram,
     slide: WebGlProgram,
     slide_depth: WebGlProgram,
+    water: WebGlProgram,
     hills: WebGlProgram,
     sea: WebGlProgram,
     sky: WebGlProgram,
@@ -45,6 +47,7 @@ pub struct Renderer {
     empty: Option<WebGlVertexArrayObject>,
     toys: Toys,
     slide: Slide,
+    water: Slide,
     hills: Hillside,
     sprites: Sprites,
     shadow: ShadowMap,
@@ -78,6 +81,7 @@ impl Renderer {
             empty,
             toys: Toys::new(&gl, meshes),
             slide: Slide::default(),
+            water: Slide::default(),
             hills: Hillside::default(),
             sprites: Sprites::new(&gl),
             shadow: ShadowMap::new(&gl, SHADOW_SIZE),
@@ -95,8 +99,9 @@ impl Renderer {
         self.size.0 as f32 / self.size.1 as f32
     }
 
-    pub fn set_slide(&mut self, chunks: &[SlideChunk]) {
-        self.slide.set(&self.gl, chunks);
+    pub fn set_slide(&mut self, skins: &Skins) {
+        self.slide.set(&self.gl, &skins.slide);
+        self.water.set(&self.gl, &skins.water);
     }
 
     pub fn set_hills(&mut self, mesh: &HillMesh) {
@@ -165,6 +170,9 @@ impl Renderer {
         if !queue.staged {
             gl.use_program(Some(&programs.cloud));
             gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, CLOUDS);
+            // Lies on the slide and hides nothing in the depth, so froth and spray at its surface show over it
+            gl.use_program(Some(&programs.water));
+            self.water.draw(gl, &camera.frustum, Some(view.eye));
         }
         gl.use_program(Some(&programs.sprite));
         self.sprites.draw(gl, &queue.sprites);
@@ -212,6 +220,7 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
     let toy_depth = compile(gl, "toy depth", include_str!("shaders/toy_depth.vert"), nothing)?;
     let slide = compile(gl, "slide", include_str!("shaders/slide.vert"), include_str!("shaders/slide.frag"))?;
     let slide_depth = compile(gl, "slide depth", include_str!("shaders/slide_depth.vert"), nothing)?;
+    let water = compile(gl, "water", include_str!("shaders/water.vert"), include_str!("shaders/water.frag"))?;
     let hills = compile(gl, "hills", include_str!("shaders/hills.vert"), include_str!("shaders/hills.frag"))?;
     let sea = compile(gl, "sea", include_str!("shaders/sea.vert"), include_str!("shaders/sea.frag"))?;
     let sky = compile(gl, "sky", include_str!("shaders/sky.vert"), include_str!("shaders/sky.frag"))?;
@@ -224,6 +233,7 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
         toy_depth: toy_depth.ready(gl)?,
         slide: slide.ready(gl)?,
         slide_depth: slide_depth.ready(gl)?,
+        water: water.ready(gl)?,
         hills: hills.ready(gl)?,
         sea: sea.ready(gl)?,
         sky: sky.ready(gl)?,

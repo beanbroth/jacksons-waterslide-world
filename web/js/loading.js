@@ -1,5 +1,4 @@
 import { Spring, wake } from './feel.js';
-import { logo } from './logo.js';
 
 const FILL = [1.6, 1];
 const GONE = [3, 1];
@@ -8,12 +7,10 @@ const EXPECTED = 1_000_000;
 
 const root = document.getElementById('loading');
 const fill = root.querySelector('.loading-bar i');
-const art = logo(root.querySelector('.logo'));
 const bar = new Spring(FILL);
 let share = 0.05, over = false;
 
 export function loading() {
-  art.open();
   wake(dt => {
     bar.step(share, dt);
     fill.style.transform = `translateX(${(Math.min(bar.value, 1) - 1) * 100}%)`;
@@ -43,7 +40,6 @@ export function loaded() {
     root.style.opacity = Math.max(0, shown.step(0, Math.min(dt, 1 / 30)));
     if (shown.value > 0.01) return false;
     over = true;
-    art.close();
     root.remove();
     return true;
   });
