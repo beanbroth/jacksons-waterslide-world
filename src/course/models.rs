@@ -25,7 +25,6 @@ pub struct Models {
     pub deck: MeshId,
     pub pole: MeshId,
     pub flag: MeshId,
-    pub nose: MeshId,
     // Points along x on both of its faces
     pub board: MeshId,
 }
@@ -108,9 +107,6 @@ impl Models {
             }),
             flag: make(&|b| {
                 b.extrude(&[Vec2::new(0.1, 2.4), Vec2::new(0.1, 1.5), Vec2::new(1.5, 1.95)], 0.06, 0.0);
-            }),
-            nose: make(&|b| {
-                b.paint(Paint::A.gloss(0.7)).move_to(0.0, -0.04, 0.0).ellipsoid(Vec3::new(0.38, 0.34, 0.8), 12);
             }),
             board: make(&|b| {
                 b.paint(Paint::B.gloss(0.7)).move_to(0.0, 1.5, 0.0).block(Vec3::new(2.6, 1.7, 0.2), 0.1, 1);

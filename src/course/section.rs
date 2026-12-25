@@ -1,13 +1,16 @@
 use super::Frame;
 use super::sheet::Point;
 use crate::core::color::SLIDE_RED;
-use crate::core::{Rgb, ramp};
+use crate::core::{Rgb, mix, ramp};
 use glam::Vec3;
 use std::f32::consts::PI;
 
 pub const THICK: f32 = 0.2;
 pub const TRIM: Rgb = Rgb::hex(0xfff4ec);
 const BEAD: f32 = 0.17;
+// The lip along a divider, which forks into the lips of the two walls it splits into
+const SHARED_BEAD: f32 = 0.27;
+const SHARED_LIFT: f32 = -0.03;
 const BEAD_STEPS: usize = 5;
 const WALL_STEPS: usize = 5;
 const FLOOR_STEPS: usize = 2;
@@ -53,12 +56,18 @@ pub fn inside(f: &Frame, lift: f32, color: Rgb) -> Vec<Point> {
     points
 }
 
+// How much of its own thickness and lip the left and right wall have, 0 where a wall is shared with the next trough
+pub type Rims = [f32; 2];
+pub const WHOLE: Rims = [1.0, 1.0];
+
 // Points under the slide from right to left, `depth` out from the inside
-pub fn outside(f: &Frame, depth: f32, color: Rgb) -> Vec<Point> {
+pub fn outside(f: &Frame, rims: Rims, depth: f32, color: Rgb) -> Vec<Point> {
     let shell = Frame { lanes: 1, ridge: 0.0, ..*f };
     let mut points: Vec<Point> = across(f.flat, f.radius, OUTER_STEPS, 1)
         .map(|x| {
             let normal = shell.normal(x);
+            let up_wall = (x.abs() - f.flat).max(0.0) / (f.half_width() - f.flat);
+            let depth = depth * mix(1.0, rims[(x > 0.0) as usize].max(0.1), up_wall);
             Point { pos: shell.point(x) - normal * depth, normal: -normal, x, color, wet: 0, cut: false }
         })
         .collect();
@@ -75,32 +84,30 @@ fn bead(out: &mut Vec<Point>, middle: Vec3, from: Vec3, over: Vec3, radius: f32,
 }
 
 // The whole way round: left rim, inside with its dividers, right rim, underside
-pub fn section(f: &Frame) -> Vec<Point> {
+pub fn section(f: &Frame, rims: Rims) -> Vec<Point> {
     let half = f.half_width();
-    let rim = |x: f32| {
+    let rim = |x: f32, own: f32| {
         let (normal, up) = (f.normal(x), f.across(x) * x.signum());
-        (f.point(x) - normal * THICK * 0.5 + up * 0.04, normal, up)
+        let shared = f.point(x) + f.up * SHARED_LIFT;
+        (shared.lerp(f.point(x) - normal * THICK * 0.5 + up * 0.04, own), normal, up, mix(SHARED_BEAD, BEAD, own))
     };
     let mut points = Vec::with_capacity(64);
-    let (middle, normal, up) = rim(-half);
-    bead(&mut points, middle, -normal, up, BEAD, -half);
+    let (middle, normal, up, size) = rim(-half, rims[0]);
+    bead(&mut points, middle, -normal, up, size, -half);
 
     let inside = inside(f, 0.0, SLIDE_RED);
     let each = inside.len() / f.lanes.max(1) as usize;
     for (lane, trough) in inside.chunks(each).enumerate() {
         if lane > 0 {
             let x = trough[0].x;
-            // Swells where it meets the two rims it splits into
-            let meet = ramp(0.75, 1.0, f.ridge);
-            let size = BEAD * (ramp(0.0, 0.35, f.ridge) + 0.75 * meet);
-            let crest = f.point(x - 0.001);
-            bead(&mut points, crest + f.up * (size * 0.2 - 0.1 * meet), -f.right, f.up, size, x);
+            let size = SHARED_BEAD * ramp(0.0, 1.0, f.ridge);
+            bead(&mut points, f.point(x - 0.001) + f.up * SHARED_LIFT * f.ridge, -f.right, f.up, size, x);
         }
         points.extend_from_slice(trough);
     }
 
-    let (middle, normal, up) = rim(half);
-    bead(&mut points, middle, normal, up, BEAD, half);
-    points.extend(outside(f, THICK, SLIDE_RED.scale(0.8)));
+    let (middle, normal, up, size) = rim(half, rims[1]);
+    bead(&mut points, middle, normal, up, size, half);
+    points.extend(outside(f, rims, THICK, SLIDE_RED.scale(0.8)));
     points
 }

@@ -1,6 +1,7 @@
-use super::section::{THICK, TRIM, inside, outside, section};
+use super::section::{Rims, THICK, TRIM, WHOLE, inside, outside, section};
 use super::sheet::{Point, Sheet};
-use super::{Course, Frame, Lane};
+use super::{Course, Flavor, Frame, Lane};
+use crate::core::ramp;
 use crate::core::color::{SLIDE_RED, STAR_GOLD, STEEL};
 use crate::render::SlideChunk;
 use glam::Vec3;
@@ -13,13 +14,14 @@ const TURN_EACH_ROW: f32 = 0.055;
 // Metres between the joints of the moulded panels, and from a lane's ends to its nearest one
 const PANEL: usize = 12;
 const PANEL_END: usize = 5;
+// Metres from a fork or join where two branches' walls start and finish coming apart
+const PARTING: [f32; 2] = [1.0, 10.0];
 
 pub fn build(course: &Course) -> Vec<SlideChunk> {
     let mut chunks = Vec::new();
     let shifts = shifts(course);
     for (i, lane) in course.lanes.iter().enumerate() {
-        let fed = |by_jump: bool| course.lanes.iter().any(|l| l.jump == by_jump && l.exits.iter().any(|e| e.lane == i));
-        let slide = Slide { lane, shift: shifts[i], open: !fed(false) };
+        let slide = Slide::new(course, i, shifts[i]);
         let mut from = 0;
         while from + 1 < lane.frames.len() {
             // A last piece too short for its own chunk joins the one before
@@ -48,9 +50,36 @@ struct Slide<'a> {
     shift: f32,
     // Nothing leads into its start
     open: bool,
+    // Whether its left and right walls are shared with the next branch where it leaves a fork and where it rejoins
+    forks: [bool; 2],
+    joins: [bool; 2],
 }
 
-impl Slide<'_> {
+// Whether a trough `x` across a trunk has others to its left and right
+fn beside(trunk: &Frame, x: f32) -> [bool; 2] {
+    let far = trunk.lane_center(trunk.lanes.max(1) as usize - 1) - 0.1;
+    [x > -far, x < far]
+}
+
+impl<'a> Slide<'a> {
+    fn new(course: &'a Course, index: usize, shift: f32) -> Self {
+        let lane = &course.lanes[index];
+        let feeds = |l: &&Lane| !l.jump && l.exits.iter().any(|e| e.lane == index);
+        let from = course.lanes.iter().find(feeds);
+        let forks = from.filter(|l| l.exits.len() > 1).map_or([false; 2], |l| {
+            let offset = l.exits.iter().find(|e| e.lane == index).map_or(0.0, |e| e.offset);
+            beside(&l.frames[l.frames.len() - 1], offset)
+        });
+        let rejoins = !lane.jump && lane.flavor != Flavor::Trunk;
+        let joins = lane.exits.first().filter(|_| rejoins).map_or([false; 2], |e| beside(&course.lanes[e.lane].frames[0], -e.offset));
+        Self { lane, shift, open: from.is_none(), forks, joins }
+    }
+
+    fn rims(&self, s: f32) -> Rims {
+        let own = |shared: bool, far: f32| if shared { ramp(PARTING[0], PARTING[1], far) } else { 1.0 };
+        [0, 1].map(|side| own(self.forks[side], s).min(own(self.joins[side], self.lane.len() - s)))
+    }
+
     fn chunk(&self, from: usize, to: usize) -> SlideChunk {
         let mut sheet = Sheet::default();
         self.skin(&mut sheet, from, to);
@@ -94,7 +123,8 @@ impl Slide<'_> {
         let (mut at, mut before) = (from, None);
         loop {
             let f = frames[at];
-            let points = section(&f);
+            let rims = self.rims(at as f32);
+            let points = section(&f, rims);
             let row = self.row(sheet, points.clone(), at as f32);
             if let Some(before) = before {
                 sheet.bridge(before, row, &points);
@@ -105,15 +135,21 @@ impl Slide<'_> {
             let mut next = at + 1;
             let lanes = frames[next].lanes;
             before = if lanes == f.lanes {
-                while next < to && next - at < LONGEST_ROW && frames[next + 1].lanes == lanes && near(&f, &frames[next + 1]) {
+                let parting = |s: usize| (0..2).any(|side| (self.rims(s as f32)[side] - rims[side]).abs() > 0.3);
+                while next < to
+                    && next - at < LONGEST_ROW
+                    && frames[next + 1].lanes == lanes
+                    && near(&f, &frames[next + 1])
+                    && !parting(next + 1)
+                {
                     next += 1;
                 }
                 Some(row)
             } else if lanes > f.lanes {
                 // Dividers start or stop where the floor is still flat, so one row is made again with the other layout
-                Some(self.row(sheet, section(&Frame { lanes, ridge: 0.0, ..f }), at as f32))
+                Some(self.row(sheet, section(&Frame { lanes, ridge: 0.0, ..f }, WHOLE), at as f32))
             } else {
-                let end = self.row(sheet, section(&Frame { lanes: f.lanes, ridge: 0.0, ..frames[next] }), next as f32);
+                let end = self.row(sheet, section(&Frame { lanes: f.lanes, ridge: 0.0, ..frames[next] }, WHOLE), next as f32);
                 sheet.bridge(row, end, &points);
                 None
             };
@@ -128,17 +164,18 @@ impl Slide<'_> {
 
         let [near, far] = [s - 0.14, s + 0.14].map(|s| self.lane.frame(s));
         let shade = SLIDE_RED.scale(0.7);
+        let rims = self.rims(s);
         let flat = |f: &Frame, depth: f32, normal: Vec3| {
-            let mut points = outside(f, depth, shade);
+            let mut points = outside(f, rims, depth, shade);
             points.iter_mut().for_each(|p| p.normal = normal);
             points
         };
         let (low, high) = (THICK - 0.02, THICK + 0.13);
         self.strip(sheet, [flat(&near, low, -near.tangent), flat(&near, high, -near.tangent)], [s, s]);
-        self.strip(sheet, [outside(&near, high, shade), outside(&far, high, shade)], [s, s]);
+        self.strip(sheet, [outside(&near, rims, high, shade), outside(&far, rims, high, shade)], [s, s]);
         self.strip(sheet, [flat(&far, high, far.tangent), flat(&far, low, far.tangent)], [s, s]);
         let f = self.lane.frame(s);
-        for p in outside(&f, high, STEEL) {
+        for p in outside(&f, rims, high, STEEL) {
             let side = f.tangent.cross(p.normal) * 0.07;
             let along = f.tangent * 0.07;
             let top = p.pos + p.normal * 0.07;

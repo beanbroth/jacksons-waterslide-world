@@ -1,6 +1,5 @@
 use super::models::{ARCH_HALF, DISC_HEIGHT, GATE_HALF, Models};
 use super::pillars::Pillars;
-use super::section::TRIM;
 use super::{Course, Flavor, Frame, Lane};
 use crate::core::color::{INK, STEEL, WHITE};
 use crate::core::{Rgb, wave};
@@ -92,9 +91,6 @@ impl Furniture {
         self.still.push(Part { mesh: self.models.deck, at: Affine3A::from_mat3_translation(standing(&top), top.pos), a: GATE_BLUE, b: STEEL, far: FAR });
         self.gate(&course.lanes[0].frame(16.0));
         for lane in &course.lanes {
-            for f in [lane.frames[0], lane.frames[lane.frames.len() - 1]].iter().filter(|f| f.ridge > 0.0) {
-                self.noses(f);
-            }
             if lane.exits.len() > 1 {
                 for exit in &lane.exits {
                     let branch = &course.lanes[exit.lane];
@@ -143,15 +139,6 @@ impl Furniture {
                 self.still.push(Part { mesh: self.models.board, at: Affine3A::from_mat3_translation(standing(&f) * facing, foot), a: WHITE, b: GATE_BLUE, far: SMALL_FAR });
             }
             s += BOARDS_APART;
-        }
-    }
-
-    // Covers the ends of the branches' rims where they meet on a divider
-    fn noses(&mut self, f: &Frame) {
-        for lane in 1..f.lanes as usize {
-            let x = lane as f32 * f.lane_width() - f.half_width();
-            let at = Affine3A::from_mat3_translation(standing(f), f.point(x));
-            self.still.push(Part { mesh: self.models.nose, at, a: TRIM, b: TRIM, far: SMALL_FAR });
         }
     }
 
