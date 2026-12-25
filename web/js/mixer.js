@@ -24,7 +24,7 @@ const SOUNDS = {
   dodge: { volume: 0.7, clips: 3, spread: 0.08 },
   boost: { volume: 0.9, voices: 2 },
   fly: { volume: 0.9, voices: 2 },
-  woah: { volume: 0.5, voices: 1 },
+  woah: { volume: 0.7, voices: 1 },
   land: { volume: 0.9, clips: 3, spread: 0.08, voices: 2 },
   splash: { volume: 0.7, clips: 2, spread: 0.1 },
   plunge: { volume: 1, voices: 2 },
@@ -43,7 +43,7 @@ const SOUNDS = {
 // Seconds round each loop. Its file runs on past both ends by LEAD, as browsers trim an mp3's padding differently
 const FLOWS = { water: 6, wind: 5.9, crowd: 6 };
 const TUNES = { menu: 32, race: 51.2 };
-const TUNE_VOLUME = { menu: 0.75, race: 0.5 };
+const TUNE_VOLUME = { menu: 0.7, race: 0.6 };
 const LEAD = 0.1;
 
 const clips = new Map();
