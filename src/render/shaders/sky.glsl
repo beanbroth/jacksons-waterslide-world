@@ -19,7 +19,8 @@ vec4 fogged(highp vec3 pos) {
     return vec4(sky(offset / max(far, 0.001)), haze(far));
 }
 
-// Pushed off the surface so it does not shade itself
+// Pushed off the surface so it does not shade itself, further where the sun only grazes it
 highp vec3 mapped(highp vec3 pos, vec3 normal) {
-    return (uShadow * vec4(pos + normal * 0.07 + uSun.xyz * 0.03, 1.0)).xyz;
+    float graze = 1.0 - abs(dot(normal, uSun.xyz));
+    return (uShadow * vec4(pos + normal * (0.06 + 0.18 * graze) + uSun.xyz * 0.03, 1.0)).xyz;
 }

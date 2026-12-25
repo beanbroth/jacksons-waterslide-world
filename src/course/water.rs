@@ -24,6 +24,7 @@ const FALL: f32 = 0.85;
 const FALL_ROWS: usize = 9;
 const FALL_SPEED: f32 = 13.0;
 const FALL_WIDE: f32 = 0.7;
+const OVERLAP: f32 = 0.4;
 // Metres from the bank past which the shader cannot tell how far
 const DEEPEST: f32 = 2.0;
 // Metres it froths for where it starts, as at a landing
@@ -155,13 +156,18 @@ fn across(slide: &Slide, s: f32, f: &Frame) -> Vec<Corner> {
 pub fn chunk(slide: &Slide, from: usize, to: usize) -> SlideChunk {
     let mut sheet = Sheet::default();
     let stretch = Stretch { start: slide.along(from as f32), end: slide.along(to as f32) };
-    for run in slide.rows(from, to) {
+    for (i, run) in slide.rows(from, to).into_iter().enumerate() {
         let mut before = None;
         // The rows a far piece keeps, by the same rule as the slide's own in ../render/thin.rs
         let mut kept: Vec<(u16, i32, f32)> = Vec::new();
-        for (at, f) in run {
-            let along = slide.along(at as f32);
-            let corners = across(slide, at as f32, &f);
+        for (k, (at, f)) in run.into_iter().enumerate() {
+            let mut along = slide.along(at as f32);
+            let mut corners = across(slide, at as f32, &f);
+            if i > 0 && k == 0 {
+                // Runs have their corners in different places, so one starts under the end of the last to leave no crack
+                corners.iter_mut().for_each(|c| c.pos -= f.tangent * OVERLAP);
+                along -= OVERLAP * slide.lane.scale;
+            }
             let row = sheet.row(&corners, along);
             if let Some(before) = before.replace(row) {
                 bridge(&mut sheet.indices, before, row, corners.len());
