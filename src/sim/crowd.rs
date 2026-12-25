@@ -18,7 +18,13 @@ pub const RACERS: usize = RIVALS + 1;
 
 // Metres ahead of the player each rival likes to be, early in the race and by its end
 const EARLY: [f32; RIVALS] = [20.0, 13.0, 6.0, -14.0, -20.0];
-const LATE: [f32; RIVALS] = [6.0, -11.0, -15.0, -20.0, -26.0];
+const LATE: [f32; RIVALS] = [2.0, -7.0, -13.0, -20.0, -26.0];
+const LUCK: f32 = 7.0;
+// How a bump and a neat move change the player's form, and the metres it is worth against the rivals
+const CLUMSY: f32 = 0.3;
+const NEAT: f32 = 0.2;
+const FORM_FADE: f32 = 0.05;
+const FORM_LEAD: f32 = 9.0;
 // Metres down the first lane and share of its half width
 const START: [(f32, f32); RIVALS] = [(8.0, -0.55), (7.0, 0.55), (4.5, -0.42), (3.5, 0.44), (0.8, -0.2)];
 const CHASE: f32 = 0.012;
@@ -100,6 +106,8 @@ pub struct Crowd {
     clock: f32,
     place: u32,
     streak: u32,
+    // How well the player rides, -1 to 1
+    form: f32,
     hand: Pilot,
 }
 
@@ -142,6 +150,7 @@ impl Crowd {
             clock: 0.0,
             place: 1,
             streak: 0,
+            form: 0.0,
             hand: Pilot::new(1, 1.2, 1.0),
         }
     }
@@ -150,7 +159,7 @@ impl Crowd {
         self.rng = Rng::new(course.level as u64 + 77);
         self.hand = Pilot::new(course.level as u64, 1.2, 1.0);
         self.hand.stars = true;
-        (self.clock, self.place, self.streak) = (0.0, RACERS as u32, 0);
+        (self.clock, self.place, self.streak, self.form) = (0.0, RACERS as u32, 0, 0.0);
         self.ramps.clear();
         self.ramps.extend(course.lanes.iter().filter(|l| l.jump).map(|l| l.start + l.len() * l.scale));
         self.ramps.sort_by(f32::total_cmp);
@@ -201,6 +210,7 @@ impl Crowd {
 
     pub fn step(&mut self, course: &Course, player: &mut Rider, dt: f32, fx: &mut Fx) {
         self.clock += dt;
+        self.form *= (-FORM_FADE * dt).exp();
         self.near.clear();
         self.near.push(Near { spot: player.spot, speed: player.speed });
         for o in self.others.iter().filter(|o| !o.parked && o.rider.mode == Mode::Slide) {
@@ -214,7 +224,7 @@ impl Crowd {
                 continue;
             }
             (o.down, o.rest) = (o.down - dt, o.rest - dt);
-            o.rider.pace = o.pace(course, player, at, self.clock);
+            o.rider.pace = o.pace(course, player, at, self.clock, self.form);
             let input = if o.down > 0.0 { Input::default() } else { o.pilot.steer(course, &o.rider, &self.near, dt) };
             o.rider.step(course, input, dt, fx);
         }
@@ -298,12 +308,12 @@ impl Crowd {
                 }
                 player.drift -= right * 4.0 * strength;
                 player.knock -= player.across * right * 4.0 * strength + player.along * 3.0 * strength;
-                self.streak = 0;
+                (self.streak, self.form) = (0, (self.form - CLUMSY).max(-1.0));
                 let at = player.pos + off * 0.5;
                 fx.say(Event::Bump, at, strength, 0.0, 0.0);
                 fx.shake.add(0.25 + 0.25 * strength);
                 fx.stop(0.05);
-                spray(fx, at, player.vel * 0.5 + player.up * 4.0, 26, 6.0);
+                spray(fx, at, player.vel * 0.5 + player.up * 4.0, 18, 6.0);
             } else if gap < 1.0 && o.rest < REST - 0.4 {
                 let push = player.across * right * 30.0 * (1.0 - gap) * dt;
                 r.shove(push);
@@ -311,7 +321,7 @@ impl Crowd {
             }
             let ahead = along > 0.0;
             if o.ahead && !ahead && sliding && o.rest <= 0.0 && side.length() < wide + PASS - WIDTH && player.speed - r.speed > HARD {
-                self.streak += 1;
+                (self.streak, self.form) = (self.streak + 1, (self.form + NEAT).min(1.0));
                 fx.say(Event::Dodge, r.pos, self.streak as f32, 0.0, 0.0);
             }
             o.ahead = ahead;
@@ -394,7 +404,7 @@ impl Crowd {
 }
 
 impl Other {
-    fn pace(&self, course: &Course, player: &Rider, at: f32, clock: f32) -> f32 {
+    fn pace(&self, course: &Course, player: &Rider, at: f32, clock: f32, form: f32) -> f32 {
         let here = self.rider.distance(course);
         let lane = &course.lanes[self.rider.spot.lane];
         let left = lane.len() - self.rider.spot.s;
@@ -405,9 +415,10 @@ impl Other {
         match self.role {
             Role::Rival => {
                 let i = self.place.min(RIVALS - 1);
-                let want = mix(EARLY[i], LATE[i], player.progress(course)) + 6.0 * wave(clock * 0.06 + i as f32 * 0.37);
+                let late = LATE[i] + self.rider.twist * LUCK;
+                let want = mix(EARLY[i], late, player.progress(course)) + 5.0 * wave(clock * 0.06 + i as f32 * 0.37) - form * FORM_LEAD;
                 // Never for long between the player and the camera
-                let want = if (-CROWDING..2.0).contains(&want) { if want > -4.0 { 2.0 } else { -CROWDING } } else { want };
+                let want = if (-CROWDING..2.0).contains(&want) { if want > -2.0 { 2.0 } else { -CROWDING } } else { want };
                 1.0 + ((want - (here - at)) * CHASE).clamp(-HELD_BACK, HURRIED)
             }
             Role::Ring if run_up => 0.85,

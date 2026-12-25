@@ -22,7 +22,9 @@ const FOLLOW: f32 = 0.6;
 const FOLLOW_NARROW: f32 = 0.9;
 const AHEAD: f32 = 24.0;
 // How far the view turns from the rider's way to the road ahead
-const GLANCE: f32 = 0.9;
+const GLANCE: f32 = 0.7;
+const GLANCE_NARROW: f32 = 0.25;
+const POOL_BACK: f32 = 7.0;
 const RUSH: f32 = 0.012;
 const ROLL: f32 = 0.09;
 
@@ -34,7 +36,10 @@ const TILT: Tune = Tune::new(0.8, 1.0);
 const THUMP: Tune = Tune::new(2.6, 0.45);
 const SWOOP: Tune = Tune::new(0.42, 1.0);
 const SWOOP_FROM: f32 = 2.7;
-const ORBIT: f32 = 0.22;
+// Radians a second round the pool: quickly to the rider's face, then slowly on
+const ORBIT_FAST: f32 = 0.75;
+const ORBIT: f32 = 0.18;
+const ORBIT_FACE: f32 = 2.4;
 
 pub struct Camera {
     // Metres across the slide that the screen's short side covers at the rider
@@ -128,18 +133,21 @@ impl Camera {
                 let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.2));
                 let slope = rider.along.y.clamp(-0.6, 0.1);
                 let road = level(Self::road(course, rider) - target).normalize_or(ahead);
-                let look = ahead.lerp(road, GLANCE * mix(1.0, 0.5, narrow)).normalize_or(ahead);
-                ((ahead + Vec3::Y * slope).normalize() * -far + Vec3::Y * far * high, look + Vec3::Y * (slope * 0.8 - tall * HORIZON))
+                // Back along the bend, not straight back over its rim
+                let inside = level(rider.along.cross(Vec3::Y)) * rider.bend.clamp(-0.03, 0.03) * far * far * 0.5;
+                let offset = (ahead + Vec3::Y * slope).normalize() * -far + Vec3::Y * far * high + inside;
+                let look = level(-offset).normalize_or(ahead).lerp(road, mix(GLANCE, GLANCE_NARROW, narrow)).normalize_or(ahead);
+                (offset, look + Vec3::Y * (slope * 0.8 - tall * HORIZON))
             }
             Mode::Fly => {
                 let aside = rider.across * back * 0.28 * if rider.twist < 0.0 { -1.0 } else { 1.0 };
-                let offset = ahead * -back * 1.15 + Vec3::Y * back * 0.55 + aside;
+                let offset = ahead * -back * mix(1.15, 1.0, narrow) + Vec3::Y * back * 0.55 + aside;
                 (offset, (Self::road(course, rider) - rider.pos) * mix(0.35, 0.1, narrow) - offset)
             }
             Mode::Pool => {
-                self.orbit += ORBIT * dt;
+                self.orbit += mix(ORBIT_FAST, ORBIT, ramp(ORBIT_FACE * 0.4, ORBIT_FACE, self.orbit)) * dt;
                 let around = Quat::from_rotation_y(self.orbit) * -ahead;
-                let offset = around * back * 0.95 + Vec3::Y * back * 0.42;
+                let offset = around * POOL_BACK + Vec3::Y * POOL_BACK * 0.42;
                 (offset, Vec3::Y * 0.5 - offset)
             }
         };
