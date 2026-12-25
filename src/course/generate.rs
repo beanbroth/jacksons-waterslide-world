@@ -328,6 +328,7 @@ pub fn generate(level: u32) -> Course {
         stars: Vec::new(),
         props: Vec::new(),
         boosts: Vec::new(),
+        leaps: Vec::new(),
     };
     stream::pour(&mut course);
     scatter::fill(&mut course, layout.rng);

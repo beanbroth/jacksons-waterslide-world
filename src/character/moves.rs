@@ -31,6 +31,13 @@ const FLYING: Feel = Feel {
     shift: Tune::new(1.6, 0.35),
     wind: 0.3,
 };
+const SHOWING: Feel = Feel {
+    body: Tune::new(3.0, 0.5),
+    head: Tune::new(2.6, 0.45),
+    limbs: Tune::new(3.0, 0.35),
+    wind: 0.1,
+    ..FLYING
+};
 const TUMBLING: Feel = Feel {
     floor: Floor::Slide,
     body: Tune::new(2.6, 0.55),
@@ -83,6 +90,15 @@ pub enum Swim {
 }
 
 pub const SWIMS: [Swim; 3] = [Swim::Paddle, Swim::Wave, Swim::Splash];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Trick {
+    Star,
+    Flap,
+    Fist,
+}
+
+pub const TRICKS: [Trick; 3] = [Trick::Star, Trick::Flap, Trick::Fist];
 
 pub fn belly(cue: &Cue) -> Stance {
     let mut s = Stance::new(LYING);
@@ -169,6 +185,24 @@ pub fn fly(cue: &Cue) -> Stance {
         Flail::Panic => [0.0, 0.37].map(|late| Vec3::new(0.9 * wave(beat * 0.8 - late), 1.5 + 1.15 * wave(beat * 1.2 - late), 0.0)),
         Flail::Swim => [0.0, 0.5].map(|half| Vec3::new(1.6 + 1.5 * wave(beat * 0.8 + half), 0.5 + 0.4 * wave(beat * 0.8 + half + 0.25), 0.0)),
     };
+    s
+}
+
+pub fn trick(cue: &Cue) -> Stance {
+    let mut s = Stance::new(SHOWING);
+    let (c, t) = (cue.clock, cue.t);
+    s.body = Vec3::new(FRAC_PI_2 - 0.35, 0.0, 0.12 * wave(c * 1.1));
+    s.head = Vec3::new(-0.7, 0.35 * wave(c * 0.9), 0.0);
+    s.legs = [1.0, -1.0].map(|side| Vec3::new(-0.15 + 0.3 * side * wave(c * 1.6), 0.75, 0.0));
+    let (hand, other) = cue.hands();
+    match TRICKS[cue.pick % TRICKS.len()] {
+        Trick::Star => s.arms = [1.0, -1.0].map(|side| Vec3::new(0.1, 2.0 + 0.15 * side * wave(c * 2.0), 0.0)),
+        Trick::Flap => s.arms = [0.0, 0.05].map(|late| Vec3::new(0.15, 1.6 + 1.0 * wave(t * 3.0 - late), 0.0)),
+        Trick::Fist => {
+            s.arms[hand] = Vec3::new(0.2, 2.9, 0.0);
+            s.arms[other] = Vec3::new(-0.3, 1.0 + 0.3 * wave(c * 2.4), 0.0);
+        }
+    }
     s
 }
 

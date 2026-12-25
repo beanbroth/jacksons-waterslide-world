@@ -13,6 +13,8 @@ const BESIDE: f32 = 3.5;
 const STAR_LOOK: f32 = 0.9;
 const FORK_LOOK: f32 = 55.0;
 const TURN: f32 = 0.3;
+const LEAP_LOOK: f32 = 40.0;
+const LEAP_SECONDS: f32 = 0.33;
 const LEAD: f32 = 0.04;
 
 // Where a rider is and how fast it goes along the lane, for others to steer round
@@ -30,6 +32,8 @@ pub struct Pilot {
     pub home: f32,
     pub stars: bool,
     pub hardest: f32,
+    // Share of the leaps over the rim it goes for
+    pub daring: f32,
     aim: f32,
     path: f32,
     lane: usize,
@@ -41,7 +45,7 @@ impl Pilot {
     pub fn new(seed: u64, sway: f32, hardest: f32) -> Self {
         let mut rng = Rng::new(seed);
         let (clock, path, wait) = (rng.range(0.0, 30.0), rng.unit(), rng.unit() * THINK);
-        Self { rng, sway, home: 0.0, stars: false, hardest, aim: 0.0, path, lane: 0, wait, clock }
+        Self { rng, sway, home: 0.0, stars: false, hardest, daring: 0.0, aim: 0.0, path, lane: 0, wait, clock }
     }
 
     pub fn steer(&mut self, course: &Course, rider: &Rider, others: &[Near], dt: f32) -> Input {
@@ -50,10 +54,14 @@ impl Pilot {
         match rider.mode {
             Mode::Pool => return Input::default(),
             Mode::Fly => return Input { axis: self.hardest * wave(self.clock * 0.3), drag: 0.0 },
+            Mode::Rim => return Input::default(),
             Mode::Slide => {}
         }
         if self.lane != rider.spot.lane {
             (self.lane, self.path) = (rider.spot.lane, self.rng.unit());
+        }
+        if let Some(axis) = self.leap(course, rider) {
+            return Input { axis, drag: 0.0 };
         }
         if self.wait <= 0.0 {
             self.wait = THINK;
@@ -61,6 +69,25 @@ impl Pilot {
         }
         let off = self.aim - rider.spot.x - rider.drift * LEAD;
         Input { axis: (off * TURN).clamp(-self.hardest, self.hardest), drag: 0.0 }
+    }
+
+    // Rides up the wall along a row of stars that goes over the rim
+    fn leap(&self, course: &Course, rider: &Rider) -> Option<f32> {
+        let spot = rider.spot;
+        for (i, leap) in course.leaps.iter().enumerate().filter(|(_, l)| l.spot.lane == spot.lane) {
+            let left = leap.spot.s - spot.s;
+            let game = self.stars || (self.path + i as f32 * 0.37).fract() < self.daring;
+            if !game || !(-2.0..LEAP_LOOK).contains(&left) {
+                continue;
+            }
+            // About as long as the way up the wall takes
+            if left < rider.speed * LEAP_SECONDS {
+                return Some(leap.arc.side);
+            }
+            let off = -0.2 * leap.spot.x - spot.x - rider.drift * LEAD;
+            return Some((off * TURN).clamp(-1.0, 1.0));
+        }
+        None
     }
 
     fn choose(&self, course: &Course, rider: &Rider, others: &[Near]) -> f32 {

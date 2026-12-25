@@ -68,8 +68,8 @@ impl Fx {
                     self.slow(SLOW_MOTION);
                 }
             }
-            (Mode::Fly, Mode::Slide) => {
-                let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0);
+            (Mode::Fly | Mode::Rim, Mode::Slide) => {
+                let strength = (-came.dot(rider.up) / HARD).clamp(0.25, 1.0) * if before == Mode::Rim { 0.6 } else { 1.0 };
                 self.land(rider.ground, rider.up, rider.vel, strength);
                 for i in 0..RING {
                     let way = Vec2::from_angle(i as f32 / RING as f32 * TAU) * (5.0 + 5.0 * strength);

@@ -238,6 +238,7 @@ impl Game {
         let act = match p.mode {
             Mode::Slide => Act::Belly,
             Mode::Fly => Act::Fly,
+            Mode::Rim => Act::Trick,
             Mode::Pool => Act::Float,
         };
         Drive { act, root: p.root(), velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
@@ -251,7 +252,7 @@ impl Game {
         h.stars = self.stars.count as f32;
         h.place = self.crowd.place() as f32;
         h.racers = RACERS as f32;
-        h.airborne = (self.player.mode == Mode::Fly) as u32 as f32;
+        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
         h.wings = 0.0;
