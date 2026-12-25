@@ -136,7 +136,9 @@ impl Game {
         self.clock += real;
         let dt = self.fx.step(real);
         self.world.step(dt);
-        if self.screen == Screen::Race { self.race(dt, real, aspect) } else { self.stage(real, aspect) }
+        let view = if self.screen == Screen::Race { self.race(dt, real, aspect) } else { self.stage(real, aspect) };
+        self.fx.looking = view.target - view.eye;
+        view
     }
 
     fn race(&mut self, dt: f32, real: f32, aspect: f32) -> View {
