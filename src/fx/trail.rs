@@ -92,10 +92,11 @@ impl Fx {
         let ahead = rider.vel.normalize_or(Vec3::NEG_Z);
         let side = ahead.cross(rider.up).normalize_or(Vec3::X);
         self.trail.boosted -= dt;
-        let light = 160.0 * ramp(0.0, BOOST_SECONDS * 0.6, self.trail.boosted);
+        let light = 110.0 * ramp(0.0, BOOST_SECONDS * 0.6, self.trail.boosted);
         for _ in 0..due(&mut self.trail.carry.jet, light, dt) {
-            let turn = Vec2::from_angle(self.rng.range(0.0, TAU)) * self.rng.range(0.4, 0.8);
-            let from = rider.pos + side * turn.x + rider.up * turn.y.abs() - ahead * self.rng.range(-0.5, BODY);
+            let way = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
+            let beside = side * way * self.rng.range(BESIDE + 0.25, BESIDE + 0.6) + rider.up * self.rng.range(-0.3, 0.2);
+            let from = rider.pos + beside - ahead * self.rng.range(-0.5, BODY);
             self.jet(from, rider.vel);
         }
         if rider.mode == Mode::Slide {
