@@ -7,14 +7,19 @@ pub mod mesh;
 mod models;
 mod pen;
 mod pillars;
+pub mod rim;
 mod scatter;
 mod section;
 mod sheet;
 mod stacks;
 mod stream;
+mod water;
 
 pub use frame::Frame;
 pub use furniture::Furniture;
+pub use rim::Leap;
+#[cfg(test)]
+pub use stream::pour;
 use glam::Vec3;
 
 // Metres between frames
@@ -114,6 +119,7 @@ pub struct Course {
     pub stars: Vec<StarSpot>,
     pub props: Vec<PropSpot>,
     pub boosts: Vec<Spot>,
+    pub leaps: Vec<Leap>,
 }
 
 pub enum Step {

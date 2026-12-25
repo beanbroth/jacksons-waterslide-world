@@ -8,6 +8,8 @@ const CELLS: [f32; 4] = [16.0, 12.0, 8.0, 6.0];
 // A simpler model has at most this share of the triangles to be worth a second draw
 const WORTH: f32 = 0.5;
 const SMALL: usize = 240;
+// Prints are small, so they keep this many times finer corners or an eye would vanish
+const PRINT: f32 = 3.0;
 
 // A rougher copy for far away and the size of its cells: corners that share a cell become one, and triangles that
 // flattens go. None when the model is simple already
@@ -21,12 +23,16 @@ pub fn simplify(mesh: &MeshData, bounds: Ball) -> Option<(MeshData, f32)> {
 }
 
 fn snap(mesh: &MeshData, bounds: Ball, cells: f32) -> MeshData {
-    let cell = |v: &Vertex| ((Vec3::from(v.pos) - bounds.center) * (cells * 0.5 / bounds.reach)).round().as_ivec3();
-    // The outermost corner stands for its cell, so the outline keeps its size
-    let mut corners: HashMap<IVec3, Vec3> = HashMap::new();
+    let cell = |v: &Vertex| {
+        let cells = if v.look[2] > 0 { cells * PRINT } else { cells };
+        ((Vec3::from(v.pos) - bounds.center) * (cells * 0.5 / bounds.reach)).round().as_ivec3()
+    };
+    // The outermost corner stands for its cell, so the outline keeps its size. Prints keep their own, or they would sink
+    // into what they are on
+    let mut corners: HashMap<(IVec3, u8), Vec3> = HashMap::new();
     for v in &mesh.verts {
         let pos = Vec3::from(v.pos);
-        let corner = corners.entry(cell(v)).or_insert(pos);
+        let corner = corners.entry((cell(v), v.look[2])).or_insert(pos);
         if pos.distance_squared(bounds.center) > corner.distance_squared(bounds.center) {
             *corner = pos;
         }
@@ -44,7 +50,7 @@ fn snap(mesh: &MeshData, bounds: Ball, cells: f32) -> MeshData {
             let normal = Vec3::new(v.normal[0] as f32, v.normal[1] as f32, v.normal[2] as f32);
             let side = normal.abs().max_position() * 2 + (normal[normal.abs().max_position()] > 0.0) as usize;
             let index = *made.entry((cell, v.color, v.look, side)).or_insert_with(|| {
-                simple.verts.push(Vertex { pos: corners[&cell].to_array(), ..*v });
+                simple.verts.push(Vertex { pos: corners[&(cell, v.look[2])].to_array(), ..*v });
                 normals.push(Vec3::ZERO);
                 (simple.verts.len() - 1) as u16
             });

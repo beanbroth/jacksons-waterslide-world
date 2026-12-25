@@ -2,7 +2,7 @@ use super::Theme;
 use super::models::{KINDS, Kind, Pair, rides::WHEEL_HUB, shape};
 use crate::core::{Rgb, color::WHITE, ramp, wave};
 use crate::render::{Queue, Sprite, SpriteShape, View};
-use glam::{Affine3A, Mat3, Quat, Vec3};
+use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::TAU;
 
 // Things are drawn out to this many times their own size, and grow into view over the last stretch
@@ -71,11 +71,6 @@ impl Thing {
                 let roll = Quat::from_rotation_z(0.04 * sway(0.16));
                 push(queue, self.kind, self.turned(0.7 * sway(0.12), yaw * roll * Quat::from_rotation_y(0.08 * sway(0.09)), scale));
             }
-            Kind::Tree => {
-                let mut lean = Mat3::from_quat(yaw) * scale;
-                lean.y_axis += Vec3::new(0.05 * sway(0.31), 0.0, 0.035 * sway(0.23)) * scale;
-                push(queue, self.kind, Affine3A::from_mat3_translation(lean, self.pos));
-            }
             Kind::Pennant => {
                 let turn = Quat::from_rotation_y(self.yaw + 0.22 * sway(0.4));
                 let size = Vec3::new(1.0, 1.0, 0.65 + 0.35 * sway(1.7)) * scale;
@@ -113,7 +108,6 @@ impl Thing {
                 let heading = Quat::from_rotation_y(turn + TAU * 0.25) * Quat::from_rotation_z(-0.22) * Quat::from_rotation_x(0.12 * sway(0.4));
                 push(queue, self.kind, Affine3A::from_scale_rotation_translation(Vec3::splat(scale), heading, at));
             }
-            Kind::Star => push(queue, self.kind, self.turned(0.1 * sway(0.4), Quat::from_rotation_y(self.yaw + t * 1.4), scale)),
             _ => push(queue, self.kind, self.turned(0.0, yaw, scale)),
         }
     }

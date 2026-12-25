@@ -1,4 +1,4 @@
-use super::kit::{HEAD, HEAD_ROUND, Ring, Sheet, head_ring, hoop, loft, turned};
+use super::kit::{HEAD, HEAD_ROUND, LIFT, Ring, Sheet, head_ring, hoop, loft, turned};
 use crate::render::{Builder, Paint};
 use glam::{Quat, Vec3};
 use std::f32::consts::FRAC_PI_2;
@@ -21,7 +21,7 @@ pub fn faces(grow: f32) -> [Sheet; 4] {
     [0.0, 1.0, 2.0, 3.0].map(|quarter| {
         let turn = Quat::from_rotation_y(quarter * FRAC_PI_2);
         let at = turn * Vec3::Z * (0.48 + grow);
-        Sheet::flat(turned(at.x, at.y, at.z, turn), 0.008)
+        Sheet::flat(turned(at.x, at.y, at.z, turn), LIFT)
     })
 }
 
