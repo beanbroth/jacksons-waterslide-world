@@ -18,7 +18,9 @@ const MOST_STARS: usize = 158;
 const MOST_PROPS: usize = 156;
 const LEAST_TRUNK_STARS: usize = 35;
 const LINE: usize = 7;
+// Props in an average stack and in the biggest
 const STACK: f32 = 5.5;
+const TALLEST: usize = 9;
 const MOST_BOOSTS: usize = 3;
 // Tilted further than this, a stack would topple
 const STEEPEST_STACK: f32 = 0.14;
@@ -111,7 +113,7 @@ impl Scatter<'_> {
             self.stars.push(StarSpot { pos: flight.at(far / level_speed), up: Vec3::Y, spot: place(far) });
         }
         let mut side = self.side();
-        for share in [0.3, 0.55, 0.8] {
+        for share in [0.35, 0.7] {
             let far = gap * share;
             let x = side * self.rng.range(1.9, 2.6);
             let pos = flight.at(far / level_speed) + lip.right * x - Vec3::Y * 0.5;
@@ -145,17 +147,17 @@ impl Scatter<'_> {
                 self.treat(lane, spread(1, 3) - 8.5, 5);
             }
             Flavor::Jumps => {
-                if to - from > 30.0 {
-                    self.treat(lane, spread(0, 1), 5);
+                if to - from > 14.0 {
+                    self.treat(lane, spread(0, 1), 4);
                 }
             }
             Flavor::Smash => {
                 let mut side = self.side();
-                for i in 0..5 {
-                    self.stack(lane, spread(i, 5), side);
+                for i in 0..4 {
+                    self.stack(lane, spread(i, 4), side);
                     side = -side;
                 }
-                self.treat(lane, spread(2, 5) + (to - from) * 0.1, 4);
+                self.treat(lane, mix(from, to, 0.5), 4);
             }
         }
     }
@@ -167,7 +169,7 @@ impl Scatter<'_> {
             let start = l.frames[0];
             let from = if n == 0 { QUIET_START } else if start.lanes > 1 { QUIET_JOIN } else { QUIET_LANDING };
             let to = l.len() - if l.jump { QUIET_RAMP } else { QUIET_FORK };
-            let count = ((to - from) / BEAT).round().max(0.0) as usize;
+            let count = if to - from < 8.0 { 0 } else { ((to - from) / BEAT).round().max(1.0) as usize };
             beats.extend((0..count).map(|i| (n, mix(from, to, (i as f32 + 0.5) / count as f32))));
         }
         let stars = stars.clamp(self.stars.len() + LEAST_TRUNK_STARS, MOST_STARS.max(self.stars.len() + LEAST_TRUNK_STARS));
@@ -177,11 +179,11 @@ impl Scatter<'_> {
             let left = (beats.len() - i) as f32;
             let odds = |want: usize, have: usize, each: f32| want.saturating_sub(have) as f32 / (each * left);
             let (star, smash) = (odds(stars, self.stars.len(), LINE as f32), odds(props, self.props.len(), STACK));
-            let room = self.stars.len() + LINE <= MOST_STARS;
-            let (mut treat, mut crash) = (self.rng.chance(star) && room, self.rng.chance(smash));
+            let (sky, floor) = (self.stars.len() + LINE <= MOST_STARS, self.props.len() + TALLEST <= MOST_PROPS);
+            let (mut treat, mut crash) = (self.rng.chance(star) && sky, self.rng.chance(smash) && floor);
             if !treat && !crash && idle {
-                treat = room && star >= smash;
-                crash = !treat;
+                crash = floor && (star < smash || !sky);
+                treat = sky && !crash;
             }
             idle = !treat && !crash;
             let side = self.side();

@@ -20,7 +20,7 @@ const START_RUN: f32 = 52.0;
 const SPIRAL_ROOM: f32 = 215.0;
 const SHORTEST: f32 = 1400.0;
 const LONGER_EACH_LEVEL: f32 = 13.0;
-const GROWS_UNTIL: u32 = 34;
+const GROWS_UNTIL: u32 = 30;
 // The most of a level that jumps and forks may take, so bends fill the rest
 const MOST_FIXED: f32 = 0.66;
 const TRIES: u64 = 60;
