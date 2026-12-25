@@ -1,7 +1,28 @@
-use super::rig::{PARTS, Parts, SIZE};
+mod backs;
+mod beasts;
+mod body;
+mod catalog;
+mod crowd;
+mod faces;
+mod hair;
+mod hats;
+mod icon;
+mod kit;
+mod motion;
+mod pants;
+mod shirts;
+mod shoes;
+mod sleeves;
+#[cfg(test)]
+mod tests;
+mod trails;
+
+use super::rig::Parts;
 use crate::core::Rgb;
-use crate::render::{Builder, MeshId, Meshes, Paint, Queue, View};
+use crate::render::{Builder, MeshData, MeshId, Meshes, Queue};
 use glam::{Affine3A, Vec3};
+use hats::Under;
+use shirts::Dye;
 
 // Mirrored by SLOTS in web/js/wardrobe.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,55 +50,225 @@ pub struct Outfit {
 
 impl Default for Outfit {
     fn default() -> Self {
+        const COLORS: [[u32; 2]; WEARS] = [
+            [0x1b1a20, 0xff6f7d],
+            [0x7a4522, 0xffffff],
+            [0xe8263b, 0xffffff],
+            [0xe8263b, 0xffffff],
+            [0x1f6fff, 0xffffff],
+            [0xe8263b, 0xffffff],
+            [0xe8263b, 0xffd22e],
+            [0x2fb4ff, 0xffffff],
+        ];
         Self {
-            items: [0; WEARS],
-            colors: [[Rgb::hex(0x1b8bff), Rgb::hex(0xffffff)]; WEARS],
-            skin: Rgb::hex(0xffcf3f),
+            items: [0, 1, 0, 0, 0, 0, 0, 0],
+            colors: COLORS.map(|pair| pair.map(Rgb::hex)),
+            skin: Rgb::hex(0xf6c49a),
         }
     }
 }
 
+impl Outfit {
+    fn item(&self, slot: Wear, count: usize) -> usize {
+        (self.items[slot as usize] as usize).min(count - 1)
+    }
+
+    fn tints(&self, slot: Wear, dye: Dye) -> [Rgb; 2] {
+        let [a, b] = self.colors[slot as usize];
+        match dye {
+            Dye::Both => [a, b],
+            Dye::MainSkin => [a, self.skin],
+            Dye::AccentSkin => [b, self.skin],
+        }
+    }
+}
+
+struct Model {
+    mesh: MeshId,
+    // Its middle and how far it reaches from there, in studs
+    bounds: (Vec3, f32),
+}
+
 pub struct Wardrobe {
-    bodies: [MeshId; PARTS],
+    head: Model,
+    limb: Model,
+    faces: Vec<Model>,
+    hair: Vec<Model>,
+    tucked: Vec<Model>,
+    hats: Vec<Model>,
+    propeller: Model,
+    shirts: Vec<Model>,
+    sleeves: Vec<Model>,
+    legs: Vec<Model>,
+    waists: Vec<Model>,
+    shoes: Vec<Model>,
+    fin: Model,
+    backs: Vec<Model>,
+    straps: Model,
+    trails: Vec<Model>,
+}
+
+// Poles and pointed ends leave triangles with no area
+fn strip(mesh: &mut MeshData) {
+    let corner = |i: u16| Vec3::from(mesh.verts[i as usize].pos);
+    let whole = |t: &&[u16]| (corner(t[1]) - corner(t[0])).cross(corner(t[2]) - corner(t[0])).length_squared() > 1e-12;
+    mesh.indices = mesh.indices.chunks_exact(3).filter(whole).flatten().copied().collect();
 }
 
 impl Wardrobe {
     pub fn new(meshes: &mut Meshes) -> Self {
+        let mut add = |build: fn(&mut Builder)| {
+            let mut b = Builder::new();
+            build(&mut b);
+            let mut mesh = b.done();
+            strip(&mut mesh);
+            let points = || mesh.verts.iter().map(|v| Vec3::from(v.pos));
+            let low = points().reduce(Vec3::min).unwrap_or(Vec3::ZERO);
+            let high = points().reduce(Vec3::max).unwrap_or(Vec3::ZERO);
+            let middle = low.midpoint(high);
+            let reach = points().map(|p| p.distance(middle)).fold(0.0, f32::max);
+            Model { mesh: meshes.add(mesh), bounds: (middle, reach) }
+        };
         Self {
-            bodies: SIZE.map(|size| {
-                let mut b = Builder::new();
-                b.paint(Paint::A).block(size, 0.12, 2);
-                meshes.add(b.done())
-            }),
+            head: add(body::head),
+            limb: add(body::limb),
+            faces: faces::FACES.iter().map(|f| add(f.1)).collect(),
+            hair: hair::HAIR.iter().map(|h| add(h.1)).collect(),
+            tucked: hair::TUCKS.iter().map(|t| add(*t)).collect(),
+            hats: hats::HATS.iter().map(|h| add(h.1)).collect(),
+            propeller: add(hats::propeller),
+            shirts: shirts::SHIRTS.iter().map(|s| add(s.torso)).collect(),
+            sleeves: sleeves::SLEEVES.iter().map(|s| add(s.0)).collect(),
+            legs: pants::PANTS.iter().map(|p| add(p.leg)).collect(),
+            waists: pants::WAISTS.iter().map(|w| add(*w)).collect(),
+            shoes: shoes::SHOES.iter().map(|s| add(s.build)).collect(),
+            fin: add(shoes::fin),
+            backs: backs::BACKS.iter().map(|b| add(b.build)).collect(),
+            straps: add(backs::straps),
+            trails: trails::TRAILS.iter().map(|t| add(t.1)).collect(),
         }
     }
 
-    // [{"slot":0,"name":"FACES","items":[{"name":"SMILE","price":0,"colors":1}]}], read once by the menus
+    // [{"slot":0,"name":"FACE","items":[{"name":"SMILE","price":0,"colors":["#1b1a20"]}]}], read once by the menus
     pub fn catalog(&self) -> String {
-        "[]".into()
+        catalog::json(&[
+            ("FACE", faces::FACES.iter().map(|f| f.0).collect()),
+            ("HAIR", hair::HAIR.iter().map(|h| h.0).collect()),
+            ("HAT", hats::HATS.iter().map(|h| h.0).collect()),
+            ("SHIRT", shirts::SHIRTS.iter().map(|s| s.item).collect()),
+            ("PANTS", pants::PANTS.iter().map(|p| p.item).collect()),
+            ("SHOES", shoes::SHOES.iter().map(|s| s.item).collect()),
+            ("BACK", backs::BACKS.iter().map(|b| b.item).collect()),
+            ("TRAIL", trails::TRAILS.iter().map(|t| t.0).collect()),
+        ])
     }
 
+    // One of the crowd. The same seed is always the same person
     pub fn random(&self, seed: u32) -> Outfit {
-        let shades = [0xff5c5c, 0x2fc76a, 0xffa62b, 0xa76bff, 0x27c4f5, 0xff6fb5];
-        let mut outfit = Outfit::default();
-        outfit.colors[Wear::Shirt as usize][0] = Rgb::hex(shades[seed as usize % shades.len()]);
-        outfit
-    }
-
-    // Queues one item for its thumbnail in the menus and says where to look at it from
-    pub fn icon(&self, slot: usize, item: u8, a: Rgb, b: Rgb, queue: &mut Queue) -> View {
-        let mut outfit = Outfit::default();
-        outfit.items[slot] = item;
-        outfit.colors[slot] = [a, b];
-        self.draw(&outfit, &super::rig::Pose::default().solve(Affine3A::IDENTITY), queue);
-        View { eye: Vec3::new(0.0, 0.4, 3.0), target: Vec3::ZERO, up: Vec3::Y, fov: 0.7, focus: Vec3::ZERO, time: 0.0 }
+        crowd::dress(seed)
     }
 
     pub fn draw(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {
-        let shirt = outfit.colors[Wear::Shirt as usize][0];
-        let tints = [shirt, outfit.skin, outfit.skin, outfit.skin, outfit.skin, outfit.skin];
-        for i in 0..PARTS {
-            queue.push(self.bodies[i], parts[i], tints[i], tints[i]);
+        let [torso, head, right_arm, _, right_leg, left_leg] = parts;
+        self.head(outfit, head, queue);
+        self.face(outfit, head, queue);
+        self.hair(outfit, head, queue);
+        self.hat(outfit, head, queue);
+        self.shirt(outfit, parts, queue);
+        let shirt = &shirts::SHIRTS[outfit.item(Wear::Shirt, shirts::SHIRTS.len())];
+        self.legs(outfit, parts, shirt.tucked, queue);
+        self.shoes(outfit, right_leg, queue);
+        self.shoes(outfit, left_leg, queue);
+        let thick = *torso * Affine3A::from_scale(Vec3::new(1.0, 1.0, 1.0 + shirt.bulk * 2.0));
+        self.back(outfit, &thick, right_arm, [right_leg, left_leg], queue);
+        if backs::BACKS[outfit.item(Wear::Back, self.backs.len())].strapped {
+            self.put(&self.straps, thick, outfit.colors[Wear::Back as usize], queue);
+        }
+    }
+
+    fn put(&self, model: &Model, at: Affine3A, [a, b]: [Rgb; 2], queue: &mut Queue) {
+        queue.push(model.mesh, at, a, b);
+    }
+
+    fn head(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {
+        self.put(&self.head, *head, [outfit.skin; 2], queue);
+    }
+
+    fn face(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {
+        let face = &self.faces[outfit.item(Wear::Face, self.faces.len())];
+        self.put(face, *head, outfit.colors[Wear::Face as usize], queue);
+    }
+
+    fn hair(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {
+        let hair = outfit.item(Wear::Hair, self.hair.len());
+        if hair == 0 {
+            return;
+        }
+        let model = match hats::HATS[outfit.item(Wear::Hat, self.hats.len())].2 {
+            Under::Loose => &self.hair[hair],
+            Under::Tucked => &self.tucked[hair::HAIR[hair].2 as usize],
+            Under::Covered => return,
+        };
+        self.put(model, *head, outfit.colors[Wear::Hair as usize], queue);
+    }
+
+    fn hat(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {
+        let hat = outfit.item(Wear::Hat, self.hats.len());
+        if hat == 0 {
+            return;
+        }
+        let colors = outfit.colors[Wear::Hat as usize];
+        self.put(&self.hats[hat], *head, colors, queue);
+        if hat == hats::PROPELLED {
+            self.put(&self.propeller, motion::propeller(head), colors, queue);
+        }
+    }
+
+    fn shirt(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {
+        let [torso, _, right_arm, left_arm, ..] = parts;
+        let item = outfit.item(Wear::Shirt, self.shirts.len());
+        let shirt = &shirts::SHIRTS[item];
+        self.put(&self.shirts[item], *torso, outfit.tints(Wear::Shirt, shirt.dye), queue);
+        let sleeve = shirt.sleeve as usize;
+        for arm in [right_arm, left_arm] {
+            if sleeves::SLEEVES[sleeve].1 {
+                self.put(&self.limb, *arm, [outfit.skin; 2], queue);
+            }
+            self.put(&self.sleeves[sleeve], *arm, outfit.tints(Wear::Shirt, shirt.sleeve_dye), queue);
+        }
+    }
+
+    fn legs(&self, outfit: &Outfit, parts: &Parts, tucked: bool, queue: &mut Queue) {
+        let [torso, .., right_leg, left_leg] = parts;
+        let item = outfit.item(Wear::Pants, self.legs.len());
+        let pants = &pants::PANTS[item];
+        for leg in [right_leg, left_leg] {
+            if pants.shell {
+                self.put(&self.limb, *leg, [outfit.skin; 2], queue);
+            }
+            self.put(&self.legs[item], *leg, outfit.tints(Wear::Pants, pants.dye), queue);
+        }
+        if tucked || pants.waist.skirt() {
+            self.put(&self.waists[pants.waist as usize], *torso, outfit.colors[Wear::Pants as usize], queue);
+        }
+    }
+
+    fn shoes(&self, outfit: &Outfit, leg: &Affine3A, queue: &mut Queue) {
+        let item = outfit.item(Wear::Shoes, self.shoes.len());
+        let shoe = &shoes::SHOES[item];
+        self.put(&self.shoes[item], *leg, outfit.tints(Wear::Shoes, shoe.dye), queue);
+        if shoe.fins {
+            self.put(&self.fin, motion::fin(leg), outfit.colors[Wear::Shoes as usize], queue);
+        }
+    }
+
+    fn back(&self, outfit: &Outfit, torso: &Affine3A, arm: &Affine3A, legs: [&Affine3A; 2], queue: &mut Queue) {
+        let item = outfit.item(Wear::Back, self.backs.len());
+        if item == 0 {
+            return;
+        }
+        for at in motion::back(backs::BACKS[item].hang, torso, arm, legs).into_iter().flatten() {
+            self.put(&self.backs[item], at, outfit.colors[Wear::Back as usize], queue);
         }
     }
 }

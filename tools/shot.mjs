@@ -16,7 +16,7 @@ Steps run in order:
   shot:name                   save shots/name.png
   keys:ArrowLeft:1.5          hold a key for that many seconds
   tap:0.5:0.8                 tap at a share of the screen
-  eval:<js>                   run JavaScript in the page and print the answer. The game is window.app
+  eval:<js>                   run JavaScript in the page and print the answer. The game is window.game.app
   fps:3                       measure frame times over that many seconds
 
 Options:
