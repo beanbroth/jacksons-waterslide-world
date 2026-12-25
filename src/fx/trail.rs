@@ -129,7 +129,8 @@ impl Fx {
         // Two lines of froth part from the shoulders. Plain water fills the middle, any other trail has it to itself
         for _ in 0..due(&mut self.trail.carry.wake, 210.0 * pace, dt) {
             let way = [-1.0, 1.0, -1.0, 1.0, 0.0][self.rng.below(if style == 0 { 5 } else { 4 })];
-            let spot = Spot { s: rider.spot.s - rider.speed * dt * self.rng.unit(), x: rider.spot.x + way * 0.4, ..rider.spot };
+            let back = rider.speed * dt * self.rng.unit();
+            let spot = Spot { s: rider.spot.s - back, x: rider.spot.x + way * 0.4, ..rider.spot };
             let across = rider.drift + way * self.rng.range(2.6, 3.2) + self.rng.signed() * 0.3;
             let (size, alpha) = if way == 0.0 { (0.6, 0.35) } else { (0.36, 0.95) };
             self.wake.add(spot, rider.speed * CARRY, across, size, alpha, &mut self.rng);

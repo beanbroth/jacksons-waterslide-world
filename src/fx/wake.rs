@@ -77,7 +77,8 @@ impl Wake {
             let seen = p.alpha * ramp(NEAR.0, NEAR.1, (p.pos - view.eye).dot(forward)) * ramp(1.0, 0.45, t);
             if seen > 0.01 {
                 let size = p.size * mix(0.35, 1.0, 1.0 - (1.0 - t) * (1.0 - t));
-                queue.sprites.push(Sprite::flat(SpriteShape::Foam, p.pos, size, p.normal, p.turn, WHITE.alpha((255.0 * seen) as u8)));
+                let color = WHITE.alpha((255.0 * seen) as u8);
+                queue.sprites.push(Sprite::flat(SpriteShape::Foam, p.pos, size, p.normal, p.turn, color));
             }
         }
     }

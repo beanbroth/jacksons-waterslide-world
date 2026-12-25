@@ -128,7 +128,8 @@ fn post(b: &mut Builder) {
 
 fn ball(b: &mut Builder) {
     const GORES: usize = 6;
-    let paints = [Paint::A, Paint::fixed(WHITE), Paint::B, Paint::fixed(WHITE), Paint::fixed(Rgb::hex(0xffcf24)), Paint::fixed(WHITE)];
+    let (white, yellow) = (Paint::fixed(WHITE), Paint::fixed(Rgb::hex(0xffcf24)));
+    let paints = [Paint::A, white, Paint::B, white, yellow, white];
     for (i, paint) in paints.iter().enumerate() {
         b.paint(paint.gloss(0.8)).surface(3, 8, |u, v| {
             let (yaw, pitch) = ((i as f32 + u) / GORES as f32 * TAU, (v - 0.5) * PI);
@@ -222,7 +223,8 @@ fn hoop(b: &mut Builder) {
 }
 
 fn balloon(b: &mut Builder) {
-    let skin = [(0.0, -0.5), (0.06, -0.47), (0.2, -0.33), (0.36, -0.08), (0.41, 0.12), (0.36, 0.32), (0.21, 0.46), (0.0, 0.52)];
+    let skin =
+        [(0.0, -0.5), (0.06, -0.47), (0.2, -0.33), (0.36, -0.08), (0.41, 0.12), (0.36, 0.32), (0.21, 0.46), (0.0, 0.52)];
     turned(b, &skin, 14, |_| Paint::A.gloss(1.0).glow(0.12));
     b.paint(Paint::A).at(Affine3A::IDENTITY).lathe(&[(0.0, -0.57), (0.08, -0.57), (0.02, -0.48)], 8);
     let sway = |y: f32| Vec3::new((y * 6.0).sin() * 0.05, y, 0.0);
@@ -238,8 +240,8 @@ fn bow(b: &mut Builder, y: f32) {
     b.paint(Paint::B.gloss(0.8));
     for way in [-1.0, 1.0] {
         let turn = Quat::from_rotation_z(way * 0.5) * Quat::from_rotation_x(FRAC_PI_2);
-        let at = Affine3A::from_scale_rotation_translation(Vec3::new(1.0, 1.6, 0.8), turn, Vec3::new(way * 0.17, y + 0.1, 0.0));
-        b.at(at).torus(0.12, 0.045, 8, 5);
+        let (size, at) = (Vec3::new(1.0, 1.6, 0.8), Vec3::new(way * 0.17, y + 0.1, 0.0));
+        b.at(Affine3A::from_scale_rotation_translation(size, turn, at)).torus(0.12, 0.045, 8, 5);
     }
     b.move_to(0.0, y + 0.05, 0.0).ellipsoid(Vec3::splat(0.075), 6);
 }

@@ -125,7 +125,7 @@ impl Stars {
                 let push = vel * 0.92;
                 fx.particles.add(&BLOOM, at, vel, &mut fx.rng);
                 fx.particles.add(&SHINE, at, vel, &mut fx.rng);
-                fx.sparkle(at, push, STAR_GOLD, 0.15 + 0.05 * combo.min(&mut 10).to_owned() as f32);
+                fx.sparkle(at, push, STAR_GOLD, 0.15 + 0.05 * (*combo).min(10) as f32);
             }
             true
         });
@@ -142,8 +142,10 @@ impl Stars {
             let swell = wave(self.clock * 0.9 - spot.spot.s * 0.035);
             let at = spot.pos + spot.up * (0.1 * swell + 0.05);
             let size = (1.0 + 0.1 * swell) * ramp(FAR, FAR * 0.85, far.sqrt());
-            let turn = Quat::from_rotation_arc(Vec3::Y, spot.up) * Quat::from_rotation_y(self.clock * 3.0 - spot.spot.s * 0.12);
-            queue.push(self.mesh, Affine3A::from_scale_rotation_translation(Vec3::splat(size), turn, at), STAR_GOLD, EDGE);
+            let spin = Quat::from_rotation_y(self.clock * 3.0 - spot.spot.s * 0.12);
+            let turn = Quat::from_rotation_arc(Vec3::Y, spot.up) * spin;
+            let place = Affine3A::from_scale_rotation_translation(Vec3::splat(size), turn, at);
+            queue.push(self.mesh, place, STAR_GOLD, EDGE);
             if far > GLOW_FAR * GLOW_FAR {
                 continue;
             }
@@ -164,8 +166,9 @@ impl Stars {
                 (3.0, 1.0)
             };
             let turn = Quat::from_rotation_y(self.clock * 3.0 + star.phase + star.age * spin);
-            let at = Affine3A::from_scale_rotation_translation(Vec3::splat(size * 0.8), turn, self.player + star.offset.value);
-            queue.push(self.mesh, at, STAR_GOLD, EDGE);
+            let at = self.player + star.offset.value;
+            let place = Affine3A::from_scale_rotation_translation(Vec3::splat(size * 0.8), turn, at);
+            queue.push(self.mesh, place, STAR_GOLD, EDGE);
         }
     }
 }
@@ -188,7 +191,8 @@ fn model() -> crate::render::MeshData {
             let (p, q) = (outline[i], outline[(i + 1) % outline.len()]);
             let ring = |k: usize| (face(rows[k].0, rows[k].1)(p), face(rows[k].0, rows[k].1)(q));
             let ((a0, b0), (a1, b1), (a2, b2)) = (ring(0), ring(1), ring(2));
-            b.paint(Paint::B.gloss(0.6).glow(0.05)).flat_polygon(&[a0 * Vec3::new(1.0, 1.0, 0.0), b0 * Vec3::new(1.0, 1.0, 0.0), b0, a0]);
+            let middle = |p: Vec3| p.with_z(0.0);
+            b.paint(Paint::B.gloss(0.6).glow(0.05)).flat_polygon(&[middle(a0), middle(b0), b0, a0]);
             b.flat_polygon(&[a0, b0, b1, a1]);
             b.paint(Paint::A.gloss(0.9).glow(0.15)).flat_polygon(&[a1, b1, b2, a2]);
             // The face shades smoothly from its middle out, so light slides across it as it turns

@@ -18,6 +18,8 @@ const TOUCHING: f32 = 0.35;
 const RIPPLE: (f32, f32) = (0.03, 0.09);
 const LASTS: (f32, f32) = (1.8, 3.2);
 const BEHIND: f32 = 14.0;
+// Metres to the side of the player inside which a thing it has passed would hide it from the camera
+const IN_THE_WAY: f32 = 1.6;
 const FAR: f32 = 170.0;
 // Metres from the eye over which a loose thing shrinks, so it never blocks the view
 const CLOSE: (f32, f32) = (1.5, 4.5);
@@ -185,8 +187,12 @@ impl Smash {
                 fx.splash(body.pos, Vec3::Y, 0.3 * body.scale);
                 body.fade();
             }
-            if (body.pos - player.0).dot(ahead) < -BEHIND {
+            let off = body.pos - player.0;
+            let along = off.dot(ahead);
+            if along < -BEHIND {
                 body.left = 0.0;
+            } else if along < -1.0 && off.length_squared() - along * along < IN_THE_WAY * IN_THE_WAY {
+                body.fade();
             }
         }
         self.tell(&moment, player.1, fx);

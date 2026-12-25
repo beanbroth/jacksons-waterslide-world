@@ -16,20 +16,20 @@ pub struct Toy {
     pub lift: (f32, f32),
 }
 
-const fn toy(radius: f32, middle: f32, mass: f32, bounce: f32, grip: f32, drag: f32, cost: f32, lift: (f32, f32)) -> Toy {
-    Toy { feel: Feel { radius, mass, bounce, grip, drag }, middle, cost, lift }
+const fn feel(radius: f32, mass: f32, bounce: f32, grip: f32, drag: f32) -> Feel {
+    Feel { radius, mass, bounce, grip, drag }
 }
 
 // In the order of PropKind
 pub const TOYS: [Toy; PropKind::COUNT as usize] = [
-    toy(0.5, 0.5, 1.0, 0.35, 0.5, 0.05, 0.04, (3.0, 7.0)),
-    toy(0.5, 0.5, 0.25, 0.85, 0.15, 0.2, 0.02, (6.0, 12.0)),
-    toy(0.43, 0.45, 0.3, 0.75, 0.25, 0.15, 0.02, (5.0, 10.0)),
-    toy(0.4, 0.19, 0.3, 0.75, 0.25, 0.15, 0.02, (5.0, 10.0)),
-    toy(0.32, 0.6, 0.6, 0.5, 0.35, 0.05, 0.03, (3.0, 8.0)),
-    toy(0.45, 0.53, 1.2, 0.35, 0.4, 0.05, 0.05, (2.0, 6.0)),
-    toy(0.45, 1.55, 0.1, 0.5, 0.5, 0.5, 0.0, (4.0, 6.0)),
-    toy(0.45, 0.44, 0.7, 0.45, 0.5, 0.05, 0.03, (4.0, 8.0)),
+    Toy { feel: feel(0.5, 1.0, 0.35, 0.5, 0.05), middle: 0.5, cost: 0.04, lift: (3.0, 7.0) },
+    Toy { feel: feel(0.5, 0.25, 0.85, 0.15, 0.2), middle: 0.5, cost: 0.02, lift: (6.0, 12.0) },
+    Toy { feel: feel(0.43, 0.3, 0.75, 0.25, 0.15), middle: 0.45, cost: 0.02, lift: (5.0, 10.0) },
+    Toy { feel: feel(0.4, 0.3, 0.75, 0.25, 0.15), middle: 0.19, cost: 0.02, lift: (5.0, 10.0) },
+    Toy { feel: feel(0.32, 0.6, 0.5, 0.35, 0.05), middle: 0.6, cost: 0.03, lift: (3.0, 8.0) },
+    Toy { feel: feel(0.45, 1.2, 0.35, 0.4, 0.05), middle: 0.53, cost: 0.05, lift: (2.0, 6.0) },
+    Toy { feel: feel(0.45, 0.1, 0.5, 0.5, 0.5), middle: 1.55, cost: 0.0, lift: (4.0, 6.0) },
+    Toy { feel: feel(0.45, 0.7, 0.45, 0.5, 0.05), middle: 0.44, cost: 0.03, lift: (4.0, 8.0) },
 ];
 
 // How big a ball each Piece rolls as
@@ -65,7 +65,9 @@ pub fn tints(kind: PropKind, i: usize) -> [Rgb; 2] {
         PropKind::Ring => &[[PINK, WHITE], [TEAL, WHITE], [ORANGE, WHITE], [BLUE, WHITE], [GREEN, YELLOW]],
         PropKind::Pin => &[[RED, WHITE], [BLUE, WHITE]],
         PropKind::Barrel => &[[BLUE, WHITE], [GREEN, WHITE], [PURPLE, WHITE]],
-        PropKind::Present => &[[BLUE, YELLOW], [GREEN, WHITE], [PURPLE, YELLOW], [YELLOW, PINK], [WHITE, RED], [TEAL, WHITE]],
+        PropKind::Present => {
+            &[[BLUE, YELLOW], [GREEN, WHITE], [PURPLE, YELLOW], [YELLOW, PINK], [WHITE, RED], [TEAL, WHITE]]
+        }
         _ => &[[BLUE, WHITE], [YELLOW, WHITE], [GREEN, WHITE], [PURPLE, WHITE], [PINK, WHITE], [ORANGE, WHITE]],
     };
     // Steps through the choices so that neighbours differ

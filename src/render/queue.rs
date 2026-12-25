@@ -67,6 +67,7 @@ pub enum SpriteShape {
     Bubble,
     Flake,
     Glint,
+    Flame,
 }
 
 // A camera-facing quad. `axis` stretches it along a world direction, zero for a plain billboard. A flat one lies on the

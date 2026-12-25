@@ -149,7 +149,8 @@ impl Fx {
             let from = at + side * way * 0.4 + ahead * self.rng.signed() * 0.9;
             self.particles.add(&Look { size: (0.07, 0.2), ..DROP }, from, vel, &mut self.rng);
             if self.rng.chance(0.5) {
-                self.particles.add(&Look { size: (0.3, 0.75), ..FOAM }, from, carry + (vel - carry) * 0.55, &mut self.rng);
+                let slower = carry + (vel - carry) * 0.55;
+                self.particles.add(&Look { size: (0.3, 0.75), ..FOAM }, from, slower, &mut self.rng);
             }
         }
         self.shake.kick(Vec3::new(-0.05, 0.0, 0.0) * strength);

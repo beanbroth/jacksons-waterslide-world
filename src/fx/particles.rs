@@ -1,6 +1,7 @@
 use crate::core::{Rgb, Rng, color::WHITE, mix, ramp};
 use crate::render::{Queue, Sprite, SpriteShape, View};
 use glam::{Vec2, Vec3};
+use std::f32::consts::TAU;
 
 const MOST: usize = 1200;
 // Metres from the eye over which particles fade in, so none fills the screen
@@ -117,6 +118,7 @@ impl Particles {
     }
 
     fn insert(&mut self, look: &Look, color: Rgb, flat: Vec3, at: Vec3, vel: Vec3, rng: &mut Rng) {
+        let upright = matches!(look.shape, SpriteShape::Heart | SpriteShape::Bubble | SpriteShape::Flame);
         let p = Particle {
             pos: at,
             vel,
@@ -124,7 +126,8 @@ impl Particles {
             age: 0.0,
             life: rng.range(look.life.0, look.life.1).max(0.01),
             size: rng.range(look.size.0, look.size.1),
-            turn: rng.range(0.0, std::f32::consts::TAU),
+            // Things with a right way up only lean
+            turn: if upright { rng.signed() * 0.3 } else { rng.range(0.0, TAU) },
             spin: rng.signed() * look.spin,
             color,
             look: *look,
@@ -149,7 +152,8 @@ impl Particles {
             p.vel *= (-p.look.drag * dt).exp();
             p.vel.y -= p.look.gravity * dt;
             p.pos += p.vel * dt;
-            p.age < p.life && (p.pos.y > SEA || p.vel.y > 0.0 || p.flat != Vec3::ZERO || p.look.shape == SpriteShape::Foam)
+            let floats = p.flat != Vec3::ZERO || p.look.shape == SpriteShape::Foam;
+            p.age < p.life && (floats || p.pos.y > SEA || p.vel.y > 0.0)
         });
     }
 

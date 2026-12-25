@@ -212,7 +212,7 @@ mod tests {
             for frame in 0..(6.0 / dt) as usize {
                 bodies.step(&course, dt);
                 for b in &bodies.live {
-                    assert!(b.pos.is_finite() && b.turn.is_finite() && b.vel.length() <= FASTEST * 1.5, "{:?} {:?}", b.pos, b.vel);
+                    assert!(b.pos.is_finite() && b.turn.is_finite() && b.vel.length() <= FASTEST * 1.5);
                 }
                 if frame == (2.0 / dt) as usize {
                     on_slide = bodies.live.iter().filter(|b| course.over(b.lane, b.pos, b.s).1.abs() < 4.0).count();

@@ -194,6 +194,9 @@ impl Game {
         if self.act_left <= 0.0 {
             self.act = Act::Idle;
         }
+        if self.screen == Screen::Wardrobe {
+            self.fx.show_off(self.outfit.items[Wear::Trail as usize], STAGE, dt);
+        }
         let turn = self.turning.step(self.turn, TURN, dt);
         let root = Affine3A::from_rotation_y(turn);
         let root = Affine3A::from_translation(STAGE + Vec3::Y * STAND) * root;
