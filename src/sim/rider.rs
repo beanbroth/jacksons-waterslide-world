@@ -9,6 +9,12 @@ pub const BALL: f32 = 0.45;
 // Along the lane: `PULL` is how fast speed settles, and CRUISE is held on a slope whose sine is CRUISE_SLOPE
 pub const CRUISE: f32 = 26.0;
 const PULL: f32 = 70.0;
+// Shares of that on dry plastic and in the stream, how much sooner the stream has a rider up to speed, and how fast it
+// takes a rider along sideways
+const DRY: f32 = 0.88;
+const WET: f32 = 1.08;
+const HURRY: f32 = 1.8;
+const CARRY: f32 = 2.5;
 const CRUISE_SLOPE: f32 = 0.13;
 const STEEPEST: f32 = 0.25;
 const SLOWEST: f32 = 14.0;
@@ -153,7 +159,7 @@ impl Rider {
             player: false,
             impact: 0.0,
             knock: Vec3::ZERO,
-            wet: 1.0,
+            wet: course.lanes[spot.lane].wet(spot.s, spot.x),
             soar: 0.0,
             flight: None,
             lift: 0.0,
@@ -212,8 +218,9 @@ impl Rider {
 
         let least = if lane.jump && lane.len() - self.spot.s < RAMP { RAMP_SLOPE } else { CRUISE_SLOPE * (SLOWEST / CRUISE).powi(2) };
         let slope = (-f.tangent.y).clamp(least, STEEPEST);
-        let share = self.speed / (CRUISE * self.pace);
-        self.speed += PULL * (slope - CRUISE_SLOPE * share * share) * dt;
+        self.wet = lane.wet(self.spot.s, self.spot.x);
+        let share = self.speed / (CRUISE * self.pace * mix(DRY, WET, self.wet));
+        self.speed += PULL * mix(1.0, HURRY, self.wet) * (slope - CRUISE_SLOPE * share * share) * dt;
         self.speed += (SLOWEST * self.pace - self.speed).max(0.0) * GET_GOING * dt;
         self.boost(course, fx);
 
@@ -226,7 +233,13 @@ impl Rider {
             let near = (1.0 - off.abs() / DIVIDER_NEAR).max(0.0) * (f.ridge * 4.0).min(1.0);
             self.drift += DIVIDER_SHOVE * near * off.signum() * dt;
         }
-        let grip = if self.hold > 0.0 { GRIP } else { GLIDE };
+        let grip = if self.hold > 0.0 {
+            GRIP
+        } else {
+            let stream = (lane.stream(front).x - lane.stream(back).x) / (front - back).max(0.5) * self.speed;
+            self.drift += (stream - self.drift) * CARRY * self.wet * dt;
+            GLIDE
+        };
         self.drift = axis * STEER + (self.drift - axis * STEER) * (-grip * dt).exp();
 
         let (low, high) = walls(&f, self.spot.x);
@@ -327,6 +340,7 @@ impl Rider {
 
     fn fly(&mut self, course: &Course, axis: f32, pulled: f32, dt: f32, fx: &mut Fx) {
         let Some(mut flight) = self.flight else { return self.mode = Mode::Slide };
+        self.wet = 0.0;
         let last = self.pos;
         self.pos = flight.step(axis, pulled, dt) + self.seam.step(Vec3::ZERO, SMOOTH, dt);
         self.vel = (self.pos - last) / dt;
@@ -383,6 +397,7 @@ impl Rider {
     fn splash(&mut self, course: &Course, fx: &mut Fx) {
         self.mode = Mode::Pool;
         self.flight = None;
+        self.wet = 1.0;
         self.impact = (-self.vel.y / 20.0).clamp(0.3, 1.0);
         self.bob = Spring { value: self.pos.y - course.pool.y, speed: self.vel.y * 0.45 };
         if self.player {
