@@ -21,7 +21,7 @@
   #intro { --head-x: 0.43; --head-y: 0.38; --dash: 0.45; }
   .still { background-image: url('../art/stage-tall.webp'), linear-gradient(#6c6cbe, #c795ae 45%, #efe1da 62%); }
   .bubble { left: 0; right: 0; bottom: calc(100vh - var(--head-y) * 100vh + 7vh); display: flex; justify-content: center; }
-  .bubble > span { transform-origin: 40% bottom; }
+  .bubble > span { font-size: min(3.6rem, 9.6vw); transform-origin: 40% bottom; }
   .bubble > span::before, .bubble > span::after { left: 34%; top: calc(100% - 0.2rem); bottom: auto; width: 2.8rem; height: 2.8rem; clip-path: polygon(0 0, 100% 0, 30% 100%); }
   .bubble > span::before { left: calc(34% - 0.6rem); top: calc(100% - 0.1rem); width: 4rem; height: 3.8rem; }
   .loading-bar { left: 50%; width: min(80vw, 36rem); margin-left: calc(min(80vw, 36rem) / -2); bottom: calc(var(--bottom) + 3rem); }
