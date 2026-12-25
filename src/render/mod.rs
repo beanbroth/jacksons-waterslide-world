@@ -1,15 +1,26 @@
-pub mod gl;
+mod bake;
+mod cull;
+mod gl;
 pub mod mesh;
+mod picture;
 pub mod queue;
 mod renderer;
+mod scene;
+mod shadow;
+mod simplify;
+mod slide;
+mod sprites;
+mod thin;
+mod toys;
 
 pub use mesh::{Builder, MeshData, Paint, Slot};
 pub use queue::{Instance, MeshId, Meshes, Queue, Sprite, SpriteShape};
 pub use renderer::Renderer;
+pub use scene::Wake;
 
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 #[derive(Clone, Copy)]
 pub struct View {
@@ -38,11 +49,13 @@ pub struct SlideVertex {
     pub normal: [i8; 4],
     // Alpha is how wet the surface is
     pub color: [u8; 4],
+    // Down the slide, along the surface. `SlideChunk::new` works it out
+    pub along: [i8; 4],
 }
 
 impl SlideVertex {
     pub fn new(pos: Vec3, normal: Vec3, x: f32, s: f32, color: Rgb, wet: u8) -> Self {
-        Self { pos: pos.to_array(), flow: [x, s], normal: mesh::pack(normal), color: color.alpha(wet).0 }
+        Self { pos: pos.to_array(), flow: [x, s], normal: mesh::pack(normal), color: color.alpha(wet).0, along: [0; 4] }
     }
 }
 
@@ -54,10 +67,42 @@ pub struct SlideChunk {
 }
 
 impl SlideChunk {
-    pub fn new(verts: Vec<SlideVertex>, indices: Vec<u16>) -> Self {
+    pub fn new(mut verts: Vec<SlideVertex>, indices: Vec<u16>) -> Self {
         assert!(verts.len() < 65_536, "slide chunk has too many vertices for 16-bit indices");
         let center = verts.iter().map(|v| Vec3::from(v.pos)).sum::<Vec3>() / verts.len().max(1) as f32;
         let reach = verts.iter().map(|v| Vec3::from(v.pos).distance(center)).fold(0.0, f32::max);
+        downhill(&mut verts, &indices);
         Self { verts, indices, center, reach }
+    }
+}
+
+// The direction flow's second axis grows in at every vertex, which the water shader ripples and streaks along
+fn downhill(verts: &mut [SlideVertex], indices: &[u16]) {
+    let mut sums = vec![Vec3::ZERO; verts.len()];
+    for t in indices.chunks_exact(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| &verts[i as usize]);
+        let (ab, ac) = (Vec3::from(b.pos) - Vec3::from(a.pos), Vec3::from(c.pos) - Vec3::from(a.pos));
+        let (fb, fc) = (Vec2::from(b.flow) - Vec2::from(a.flow), Vec2::from(c.flow) - Vec2::from(a.flow));
+        let along = (ac * fb.x - ab * fc.x) * fb.perp_dot(fc).signum();
+        for i in t {
+            sums[*i as usize] += along;
+        }
+    }
+    for (v, sum) in verts.iter_mut().zip(sums) {
+        v.along = mesh::pack(sum.normalize_or(Vec3::NEG_Z));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn water_runs_the_way_the_flow_grows() {
+        let point = |x: f32, s: f32| SlideVertex::new(Vec3::new(-s, 0.0, -x), Vec3::Y, x, s, Rgb::hex(0), 255);
+        for indices in [vec![0, 1, 2, 2, 1, 3], vec![0, 2, 1, 2, 3, 1]] {
+            let chunk = SlideChunk::new(vec![point(0.0, 0.0), point(1.0, 0.0), point(0.0, 1.0), point(1.0, 1.0)], indices);
+            assert!(chunk.verts.iter().all(|v| v.along == [-127, 0, 0, 0]));
+        }
     }
 }

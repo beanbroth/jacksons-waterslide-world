@@ -4,6 +4,7 @@ import { attach, tick } from './feel.js';
 import { add, onArrive, push, race, show, top, where } from './flow.js';
 import { hudScreen } from './hud.js';
 import { listen } from './input.js';
+import './lost.js';
 import { listenKeys } from './keys.js';
 import { download, loaded, loading, sorry } from './loading.js';
 import { pause } from './pause.js';
