@@ -21,7 +21,7 @@ def mesh(bm, paints, at=Matrix()):
 
 # A sixteenth of the ring: a tiled lip over the water, paving with a band in it, and a clipped hedge with lights
 def deck():
-    paints = [paint(WHITE, "A", 0.85, 0.12), white, B, paint("#ece6ea", "B", 0.25), A, paint("#cfc8c0", gloss=0.15), paint("#3f9d46", gloss=0.1), paint("#2f8038", gloss=0.1)]
+    paints = [paint(WHITE, "A", 0.85, 0.3), white, B, paint("#eeeef2", "B", 0.25), paint(WHITE, "A", 0.6, 0.3), paint("#cfc8c0", gloss=0.15), paint("#3f9d46", gloss=0.1), paint("#2f8038", gloss=0.1)]
     steps = [((26.0, -1.2), (26.0, 0.5), 0), ((26.0, 0.5), (26.3, 0.72), 1), ((26.3, 0.72), (27.3, 0.72), 1), ((27.3, 0.72), (27.3, 0.6), 1),
              ((27.3, 0.6), (35.2, 0.6), 2), ((35.2, 0.6), (36.4, 0.6), 4), ((36.4, 0.6), (45.4, 0.6), 2),
              ((45.4, 0.6), (45.4, 1.3), 5), ((45.4, 1.3), (45.7, 1.3), 5), ((45.7, 1.3), (45.8, 2.3), 7), ((45.8, 2.3), (47.2, 2.3), 6),
@@ -88,6 +88,22 @@ def flagpole():
     mesh(bm, [paint(WHITE, "A", 0.3, 0.1), paint(WHITE, "B", 0.3, 0.1)])
 
 
+# Coloured bulbs on a cord from one flagpole to the next, along x
+def lights():
+    half, count, cord = 9.46, 10, paint("#2c2a33", gloss=0.3)
+    at = lambda i: ((i / count * 2 - 1) * half, 5.3 + 1.6 * (i / count * 2 - 1) ** 2)
+    bm = bmesh.new()
+    for i in range(count):
+        (x, z), (u, w) = at(i), at(i + 1)
+        for a, b in ((0, 0.1), (0.1, 0)):
+            face(bm, [(x, a, z), (u, a, w), (u, b, w + 0.07), (x, b, z + 0.07)])
+    mesh(bm, [cord])
+    for i in range(count):
+        x, z = at(i + 0.5)
+        color = [paint(WHITE, "A", 0.5, 0.9), paint("#ffe9a8", gloss=0.5, glow=1.0), paint(WHITE, "B", 0.5, 0.9)][i % 3]
+        lathe([(0, 0.04), (0.3, -0.28), (0.0, -0.66)], color, place((x, 0.05, z)), 6)
+
+
 # A lifeguard's chair of white boards, looking out over the water
 def chair():
     for x in (-0.8, 0.8):
@@ -144,4 +160,4 @@ def taxi():
     words("TAXI", 0.36, 0, ink, place((0, -0.02, 2.2)), detail=1)
 
 
-{"pool_deck": deck, "pool_stand": stand, "pool_rope": rope, "pool_flag": flagpole, "pool_chair": chair, "pool_lounger": lounger, "float_taxi": taxi}[entry["name"]]()
+{"pool_deck": deck, "pool_stand": stand, "pool_rope": rope, "pool_flag": flagpole, "pool_lights": lights, "pool_chair": chair, "pool_lounger": lounger, "float_taxi": taxi}[entry["name"]]()
