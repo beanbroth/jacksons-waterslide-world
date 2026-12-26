@@ -8,7 +8,8 @@
 #air, #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 /* No shouted word lies over PAUSED */
 #ui:has(> #pause:not([hidden])) ~ #air { visibility: hidden; }
-.flier { position: absolute; left: 0; top: 0; will-change: transform; }
+/* Bare of the ink the menus' stars have, like the ones on the slide */
+.flier { position: absolute; left: 0; top: 0; background-image: url('../art/star-bare.svg'); will-change: transform; }
 .sticker { position: absolute; left: 0; top: 0; will-change: transform; }
 
 /* Title: a column on the left of a wide screen, a stack at the bottom of a tall one */

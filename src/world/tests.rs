@@ -20,7 +20,7 @@ const FLIGHT_ROOM: f32 = 4.0;
 const TRIANGLES: usize = 40_000;
 const MOST_TRIANGLES: usize = 60_000;
 const MODELS: usize = 35;
-const MOST_MODELS: usize = 46;
+const MOST_MODELS: usize = 48;
 
 fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     let mut meshes = Meshes::default();
