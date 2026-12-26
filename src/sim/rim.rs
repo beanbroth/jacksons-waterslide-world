@@ -2,7 +2,7 @@ use super::rider::CRUISE;
 use super::{Mode, Rider};
 use crate::core::ramp;
 use crate::course::rim::{Arc, INWARD, edge};
-use crate::course::{Course, Frame, Leap, Loop, Spot, Step};
+use crate::course::{Course, Frame, Leap, Spot, Step};
 use crate::events::Event;
 use crate::fx::Fx;
 use glam::{Quat, Vec3};
