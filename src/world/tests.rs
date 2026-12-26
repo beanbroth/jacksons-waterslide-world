@@ -1,7 +1,7 @@
 use super::bustle::Bustle;
 use super::keepout::Keepout;
 use super::lagoon::Lagoon;
-use super::models::{Kind, shape};
+use super::models::shape;
 use super::thing::Thing;
 use super::piece::Piece;
 use super::places::{Plot, furnish};

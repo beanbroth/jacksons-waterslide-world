@@ -96,7 +96,7 @@ impl World {
             return self.stage.draw(&self.models, self.clock, view, queue);
         }
         let models = self.models.of(self.theme.scene);
-        self.things.iter().for_each(|t| t.draw(models, &self.theme, self.clock, view, queue));
+        self.things.iter().for_each(|t| t.draw(models, self.clock, view, queue));
         self.pieces.iter().for_each(|p| p.draw(self.clock, view, queue));
         self.bustle.draw(self.clock, view, queue);
         self.lagoon.draw(self.clock, view, queue);

@@ -71,11 +71,6 @@ impl Kit {
         self.builder.block(size, round, if self.far { 0 } else { 1 });
         self
     }
-
-    pub fn extrude(&mut self, outline: &[Vec2], depth: f32, puff: f32) -> &mut Self {
-        self.builder.extrude(outline, depth, puff);
-        self
-    }
 }
 
 pub fn spot(x: f32, y: f32, z: f32) -> Affine3A {
@@ -165,17 +160,6 @@ pub fn gores(b: &mut Kit, at: Affine3A, profile: &[(f32, f32)], paints: &[Paint]
             (out(turn) * radius * swell + Vec3::Y * y, out(lean) * across + Vec3::Y * up)
         });
     }
-}
-
-// Both sides of a surface with no thickness
-pub fn cloth(b: &mut Kit, at: Affine3A, cols: usize, rows: usize, f: impl Fn(f32, f32) -> Vec3) {
-    let rows = if b.far { rows.div_ceil(2) } else { rows };
-    let normal = |u: f32, v: f32| {
-        const E: f32 = 0.01;
-        (f(u + E, v) - f(u - E, v)).cross(f(u, v + E) - f(u, v - E)).normalize_or(Vec3::Y)
-    };
-    b.at(at).surface(cols, rows, |u, v| (f(u, v), normal(u, v)));
-    b.surface(cols, rows, |u, v| (f(1.0 - u, v), -normal(1.0 - u, v)));
 }
 
 // Both sides of a flat shape
