@@ -278,7 +278,8 @@ impl Street {
     // For what stands on a house and so overlaps it
     fn put_on(&mut self, plot: &mut Plot, piece: Piece) {
         let print = piece.footprint();
-        if !plot.keepout.blocked(&print) && !plot.keepout.veils(&print) {
+        let framed = self.views.iter().any(|(eye, seen)| print.veils(*eye, *seen));
+        if !(framed || plot.keepout.blocked(&print) || plot.keepout.veils(&print)) {
             plot.pieces.push(piece);
         }
     }
