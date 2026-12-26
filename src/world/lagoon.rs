@@ -1,12 +1,14 @@
-use super::{Ground, Theme};
+use super::{Scene, Theme};
 use super::audience::Audience;
 use super::keepout::Keepout;
-use super::models::{Kind, rides::POOL_RING, rides::STAND_DEPTH, rides::STAND_FRONT, rides::STAND_RISE};
-use super::scenery::dress;
+use super::models::{Kind, PARTY, rides::POOL_RING, rides::STAND_DEPTH, rides::STAND_FRONT, rides::STAND_RISE};
+use super::piece::Piece;
+use super::places::{LEAVES, STRIPES};
 use super::thing::Thing;
 use crate::character::Wardrobe;
 use crate::core::{Rgb, Rng, color::WHITE};
 use crate::course::Course;
+use crate::render::Library;
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::TAU;
 
@@ -30,19 +32,14 @@ const FLOATS: [(Kind, f32, f32, f32); 9] = [
     (Kind::Duck, -2.2, 21.0, 1.1),
 ];
 const FLAGS: [f32; 6] = [-1.28, -0.8, -0.36, 0.36, 0.8, 1.28];
-const BEHIND: [(Kind, f32, f32, f32, f32); 11] = [
-    (Kind::WheelStand, 0.42, 112.0, 0.0, 1.25),
-    (Kind::BeaconIsle, -0.4, 116.0, 0.0, 1.2),
-    (Kind::Corkscrew, -0.95, 108.0, 0.0, 1.0),
-    (Kind::Boat, 0.02, 96.0, 0.0, 1.5),
-    (Kind::Unicorn, 0.92, 96.0, 0.0, 4.0),
-    (Kind::Duck, -1.45, 98.0, 0.0, 4.5),
-    (Kind::Balloon, -0.2, 66.0, 34.0, 1.4),
-    (Kind::Balloon, 0.27, 86.0, 46.0, 1.7),
-    (Kind::Balloon, 0.75, 58.0, 30.0, 1.2),
-    (Kind::Balloon, -0.75, 62.0, 40.0, 1.4),
-    (Kind::Blimp, 0.05, 130.0, 58.0, 1.8),
-];
+// What grows and stands on the shore round it, with the least and most of their size, their distance and height there
+type Shore = &'static [(&'static str, (f32, f32), f32, f32)];
+const BEACH: Shore = &[("umbrella", (1.3, 1.7), 41.5, 1.4), ("beach_chair", (1.6, 1.6), 40.0, 1.2), ("umbrella", (1.3, 1.7), 41.0, 1.4)];
+const WOODS: Shore = &[("tree_round", (0.8, 1.1), 52.0, 3.5), ("tree_wide", (0.8, 1.1), 55.0, 3.4), ("tree_tall", (0.7, 1.0), 50.0, 3.5)];
+const SNOWY: Shore = &[("snow_pine", (0.8, 1.2), 54.0, 3.4), ("gingerbread_house", (0.9, 1.1), 50.0, 3.5), ("snow_pine", (0.8, 1.2), 52.0, 3.5)];
+const TREATS: Shore = &[("snowman", (1.0, 1.3), 42.0, 1.7), ("gift", (2.0, 3.0), 41.0, 1.4), ("candy_cane", (0.9, 1.1), 41.5, 1.5)];
+const TENTS: Shore = &[("booth", (1.2, 1.2), 50.0, 3.5), ("big_top", (0.7, 0.8), 53.0, 3.5)];
+const GREEN: [(u32, u32); 3] = [(0x7fc544, 0xa8d85a), (0x55b050, 0x7fc544), (0x9ccc48, 0xc4dc5a)];
 
 // The pool everyone lands in, with its island, stands and crowd
 #[derive(Default)]
@@ -51,7 +48,7 @@ pub struct Lagoon {
 }
 
 impl Lagoon {
-    pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe, keepout: &Keepout, things: &mut Vec<Thing>) {
+    pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe, keepout: &Keepout, library: &Library, things: &mut Vec<Thing>, pieces: &mut Vec<Piece>) {
         let pool = course.pool;
         self.audience.gather(pool);
         if course.hole.is_some() {
@@ -87,9 +84,27 @@ impl Lagoon {
         for turn in FLAGS {
             put(Kind::Pennant, turn, 28.5, 10.0, turn.signum() * 1.4, 1.6, None);
         }
-        // Rides on islands stand out at sea. A city has its own skyline there
-        for (kind, turn, r, y, scale) in BEHIND.into_iter().filter(|b| theme.ground == Ground::Sea || b.3 > 0.0) {
-            put(kind, turn, r, y, turn, scale, None);
+        let (back, front) = match theme.scene {
+            Scene::Christmas => (SNOWY, TREATS),
+            Scene::Coney => (TENTS, BEACH),
+            _ => (WOODS, BEACH),
+        };
+        for (shore, count, span) in [(back, 13, 1.45), (front, 17, 1.5)] {
+            for i in 0..count {
+                let (name, size, r, y) = shore[i % shore.len()];
+                let turn = (i as f32 / (count - 1) as f32 * 2.0 - 1.0) * span + rng.range(-0.04, 0.04);
+                let (a, b) = match theme.scene {
+                    Scene::NewYork | Scene::Broadway if shore == WOODS => GREEN[rng.below(GREEN.len())],
+                    Scene::Park if shore == WOODS => LEAVES[rng.below(LEAVES.len())],
+                    _ => STRIPES[rng.below(STRIPES.len())],
+                };
+                let at = around(turn, r + rng.range(-1.5, 1.5), y);
+                let piece = Piece::new(library, name, at, yaw - turn).sized(rng.range(size.0, size.1)).tint(Rgb::hex(a), Rgb::hex(b));
+                let print = piece.footprint();
+                if !keepout.blocked(&print) && !keepout.veils(&print) {
+                    pieces.push(piece);
+                }
+            }
         }
 
         let mut join = |at: Vec3, turn: f32| self.audience.join(at, Quat::from_rotation_y(yaw - turn), course.level, wardrobe);
@@ -103,5 +118,20 @@ impl Lagoon {
         for x in DANCERS {
             join(around(0.0, 29.0, 0.75) + Quat::from_rotation_y(yaw) * Vec3::X * x, 0.0);
         }
+    }
+}
+
+// The colours an instance of a kind takes
+fn dress(kind: Kind, theme: &Theme, rng: &mut Rng) -> (Rgb, Rgb) {
+    let first = rng.below(PARTY.len());
+    let (a, b) = (PARTY[first], PARTY[(first + 1 + rng.below(PARTY.len() - 1)) % PARTY.len()]);
+    match kind {
+        Kind::Crescent => (a, theme.shallows),
+        Kind::Duck => (PARTY[[0, 0, 5, 1][first % 4]], b),
+        Kind::Flamingo => (Rgb::hex(0xff86bd), Rgb::hex(0xff5fa2)),
+        Kind::Unicorn => (WHITE, Rgb::hex(0xffb3dc)),
+        Kind::Crocodile => (Rgb::hex(0x4fcf5e), Rgb::hex(0x2ba84a)),
+        Kind::Donut => (PARTY[[5, 5, 6][first % 3]], b),
+        _ => (a, b),
     }
 }

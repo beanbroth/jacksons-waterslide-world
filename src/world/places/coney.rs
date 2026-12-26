@@ -1,5 +1,5 @@
 use super::Plot;
-use super::grounds::{Face, Grounds, JOLLY, Paints, Row};
+use super::grounds::{Face, Grounds, JOLLY, Paints, Row, part};
 use crate::core::Rgb;
 use crate::world::hills::{Site, Soil};
 use crate::world::piece::{Motion, Piece};
@@ -18,7 +18,7 @@ const CARS: usize = 12;
 const TRAIN: usize = 4;
 const CHUTES: usize = 6;
 
-const STRIPES: Paints = &[(0xf0343c, 0xffffff), (0x1f8fe8, 0xffffff), (0xffc42e, 0xffffff), (0x18b59a, 0xffffff), (0xff7a3c, 0xffffff), (0xf06bb0, 0xffffff)];
+pub const STRIPES: Paints = &[(0xf0343c, 0xffffff), (0x1f8fe8, 0xffffff), (0xffc42e, 0xffffff), (0x18b59a, 0xffffff), (0xff7a3c, 0xffffff), (0xf06bb0, 0xffffff)];
 const FLOATS: Paints = &[(0xff8cc4, 0xffffff), (0xffffff, 0xff9a2e)];
 
 const fn row(names: &'static [&'static str], from: f32, to: f32, every: f32) -> Row {
@@ -39,7 +39,7 @@ pub fn theme() -> Theme {
         cloud: Rgb::hex(0xffffff),
         night: 0.0,
         snow: 0.0,
-        haze: 0.0022,
+        haze: 0.0018,
         ground: Ground::Sea,
     }
 }
@@ -55,7 +55,7 @@ fn sand(site: &Site) -> Soil {
 }
 
 fn wonder_wheel(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(stand) = grounds.landmark(plot, &[("wonder_stand", 0.0), ("wonder_wheel", HUB)], share, scale, 2.0) else { return };
+    let Some(stand) = grounds.landmark(plot, &[part("wonder_stand", Vec3::ZERO, scale), part("wonder_wheel", Vec3::Y * HUB * scale, scale)], share, 2.0) else { return };
     let hub = Piece { pos: stand.pos + Vec3::Y * HUB * scale, ..stand };
     plot.pieces.last_mut().expect("the wheel").motion = Motion::Wheel(WHEEL);
     for i in 0..CARS {
@@ -66,8 +66,10 @@ fn wonder_wheel(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) 
     }
 }
 
+// It is the widest thing there is, so it takes the first of a few stretches with room for it
 fn cyclone(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(track) = grounds.landmark(plot, &[("cyclone", 0.0)], share, scale, 2.0) else { return };
+    let spot = [0.0, 0.06, -0.06, 0.12, 0.2].iter().find_map(|off| grounds.landmark(plot, &[part("cyclone", Vec3::ZERO, scale)], share + off, 1.0));
+    let Some(track) = spot else { return };
     for i in 0..TRAIN {
         let (a, b) = JOLLY[i];
         let car = Piece::new(plot.library, "coaster_car", track.pos, track.yaw).sized(scale * 1.3).tint(Rgb::hex(a), Rgb::hex(b));
@@ -76,7 +78,7 @@ fn cyclone(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
 }
 
 fn parachute_jump(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(tower) = grounds.landmark(plot, &[("parachute_jump", 0.0)], share, scale, 2.0) else { return };
+    let Some(tower) = grounds.landmark(plot, &[part("parachute_jump", Vec3::ZERO, scale)], share, 2.0) else { return };
     for i in 0..CHUTES {
         let way = Quat::from_rotation_y((i as f32 + 0.5) * TAU / CHUTES as f32) * Vec3::Z;
         let (a, b) = STRIPES[i % STRIPES.len()];
@@ -91,11 +93,11 @@ pub fn furnish(plot: &mut Plot) {
     let g = &mut grounds;
     let flip = (plot.course.level / 5) % 2 == 1;
     let (first, second) = if flip { (0.5, 0.2) } else { (0.2, 0.5) };
-    cyclone(plot, g, first, 1.4);
+    cyclone(plot, g, first, 1.2);
     wonder_wheel(plot, g, second, 1.35);
     parachute_jump(plot, g, 0.8, 1.0);
     wonder_wheel(plot, g, 1.0, 1.35);
-    if let Some(carousel) = g.landmark(plot, &[("carousel", 0.0)], 0.34, 1.3, 9.0) {
+    if let Some(carousel) = g.landmark(plot, &[part("carousel", Vec3::ZERO, 1.6)], 0.34, 9.0) {
         plot.pieces.last_mut().expect("the carousel").motion = Motion::Turn(0.05);
         g.ring(plot, &carousel, &row(&["booth", "umbrella"], 0.0, 1.0, 1.0), 8, 20.0);
     }

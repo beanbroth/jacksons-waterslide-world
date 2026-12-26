@@ -6,12 +6,14 @@ mod new_york;
 mod park;
 mod street;
 
+pub use coney::STRIPES;
+pub use park::LEAVES;
+
 pub use street::pick;
 
 use super::bustle::Bustle;
 use super::keepout::Keepout;
 use super::piece::Piece;
-use super::thing::Thing;
 use super::{LandMap, Scene, Theme};
 use crate::course::Course;
 use crate::render::{HillMesh, Library};
@@ -24,7 +26,6 @@ pub struct Plot<'a> {
     pub library: &'a Library,
     // The ground, for a world whose theme has land. Water and parks are added to it
     pub land: &'a mut LandMap,
-    pub things: &'a mut Vec<Thing>,
     pub pieces: &'a mut Vec<Piece>,
     pub hills: &'a mut HillMesh,
     pub bustle: &'a mut Bustle,

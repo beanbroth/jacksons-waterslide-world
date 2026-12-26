@@ -1,5 +1,5 @@
 use super::Plot;
-use super::grounds::{Car, Face, Grounds, JOLLY, PLAIN, Paints, Row};
+use super::grounds::{Car, Face, Grounds, JOLLY, PLAIN, Paints, Row, part};
 use crate::core::Rgb;
 use crate::course::Ending;
 use crate::world::hills::{BAY, Site, Soil};
@@ -74,7 +74,7 @@ pub fn theme() -> Theme {
         cloud: Rgb::hex(0xfff0ea),
         night: 0.3,
         snow: 1.0,
-        haze: 0.0028,
+        haze: 0.0022,
         ground: Ground::Land(Land {
             street: Rgb::hex(0xc4d2ea),
             walk: Rgb::hex(0xf4f8ff),
@@ -92,19 +92,25 @@ fn snow(site: &Site) -> Soil {
 }
 
 fn big_tree(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(tree) = grounds.landmark(plot, &[("xmas_tree", 0.0)], share, scale, 12.0) else { return };
-    let half = tree.footprint().half.x;
-    grounds.orbit(plot, &tree, 0.0, half + 6.0, 14.0, TRAIN);
-    grounds.orbit(plot, &tree, 21.0 * scale, half + 10.0, 11.0, SLEIGH);
-    grounds.ring(plot, &tree, &Row { scale: (3.0, 4.5), paints: JOLLY, ..row(&["gift", "gift", "ornament"], 0.0, 1.0, 1.0) }, 9, half + 0.5);
+    let Some(tree) = grounds.landmark(plot, &[part("xmas_tree", Vec3::ZERO, scale)], share, 12.0) else { return };
+    trim(plot, grounds, &tree);
+    grounds.orbit(plot, &tree, 0.0, tree.footprint().half.x + 6.0, 14.0, TRAIN);
 }
 
-// The skaters go round the ice below the flags, with the golden statue at its head
-fn rink(plot: &mut Plot, grounds: &mut Grounds, share: f32) {
-    let Some(ice) = grounds.landmark(plot, &[("rink", 0.0)], share, 1.4, 6.0) else { return };
-    grounds.orbit(plot, &ice, 0.7, 12.0, 11.0, SKATERS);
-    let back = ice.pos - Quat::from_rotation_y(ice.yaw) * Vec3::Z * 24.5;
-    plot.pieces.push(Piece::new(plot.library, "statue", back, ice.yaw).sized(2.4));
+// Santa flying round a tree with presents at its foot
+fn trim(plot: &mut Plot, grounds: &mut Grounds, tree: &Piece) {
+    let half = tree.footprint().half.x;
+    grounds.orbit(plot, tree, 21.0 * tree.scale.y, half + 10.0, 11.0, SLEIGH);
+    grounds.ring(plot, tree, &Row { scale: (3.0, 4.5), paints: JOLLY, ..row(&["gift", "gift", "ornament"], 0.0, 1.0, 1.0) }, 9, half + 0.5);
+}
+
+// The tree over the ice, with the golden statue between them and skaters going round below the flags
+fn rockefeller(plot: &mut Plot, grounds: &mut Grounds, share: f32) {
+    let parts = [part("xmas_tree", Vec3::Z * -22.0, 2.4), part("rink", Vec3::Z * 21.0, 1.25), part("statue", Vec3::new(0.0, 0.5, 0.5), 2.2)];
+    let Some(tree) = grounds.landmark(plot, &parts, share, 3.0) else { return };
+    trim(plot, grounds, &tree);
+    let ice = Piece { pos: tree.pos + Quat::from_rotation_y(tree.yaw) * Vec3::Z * 43.0, ..tree };
+    grounds.orbit(plot, &ice, 0.6, 11.0, 11.0, SKATERS);
 }
 
 // Old streets under strings of lights, then a land of sweets, then Rockefeller Center with the tree
@@ -116,9 +122,8 @@ pub fn furnish(plot: &mut Plot) {
     let g = &mut grounds;
     let flip = (plot.course.level / 5) % 2 == 1;
     let (streets, sweets) = if flip { ((0.34, 0.62), (0.0, 0.34)) } else { ((0.0, 0.34), (0.34, 0.62)) };
+    rockefeller(plot, g, 0.72);
     big_tree(plot, g, 0.16, 1.7);
-    rink(plot, g, 0.74);
-    big_tree(plot, g, 0.62, 2.4);
     big_tree(plot, g, 0.97, 2.4);
 
     for (from, to) in [streets, (0.62, 0.97)] {

@@ -1,4 +1,4 @@
-use crate::core::{Rng, mix, wave};
+use crate::core::{Rng, mix};
 use crate::render::{Builder, MeshData, Paint};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -84,10 +84,6 @@ pub fn spot(x: f32, y: f32, z: f32) -> Affine3A {
 
 pub fn turned(x: f32, y: f32, z: f32, yaw: f32) -> Affine3A {
     Affine3A::from_rotation_translation(Quat::from_rotation_y(yaw), Vec3::new(x, y, z))
-}
-
-pub fn sized(x: f32, y: f32, z: f32, yaw: f32, scale: f32) -> Affine3A {
-    turned(x, y, z, yaw) * Affine3A::from_scale(Vec3::splat(scale))
 }
 
 pub fn ball(b: &mut Kit, at: Affine3A, center: [f32; 3], radii: [f32; 3], sides: usize) {
@@ -187,32 +183,6 @@ pub fn sheet(b: &mut Kit, at: Affine3A, points: &[Vec3]) {
     b.at(at).flat_polygon(points);
     let back: Vec<Vec3> = points.iter().rev().copied().collect();
     b.flat_polygon(&back);
-}
-
-// The outline of an island: a circle with a few gentle bulges
-pub fn shore(seed: u32, turn: f32) -> f32 {
-    let s = seed as f32 * 0.31;
-    1.0 + 0.1 * wave(turn * 2.0 + s) + 0.07 * wave(turn * 3.0 + s * 2.3) + 0.035 * wave(turn * 5.0 + s * 4.1)
-}
-
-// Rounded land. `edge` is 0.4 for a plump cushion with steep sides, 1 for a dome, 1.6 for a beach
-pub fn land(b: &mut Kit, at: Affine3A, radius: f32, height: f32, edge: f32, seed: u32, sides: usize) {
-    let point = |u: f32, v: f32| {
-        let lift = v.clamp(0.0, 1.0) * FRAC_PI_2;
-        let r = radius * shore(seed, u) * lift.cos().max(0.0).powf(edge);
-        Vec3::new((u * TAU).sin() * r, height * lift.sin().powf(edge), (u * TAU).cos() * r)
-    };
-    let (sides, rows) = if b.far { (sides * 4 / 5, 3) } else { (sides, 5) };
-    b.at(at).surface(sides, rows, |u, v| {
-        const E: f32 = 0.02;
-        let v = if v > 0.9 { 1.0 } else { v };
-        let normal = if v >= 1.0 {
-            Vec3::Y
-        } else {
-            (point(u + E, v) - point(u - E, v)).cross(point(u, v + E) - point(u, (v - E).max(0.0))).normalize_or(Vec3::Y)
-        };
-        (point(u, v), normal)
-    });
 }
 
 // A lump with flat faces: `rows` 2 for a boulder, 3 or more for something tall

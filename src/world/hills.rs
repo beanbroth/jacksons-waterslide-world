@@ -40,17 +40,13 @@ pub struct Soil {
 #[derive(Clone, Copy)]
 pub struct Site {
     pub pos: Vec3,
-    // 1 is level
-    pub level: f32,
-    // Metres on the plan to the middle of the nearest slide, and along the course there
+    // Metres on the plan to the middle of the nearest slide
     pub near: f32,
-    pub at: f32,
 }
 
 struct Mark {
     pos: Vec3,
     half: f32,
-    at: f32,
 }
 
 // Ground that rises to just under the slide and follows it down to the sea
@@ -60,8 +56,8 @@ pub struct Hills {
     rows: usize,
     // The middle of the hole, if the level ends in one
     hole: Option<Vec3>,
-    // Height, metres to the nearest slide and along the course there
-    spots: Vec<(f32, f32, f32)>,
+    // Height and metres to the nearest slide
+    spots: Vec<(f32, f32)>,
 }
 
 impl Hills {
@@ -107,13 +103,6 @@ impl Hills {
         self.hole.is_some_and(|h| h.xz().distance(at) < RIM + radius + 3.0) || self.footing(at, radius) < 0.6
     }
 
-    pub fn site(&self, at: Vec2) -> Site {
-        let (i, _) = self.cell(at);
-        let (_, near, along) = self.spots[i];
-        let slope = Vec2::new(self.height(at + Vec2::X * CELL) - self.height(at - Vec2::X * CELL), self.height(at + Vec2::Y * CELL) - self.height(at - Vec2::Y * CELL)) / (2.0 * CELL);
-        Site { pos: Vec3::new(at.x, self.height(at), at.y), level: 1.0 / (1.0 + slope.length_squared()).sqrt(), near, at: along }
-    }
-
     // The lowest ground under a round thing, so that no side of it hangs in the air
     pub fn footing(&self, at: Vec2, radius: f32) -> f32 {
         (0..8).map(|i| self.height(at + Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * radius)).fold(self.height(at), f32::min)
@@ -125,7 +114,7 @@ impl Hills {
         let at = |x: usize, z: usize| self.spots[z.min(self.rows - 1) * self.cols + x.min(self.cols - 1)];
         for z in 0..self.rows {
             for x in 0..self.cols {
-                let (y, near, along) = at(x, z);
+                let (y, near) = at(x, z);
                 let slope = Vec2::new(at(x + 1, z).0 - at(x.saturating_sub(1), z).0, at(x, z + 1).0 - at(x, z.saturating_sub(1)).0) / (2.0 * CELL);
                 let normal = Vec3::new(-slope.x, 1.0, -slope.y).normalize();
                 let plan = self.low + Vec2::new(x as f32, z as f32) * CELL;
@@ -133,7 +122,7 @@ impl Hills {
                 let inside = self.hole.filter(|h| h.xz().distance(plan) < RIM);
                 open.push(inside.is_some());
                 let pos = inside.map_or(Vec3::new(plan.x, y, plan.y), |h| (h.xz() + (plan - h.xz()).normalize_or(Vec2::X) * RIM).extend(h.y).xzy());
-                let s = soil(&Site { pos, level: normal.y, near, at: along });
+                let s = soil(&Site { pos, near });
                 mesh.verts.push(HillVertex {
                     pos: pos.to_array(),
                     normal: pack(normal),
@@ -171,23 +160,22 @@ impl Hills {
 fn marks(course: &Course) -> Vec<Mark> {
     let mut marks = Vec::new();
     for lane in &course.lanes {
-        for (i, f) in lane.frames.iter().enumerate().step_by(5) {
-            marks.push(Mark { pos: f.pos, half: f.half_width(), at: lane.start + i as f32 * lane.scale });
+        for f in lane.frames.iter().step_by(5) {
+            marks.push(Mark { pos: f.pos, half: f.half_width() });
         }
         let Some(end) = lane.frames.last() else { continue };
-        let at = lane.start + lane.len() * lane.scale;
-        marks.push(Mark { pos: end.pos, half: end.half_width(), at });
+        marks.push(Mark { pos: end.pos, half: end.half_width() });
         if let (true, Some(exit)) = (lane.jump, lane.exits.first()) {
             let to = course.lanes[exit.lane].frames[0].pos;
-            marks.extend([0.25, 0.5, 0.75].map(|t| Mark { pos: end.pos.lerp(to, t), half: end.half_width(), at }));
+            marks.extend([0.25, 0.5, 0.75].map(|t| Mark { pos: end.pos.lerp(to, t), half: end.half_width() }));
         }
     }
     marks
 }
 
-fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32, f32) {
+fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32) {
     let (mut sum, mut weight, mut most) = (0.0, 0.0, f32::INFINITY);
-    let (mut near, mut along) = (f32::INFINITY, 0.0);
+    let mut near = f32::INFINITY;
     for m in marks {
         let far = m.pos.xz().distance_squared(at);
         let w = 1.0 / (far + PULL * PULL);
@@ -196,7 +184,7 @@ fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32
         let far = far.sqrt();
         most = most.min(m.pos.y - gap + (far - m.half - FLAT).max(0.0) * BANK);
         if far < near {
-            (near, along) = (far, m.at);
+            near = far;
         }
     }
     let roll = ((at.x * 0.041).sin() + (at.y * 0.037 + 1.3).sin() + (at.x * 0.017 - at.y * 0.023).sin()) * ROLL / 3.0;
@@ -205,7 +193,7 @@ fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32
     let y = high + (BASE - high) * fall;
     let out = pool.xz().distance(at);
     let y = if hole { mix(pool.y, y, ramp(RIM + LEDGE, RIM + LEDGE + BLEND, out)).min(most) } else { y.min(BAY_FLOOR + (out - BAY).max(0.0) * BANK) };
-    (y, near, along)
+    (y, near)
 }
 
 #[cfg(test)]

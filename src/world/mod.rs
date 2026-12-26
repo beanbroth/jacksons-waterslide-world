@@ -9,7 +9,6 @@ mod land;
 mod models;
 mod piece;
 mod places;
-mod scenery;
 mod stage;
 mod theme;
 mod thing;
@@ -74,15 +73,15 @@ impl World {
         self.things.clear();
         self.pieces.clear();
         let keepout = Keepout::new(course);
-        self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
+        self.lagoon.build(course, theme, wardrobe, &keepout, library, &mut self.things, &mut self.pieces);
         self.pit.build(course, theme, wardrobe);
         if theme.ground != Ground::Sea {
             self.land.build(course);
         }
         self.hills = HillMesh::default();
         self.bustle.clear();
-        let (things, pieces, land, hills) = (&mut self.things, &mut self.pieces, &mut self.land, &mut self.hills);
-        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, land, things, pieces, hills, bustle: &mut self.bustle });
+        let (pieces, land, hills) = (&mut self.pieces, &mut self.land, &mut self.hills);
+        places::furnish(&mut Plot { course, theme, keepout: &keepout, library, land, pieces, hills, bustle: &mut self.bustle });
     }
 
     // `player` is where the player's body is
