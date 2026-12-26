@@ -26,8 +26,8 @@ const PEOPLE: usize = 22;
 const RING: f32 = 17.6;
 const GATE: f32 = 0.95;
 const STONES: usize = 26;
-const GEMS: usize = 20;
-const STRINGS: usize = 9;
+const GEMS: usize = 38;
+const STRINGS: usize = 17;
 // Metres from the middle of a crystal or a string of lights to most of its skin
 const TRINKET: f32 = 1.0;
 const GEM: [Rgb; 4] = [Rgb::hex(0x4fe3ff), Rgb::hex(0xff7ad0), Rgb::hex(0xb48cff), Rgb::hex(0x7dffb0)];

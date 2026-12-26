@@ -48,6 +48,9 @@ pub struct View {
 // Things whose skin is nearer the eye than this many metres dwindle, and are gone at the first
 const GONE: f32 = 2.0;
 const WHOLE: f32 = 4.5;
+// Metres to the nearest and furthest thing drawn. The nearer the first, the coarser depths are far away, and walls flicker
+const NEAR: f32 = 0.5;
+const FAR: f32 = 900.0;
 
 impl View {
     // Shrinks a thing about its middle before it can fill the screen. `off` is metres from the eye to its skin
@@ -58,7 +61,7 @@ impl View {
     }
 
     pub fn matrix(&self, aspect: f32) -> Mat4 {
-        Mat4::perspective_rh_gl(self.fov, aspect, 0.2, 900.0) * Mat4::look_at_rh(self.eye, self.target, self.up)
+        Mat4::perspective_rh_gl(self.fov, aspect, NEAR, FAR) * Mat4::look_at_rh(self.eye, self.target, self.up)
     }
 }
 

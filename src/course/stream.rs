@@ -2,16 +2,24 @@ use super::loops::round;
 use super::{Course, Frame, Lane, STEP, Stream};
 use crate::core::{Spring, Tune, mix, ramp, wave};
 
-// Share of the slide's width under water, how much that breathes, and the metres between two breaths
-const SHARE: f32 = 0.6;
-// Its share round a loop
+// Share of the slide's width under water on a straight, in a tight bend and round a loop
+const WIDE: f32 = 0.68;
+const TIGHT: f32 = 0.4;
 const FULL: f32 = 0.72;
+// How sharply a bend turns, in radians a metre, where the water starts to draw in and where it is thinnest
+const BENDS: [f32; 2] = [0.004, 0.02];
+const DRAW: Tune = Tune::new(0.6, 1.0);
+// How much the width comes and goes, and the metres between two breaths of each kind
 const BREATH: f32 = 0.05;
-const BREATHS: f32 = 47.0;
+const BREATHS: [f32; 2] = [83.0, 47.0];
+// Share of a trough under water where a fork parts it or a join brings it in
+const PARTED: f32 = 0.6;
 // The water is a heavy body thrown about by the bends: its speed, what pulls it down the banks, and how it swings back
 const SPEED: f32 = 30.0;
 const GRAVITY: f32 = 22.0;
 const SWING: Tune = Tune::new(0.42, 0.35);
+// How little thin water is thrown further than wide water, as a share
+const HEAVY: f32 = 0.6;
 // Metres of dry wall always left under the rim
 const RIM: f32 = 0.3;
 // Metres from a fork or a join in which the water finds the middle again
@@ -41,7 +49,7 @@ fn run(lane: &Lane, fed: bool, round: impl Fn(f32) -> f32) -> Vec<Stream> {
     let ends = [lane.frames[0], lane.frames[last]];
     let (joins, forks) = (ends[0].lanes > 1, lane.exits.len() > 1);
     let feeds = !lane.jump && !lane.exits.is_empty();
-    let mut middle = Spring::default();
+    let (mut middle, mut thin) = (Spring::default(), Spring::default());
     (0..=last)
         .map(|i| {
             let f = &lane.frames[i];
@@ -52,22 +60,27 @@ fn run(lane: &Lane, fed: bool, round: impl Fn(f32) -> f32) -> Vec<Stream> {
             middle.step(push / SWING.stiffness(), SWING, STEP / SPEED);
 
             let calm = [(fed, s), (feeds, left)].iter().filter(|c| c.0).map(|c| ramp(0.0, STEADY, c.1)).product::<f32>();
-            let share = mix(SHARE, FULL, round(s)) + BREATH * wave((lane.start + s * lane.scale) / BREATHS) * calm;
-            let mut half = f.half_width() * share;
+            let drawn = thin.step(ramp(BENDS[0], BENDS[1], bend.abs()), DRAW, STEP / SPEED).clamp(0.0, 1.0);
+            let along = lane.start + s * lane.scale;
+            let breath = BREATHS.map(|b| wave(along / b)).iter().sum::<f32>() * 0.5 * BREATH;
+            let own = mix(mix(WIDE, TIGHT, drawn), FULL, round(s)) + breath;
+            let mut half = f.half_width() * mix(PARTED, own, calm);
             for (wide, far, end) in [(joins, s, &ends[0]), (forks, left, &ends[1])] {
                 if wide {
                     half = mix(half, f.half_width() - dry(end), ramp(WIDEN[0], WIDEN[1], far));
                 }
             }
             let room = f.half_width() - RIM - half;
-            Stream { x: room * (middle.value / room).tanh() * calm, half }
+            // Thin water has further to go, and is thrown further to get up the wall all the same
+            let far = mix(f.half_width() * (1.0 - PARTED) - RIM, room, HEAVY);
+            Stream { x: room * (middle.value / far).tanh() * calm, half }
         })
         .collect()
 }
 
 // Metres of dry wall between a trough's water and its rim where it leaves a fork or meets a join
 fn dry(f: &Frame) -> f32 {
-    f.lane_width() * 0.5 * (1.0 - SHARE)
+    f.lane_width() * 0.5 * (1.0 - PARTED)
 }
 
 // Metres either side of a rising divider that the water has drawn back
