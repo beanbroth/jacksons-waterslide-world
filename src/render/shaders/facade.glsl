@@ -1,4 +1,5 @@
-in highp vec3 vWall;
+in highp vec2 vWall;
+flat in highp float vSeed;
 flat in int vFacade;
 
 float hash(highp vec2 p) {
@@ -27,12 +28,13 @@ const highp vec2 PIERS = vec2(2.6, 3.8);
 
 // Mirrors FACADES in tools/models/pack.py. Windows and lights are drawn here, so that a building is a few boxes
 Wall facade(vec3 wall) {
-    highp vec2 wide = max(fwidth(vWall.xy), 1e-4);
+    highp vec2 wide = max(fwidth(vWall), 1e-4);
     // Lamps are all on from dusk, and stand out against its light
-    float night = min(uSunColor.w * 2.0, 1.0), bright = 1.6 - 1.1 * uSunColor.w, seed = vWall.z;
+    float night = min(uSunColor.w * 2.0, 1.0), bright = 1.6 - 1.1 * uSunColor.w;
+    highp float seed = vSeed;
     if (vFacade <= 3) {
         highp vec2 size = vFacade == 1 ? PUNCHED : vFacade == 2 ? CURTAIN : PIERS;
-        highp vec2 at = vWall.xy / size, cell = floor(at), in_cell = fract(at), pixel = wide / size;
+        highp vec2 at = vWall / size, cell = floor(at), in_cell = fract(at), pixel = wide / size;
         float pick = hash(cell + floor(seed * 61.0)), calm = smoothstep(0.5, 1.2, max(pixel.x, pixel.y));
         pick = mix(pick, 0.5, calm);
         vec3 sheen = mix(vec3(0.02, 0.07, 0.12), uSky.rgb * 0.5, 0.25 + 0.45 * pick);
@@ -64,12 +66,12 @@ Wall facade(vec3 wall) {
     highp float beat = uEye.w / 6.2831853;
     if (vFacade == 4) {
         // A wall of lamps, about 15 by 9 metres round the middle of its model. Pictures and moving patterns take turns
-        highp vec2 dot_at = floor(vWall.xy / 0.4);
+        highp vec2 dot_at = floor(vWall / 0.4);
         vec2 p = vec2(dot_at) * 0.4;
         highp float phase = beat * 16.0 + seed * 7.0;
         int show = int(mod(floor(phase) + floor(seed * 40.0), 4.0));
         float t = fract(phase), k;
-        vec2 lamp = fract(vWall.xy / 0.4) - 0.5;
+        vec2 lamp = fract(vWall / 0.4) - 0.5;
         float round_lamp = mix(1.0 - 0.55 * smoothstep(0.1, 0.24, dot(lamp, lamp)), 0.8, clamp(wide.x * 4.0, 0.0, 1.0));
         if (int(floor(phase) + floor(seed * 90.0)) % 3 != 0) {
             int which = int(floor(seed * 50.0) + floor(phase)) % 5;
@@ -98,7 +100,7 @@ Wall facade(vec3 wall) {
     if (vFacade == 5) {
         // Bulbs that chase one another along a sign
         highp float along = (vWall.x + vWall.y) / 0.7;
-        vec2 p = fract(vec2(vWall.xy) / 0.7) - 0.5;
+        vec2 p = fract(vWall / 0.7) - 0.5;
         float on = 0.35 + 0.65 * step(0.5, fract(floor(along) / 3.0 - floor(beat * 256.0) / 3.0));
         float bulb = mix(1.0 - smoothstep(0.05, 0.14, dot(p, p)), 0.35, clamp(wide.x * 2.0, 0.0, 1.0));
         return Wall(mix(wall, vec3(1.0, 0.8, 0.4), bulb), 0.0, bulb * on);
@@ -112,7 +114,7 @@ Wall facade(vec3 wall) {
         return Wall(mix(vec3(0.03, 0.02, 0.06), vec3(1.0, 0.62, 0.08), on * shape), 0.0, on * shape);
     }
 #endif
-    highp vec2 at = vWall.xy / vec2(1.1, 0.42);
+    highp vec2 at = vWall / vec2(1.1, 0.42);
     at.x += 0.5 * mod(floor(at.y), 2.0);
     highp vec2 pixel = wide / vec2(1.1, 0.42);
     float brick = pane(fract(at), vec2(0.05, 0.1), vec2(1.0, 1.0), pixel);
