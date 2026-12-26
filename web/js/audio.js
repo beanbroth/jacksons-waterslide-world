@@ -20,8 +20,8 @@ const CHIME = [3, 5, 7, 9];
 const SWISHES = 6;
 const SWISH_APART = 0.22;
 const SWISH_RISE = 0.9;
-// Two landings on the giant trampoline and the throw off it: pitch and volume of the spring
-const SPRINGS = [[1, 0.8], [0.6, 1], [1.35, 1]];
+// Coming down on the giant trampoline and the throw off it: pitch and volume of the spring
+const SPRINGS = [[0.95, 0.9], [1.4, 1]];
 const OTHERS = 0.3;
 // What each PropKind in src/course/mod.rs sounds like, as sound and pitch
 const SMASHES = [
@@ -71,7 +71,12 @@ const HURT = 0.25;
 
 let racing = false, frames = 0, refreshed = 0;
 let clock = 0, aloft = 0, muffled = false, woahed = false, fell = false, dry = false;
-let place = 0, placed = 0, flapped = 0;
+let place = 0, placed = 0, flapped = 0, wonders = 0;
+
+// Only every other wonder gets a voice
+function woah(how) {
+  if (wonders++ % 2 === 0) play('woah', how);
+}
 
 export function music(name) {
   racing = name === 'race';
@@ -102,7 +107,7 @@ on(EVENT.Wings, () => {
 });
 on(EVENT.Soar, ({ x }) => {
   play('boost', { pitch: 0.85, x });
-  play('woah', { wait: 0.15 });
+  woah({ wait: 0.15 });
   play('cheer', { volume: 0.5, wait: 0.3 });
 });
 on(EVENT.Row, ({ x }) => {
@@ -115,16 +120,16 @@ on(EVENT.Loop, ({ x }) => {
     const up = i / (SWISHES - 1);
     play('dodge', { volume: 0.35 + 0.4 * up, pitch: 0.6 + SWISH_RISE * up, wait: 0.4 + i * SWISH_APART });
   }
-  play('woah', { pitch: 1.1, wait: 1.5 });
+  woah({ pitch: 1.1, wait: 1.5 });
   play('fly', { volume: 0.8, pitch: 1.15, wait: 2.1 });
 });
 on(EVENT.Bounce, ({ a, c, x }) => {
   const [pitch, volume] = SPRINGS[a] ?? SPRINGS[0];
   play('boing', { pitch, volume: c ? volume * OTHERS : volume, x });
   if (c) return;
-  if (a < 2) return play('ball', { pitch: 0.7, volume: 0.7, x });
+  if (a < 1) return play('ball', { pitch: 0.7, volume: 0.7, x });
   play('fly', { pitch: 0.85, x });
-  play('woah', { wait: 0.15 });
+  woah({ wait: 0.15 });
 });
 on(EVENT.Land, ({ a, x }) => play(a < 0.3 ? 'splash' : 'land', { volume: 0.5 + a * 0.5, x }));
 on(EVENT.Smash, ({ a, b, x }) => {
@@ -179,13 +184,13 @@ function follow(now) {
     woahed = false;
   }
   if (flying && !woahed && now - aloft > WOAH_AFTER) {
-    play('woah');
+    woah();
     woahed = true;
   }
   const falling = live && hud.phase === PHASE.Fall;
   if (falling && !fell) {
     play('whistle');
-    play('woah', { pitch: 0.9, wait: 0.2 });
+    woah({ pitch: 0.9, wait: 0.2 });
   }
   fell = falling;
   if (hud.phase !== PHASE.Done) dry = falling || hud.phase === PHASE.Ground;
