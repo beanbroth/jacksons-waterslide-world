@@ -12,6 +12,11 @@ SIGNS = {
     "sign_ducks": ("DUCKS\nON BROADWAY", "yellow", "blue"),
     "sign_open": ("OPEN\n25 HOURS", "green", "white"),
 }
+SHOWS = {
+    "show_king": ("THE\nSLIDE KING", "blue"),
+    "show_splash": ("SPLASH!\nTHE MUSICAL", "red"),
+    "show_cats": ("CATS IN\nTHE WATER", "green"),
+}
 
 
 # Iron landings and ladders up the front of a house, its back against the wall at y = 0
@@ -87,32 +92,35 @@ def blade():
 # The Stars and Stripes on a pole out from a wall at y = 0
 def flag():
     bar((0, 0, 0), (0, -1.85, 0.5), 0.12, steel)
-    both = [(0, 1, 2, 3), (3, 2, 1, 0)]
 
+    # Each side is its own sheet, a little off the middle, as only the fronts of faces are drawn
     def patch(a, b, top, low, x, material):
-        solid([(x, -a, top), (x, -b, top), (x, -b, low), (x, -a, low)], both, material)
-    for i in range(7):
-        a = 0.3 + i * 0.21
-        patch(a, a + 0.21, 0.2, -2.7, 0, white if i % 2 else red)
+        solid([(x, -a, top), (x, -b, top), (x, -b, low), (x, -a, low)], [(0, 1, 2, 3) if x < 0 else (3, 2, 1, 0)], material)
     for x in (-0.03, 0.03):
-        patch(0.3, 1.14, 0.2, -0.95, x, blue)
+        for i in range(7):
+            a = 0.3 + i * 0.21
+            patch(a, a + 0.21, 0.2, -2.7, x, white if i % 2 else red)
+        patch(0.3, 1.14, 0.2, -0.95, x * 1.6, blue)
         for i in range(6):
             y, z = 0.44 + 0.27 * (i % 3), -0.1 - 0.5 * (i // 3)
-            patch(y, y + 0.12, z, z - 0.12, x * 1.7, white)
+            patch(y, y + 0.12, z, z - 0.12, x * 2.2, white)
 
 
 # The same on a tall pole, flying sideways in folds
 def flag_pole():
     post(0, 0, 0, 0.16, 0.08, 9, steel, 6)
     post(0, 0, 9, 0.2, 0.05, 0.3, yellow, 6)
-    both = [(0, 1, 2, 3), (3, 2, 1, 0)]
     fold = [(0.1, 0), (1.5, -0.3), (2.9, 0.25), (4.4, -0.1)]
-    for i in range(7):
-        top = 8.8 - i * 0.36
-        for a, b in zip(fold, fold[1:]):
-            solid([(a[0], a[1], top), (b[0], b[1], top), (b[0], b[1], top - 0.36), (a[0], a[1], top - 0.36)], both, white if i % 2 else red)
-    for lift in (-0.05, 0.05):
-        solid([(0.1, lift, 8.82), (1.5, lift - 0.3, 8.82), (1.5, lift - 0.3, 7.36), (0.1, lift, 7.36)], both, blue)
+    for lift in (-0.04, 0.04):
+        order = [(3, 2, 1, 0) if lift < 0 else (0, 1, 2, 3)]
+
+        def sheet(a, b, top, low, off, material):
+            solid([(a[0], a[1] + off, top), (b[0], b[1] + off, top), (b[0], b[1] + off, low), (a[0], a[1] + off, low)], order, material)
+        for i in range(7):
+            top = 8.8 - i * 0.36
+            for a, b in zip(fold, fold[1:]):
+                sheet(a, b, top, top - 0.36, lift, white if i % 2 else red)
+        sheet(fold[0], fold[1], 8.82, 7.36, lift * 2, blue)
 
 
 # A plain car for far below
@@ -194,6 +202,39 @@ def screen():
     box(0, 0, -4.6, 15.2, 0.3, 9.2, light)
 
 
+# Lamps that spell out the news, its middle at the origin
+def zipper():
+    box(0, 0.4, -1.9, 19, 0.8, 3.8, dark)
+    box(0, 0, -1.6, 18.4, 0.2, 3.2, light)
+
+
+# What is on at a theatre: a lit board in chasing bulbs with a star on top
+def show():
+    text, ink = SHOWS[entry["name"]]
+    box(0, 0, 1.4, 15, 1.4, 9.2, light, wall)
+    box(0, -0.62, 2.3, 13.4, 0.3, 7.4, white)
+    words(text, 0, 6.0, 2.9, -0.82, paint(ink), 12.6)
+    for x in (-5, 5):
+        box(x, 0.4, 0, 0.6, 0.6, 1.6, steel)
+        bar((x, 3.4, 0), (x, 0.6, 7), 0.35, steel)
+    star(0, 11.6, 1.9, 0.6)
+
+
+def star(x, z, size, thick):
+    rim = [(x + size * math.sin(a) * r, 0, z + size * math.cos(a) * r) for a, r in ((math.tau * i / 10, 1 if i % 2 == 0 else 0.45) for i in range(10))]
+    solid(rim + [(x, -thick, z), (x, thick, z)], [(i, (i + 1) % 10, 10) for i in range(10)] + [((i + 1) % 10, i, 11) for i in range(10)], yellow)
+
+
+# A green street sign hung on wires across the slide's canyon, 26 metres across
+def street_sign():
+    for z in (0.3, -1.9):
+        bar((-13, 0, z + 0.7), (0, 0, z), 0.1, dark)
+        bar((0, 0, z), (13, 0, z + 0.7), 0.1, dark)
+    box(0, 0, -3.2, 13, 0.3, 3.3, white)
+    box(0, 0, -3.0, 12.6, 0.4, 2.9, green)
+    words("BROADWAY", 0, -1.55, 2.6, -0.24, white, 11.6)
+
+
 # A theatre's canopy: chasing bulbs round a white board, with a blade of neon standing over it
 def marquee():
     box(0, -2.6, 0, 15, 5.2, 3.2, white)
@@ -219,4 +260,4 @@ def steps():
 if entry["shape"] == "board":
     board(*SIGNS[entry["name"]])
 else:
-    {f.__name__: f for f in (blade, flag, flag_pole, cab, blimp, escape, hotdog, lamp, steam, laundry, lanterns, screen, marquee, steps)}[entry["shape"]]()
+    {f.__name__: f for f in (blade, flag, flag_pole, zipper, show, street_sign, cab, blimp, escape, hotdog, lamp, steam, laundry, lanterns, screen, marquee, steps)}[entry["shape"]]()
