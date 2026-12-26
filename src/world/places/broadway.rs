@@ -3,6 +3,7 @@ use super::new_york::TOWER;
 use super::street::{Block, House, Street, stretch};
 use crate::core::Rgb;
 use crate::course::Ending;
+use crate::world::lagoon::PLAZA;
 use crate::world::land::Land;
 use crate::world::piece::Motion;
 use crate::world::{Ground, Scene, Theme};
@@ -31,7 +32,7 @@ const LAMPS: [Rgb; 4] = [Rgb::hex(0xfff2c0), Rgb::hex(0x9fd4ff), Rgb::hex(0xffb0
 const LAMP_EVERY: usize = 110;
 const LAMP_OFF: f32 = 70.0;
 const LAMP_GLOW: u8 = 70;
-const POOL: f32 = 50.0;
+const POOL: f32 = PLAZA - 1.0;
 
 pub fn theme() -> Theme {
     Theme {
