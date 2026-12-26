@@ -3,6 +3,9 @@ use glam::Vec3;
 
 pub const SPEED: f32 = 26.0;
 pub const GRAVITY: f32 = 16.0;
+// Metres a second that a ramp throws riders up beyond its slope, and the least they rise
+pub const POP: f32 = 2.5;
+pub const LEAST_RISE: f32 = 6.0;
 // Metres into the next lane that a rider who left the lip at `SPEED` comes down
 pub const TOUCHDOWN: f32 = 10.0;
 // Height of a rider's middle over the slide
@@ -26,6 +29,11 @@ impl Flight {
     pub fn off(lane: &Lane) -> Self {
         let lip = lane.frame(f32::MAX);
         Self { from: lip.pos + lip.up * RIDE, speed: lip.tangent * SPEED }
+    }
+
+    // The last one, that no landing has a say in
+    pub fn thrown(self) -> Self {
+        Self { speed: self.speed.with_y((self.speed.y + POP).max(LEAST_RISE)), ..self }
     }
 
     pub fn at(&self, time: f32) -> Vec3 {

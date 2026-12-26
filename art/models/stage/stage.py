@@ -101,6 +101,10 @@ def present(at, size, paper, ribbon):
         ball((side * w * 0.2, 0, h * 1.08), (w * 0.2, w * 0.09, w * 0.12), ribbon, 6, 4, at)
 
 
+# Metres from the trunk to the middle of the track. Mirrored in src/world/stage.rs
+RAILS = 2.0
+
+
 def tree():
     leaves = [paint("leaf", "#1c9a55", 0.3), paint("leaf2", "#26b062", 0.3)]
     baubles = [RED, GOLD, paint("blue", "#3aa0ff", 0.95), paint("pink", "#ff6fae", 0.95), paint("silver", "#eef2ff", 0.95)]
@@ -139,7 +143,7 @@ def tree():
             angle = TAU * (i + 0.5) / count + turn
             if math.sin(angle) < 0.55:
                 far = wide * 0.86
-                ball((math.cos(angle) * far, math.sin(angle) * far, low - 0.08), 0.105 - 0.03 * u, baubles[(i * 2 + t) % 5], 8, 4)
+                ball((math.cos(angle) * far, math.sin(angle) * far, low - 0.08), 0.105 - 0.03 * u, baubles[(i * 2 + t) % 5], 7, 4)
         spine.append((wide, low, tall))
     # A string of lights wound up it, on the side that shows
     wound = 40
@@ -165,14 +169,19 @@ def tree():
     present(move(-0.3, -1.35, 0, -0.2), (0.62, 0.42, 0.3), green, WHITE)
     present(move(0.45, -1.2, 0, 0.5), (0.44, 0.44, 0.56), purple, GOLD)
     present(move(-0.32, -1.33, 0.32, 0.4), (0.34, 0.3, 0.26), sky, WHITE)
-    present(move(1.15, -0.85, 0, -0.3), (0.5, 0.5, 0.4), WHITE, RED)
+    present(move(1.1, -0.85, 0, -0.3), (0.5, 0.5, 0.4), WHITE, RED)
+    # The toy train's track. The train itself is moved by src/world/stage.rs
+    for r in (RAILS - 0.1, RAILS + 0.1):
+        lathe([(r + 0.022, 0.05), (r + 0.022, 0.085), (r - 0.022, 0.085)], 32, STEEL)
+    for i in range(32):
+        box((RAILS, 0, 0.055), (0.32, 0.09, 0.03), WOOD, Matrix.Rotation(TAU * i / 32, 4, "Z"), "tfr")
 
 
 def snowman(at):
     orange = paint("carrot", "#ff8a2a", 0.4)
-    ball((0, 0, 0.3), (0.38, 0.38, 0.34), SNOW, 14, 8, at)
-    ball((0, 0, 0.76), (0.28, 0.28, 0.26), SNOW, 14, 8, at)
-    ball((0, 0, 1.12), (0.215, 0.215, 0.205), SNOW, 14, 8, at)
+    ball((0, 0, 0.3), (0.38, 0.38, 0.34), SNOW, 12, 7, at)
+    ball((0, 0, 0.76), (0.28, 0.28, 0.26), SNOW, 12, 7, at)
+    ball((0, 0, 1.12), (0.215, 0.215, 0.205), SNOW, 12, 7, at)
     lathe([(0.2, 0.93), (0.245, 0.96), (0.235, 1.02), (0.17, 1.03)], 12, RED, at)
     box((0.13, -0.25, 0.82), (0.1, 0.05, 0.26), RED, at @ Matrix.Rotation(0.1, 4, "Y"))
     lathe([(0, 1.26), (0.3, 1.255), (0.3, 1.29), (0.185, 1.295), (0.2, 1.58), (0, 1.58)], 14, BLACK, at)
@@ -201,7 +210,7 @@ def curve(knots, steps):
 # The game's own slide on its way past: a red half pipe on grey steel, banked in its bend so that the water shows
 def slide():
     water, light, foam = paint("water", "#2f9dff", 0.95, 0.15), paint("water2", "#7fd0ff", 0.95, 0.2), paint("foam", "#ffffff", 0.4, 0.15)
-    path = curve([(17, 1, 5.2), (13, 6.5, 3.9), (8.5, 9.8, 2.65), (3.5, 11.3, 1.65), (-1.5, 11.4, 0.85), (-6.5, 10, 0.2), (-10.5, 6.8, -0.5), (-13, 2, -1.2), (-13.5, -4, -2)], 7)
+    path = curve([(17, 1, 5.2), (13, 6.5, 3.9), (8.5, 9.8, 2.65), (3.5, 11.3, 1.65), (-1.5, 11.4, 0.85), (-6.5, 10, 0.2), (-10.5, 6.8, -0.5), (-13, 2, -1.2), (-13.5, -4, -2)], 6)
     wide, arc = 1.25, 7
     inner, outer, wet = [], [], []
     for i, p in enumerate(path):
@@ -226,7 +235,7 @@ def slide():
         strip(wet, 6, material, k, k + 1)
     for k, flip in ((0, True), (arc - 1, False)):
         strip([q for i in range(len(path)) for q in (inner[i * arc + k], outer[i * arc + k])], 2, WHITE, 0, 1, flip)
-    for i in (10, 20, 30, 40):
+    for i in (8, 17, 25, 34):
         x, y, z = path[i]
         tube([(x, y, z + 0.1), (x, y, -14)], 0.14, 8, STEEL)
         lathe([(0.24, z - 0.5), (0.34, z - 0.12), (0.2, z)], 10, STEEL, move(x, y))
@@ -244,7 +253,7 @@ def deck():
     for i in range(18):
         a = TAU * i / 18
         ball((math.cos(a) * 1.23, math.sin(a) * 1.23, -0.09), 0.05, LIGHTS[1] if i % 2 else LIGHTS[5], 6, 3)
-    for x, y, r, h in ((-2.6, 1.2, 0.9, 0.24), (3.4, 0.6, 1.1, 0.3), (-4.2, 2.6, 1.3, 0.4), (4.4, 2.6, 1.2, 0.5), (0.2, 3.7, 1.5, 0.22), (-1.9, 3.6, 0.9, 0.34)):
+    for x, y, r, h in ((-2.6, 1.2, 0.9, 0.24), (3.6, 0.2, 1.0, 0.26), (-4.2, 2.6, 1.3, 0.4), (5.6, 2.2, 1.1, 0.45), (0.0, 3.7, 1.0, 0.22), (-1.9, 3.6, 0.9, 0.34)):
         lathe([(1, 0), (0.86, 0.5), (0.5, 0.87), (0, 1)], 14, SNOW, Matrix.Translation((x, y, floor)) @ Matrix.Diagonal((r, r * 0.8, h, 1)))
     # The parapet round the roof, deep in snow
     wall = 4.6

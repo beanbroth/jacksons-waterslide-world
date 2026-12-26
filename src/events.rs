@@ -42,6 +42,8 @@ pub enum Event {
     Ouch,
     // Hit the ground at the bottom of the hole. a: strength 0 to 1
     Thud,
+    // Every star of a row caught
+    Row,
 }
 
 pub const EVENT_FLOATS: usize = 6;
