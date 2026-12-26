@@ -35,7 +35,8 @@ const highp vec2 PIERS = vec2(2.6, 3.8);
 // Mirrors FACADES in tools/models/pack.py. Windows and lights are drawn here, so that a building is a few boxes
 Wall facade(vec3 wall) {
     highp vec2 wide = max(fwidth(vWall.xy), 1e-4);
-    float night = uSunColor.w, seed = vWall.z;
+    // Lamps are all on from dusk, and stand out against its light
+    float night = min(uSunColor.w * 2.0, 1.0), bright = 1.6 - 1.1 * uSunColor.w, seed = vWall.z;
     if (vFacade <= 3) {
         highp vec2 size = vFacade == 1 ? PUNCHED : vFacade == 2 ? CURTAIN : PIERS;
         highp vec2 at = vWall.xy / size, cell = floor(at), in_cell = fract(at), pixel = wide / size;
@@ -63,7 +64,7 @@ Wall facade(vec3 wall) {
             glass = pane(in_cell, vec2(0.28, 0.26), vec2(0.72, 0.9), pixel);
             wall = mix(wall, wall * 0.62, channel);
         }
-        return Wall(mix(wall, mix(sheen, lamp * 0.5, lit), glass), glass, glass * max(lit * 0.9, shimmer * (1.0 - night)));
+        return Wall(mix(wall, mix(sheen, lamp * bright, lit), glass), glass, glass * max(lit * 0.9, shimmer * (1.0 - night)));
     }
     // A clock that repeats, so everything turns a whole number of times in it
     highp float beat = uEye.w / 6.2831853;

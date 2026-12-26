@@ -1,8 +1,9 @@
 use super::Plot;
 use crate::core::{Rgb, Rng, color::WHITE};
-use crate::course::{Course, Frame, STEP};
+use crate::course::{Course, Frame, STEP, hole::RIM};
 use crate::world::footprint::Footprint;
 use crate::world::hills::Hills;
+use crate::world::lagoon::PLAZA;
 use crate::world::piece::{Motion, Piece};
 use glam::{Quat, Vec2, Vec3, Vec3Swizzles};
 use std::f32::consts::TAU;
@@ -24,7 +25,7 @@ const FRAMED: f32 = 0.9;
 const EYE: f32 = 3.4;
 const RIM_RISE: f32 = 0.04;
 // A landmark's foot is this far under the camera at best
-const FOOT: f32 = 10.0;
+const FOOT: f32 = 4.0;
 // Metres a landmark's terrace may be built up
 pub const RAISE: f32 = 26.0;
 const LANDMARK_SIGHT: f32 = 700.0;
@@ -265,7 +266,7 @@ impl Grounds {
         for (eye, way) in &eyes {
             let to = (at - *eye).with_y(0.0);
             if to.dot(*way) > to.length() * FRAMED {
-                self.views.extend([0.45, 0.8].map(|up| (*eye, *eye + (at.with_y(print.low + (print.high - print.low) * up) - *eye) * 0.9)));
+                self.views.extend([0.12, 0.45, 0.8].map(|up| (*eye, *eye + (at.with_y(print.low + (print.high - print.low) * up) - *eye) * 0.9)));
             }
         }
         self.prints.push(print);
@@ -372,6 +373,18 @@ impl Grounds {
             let mut piece = self.make(plot, row, f.pos, &f);
             let far = f.half_width() + BESIDE + Self::depth(&piece, Face::Any) + row.out.0 + self.rng.unit().powi(2) * reach;
             piece.pos = f.pos + level(f.tangent).cross(Vec3::Y) * side * far;
+            self.stand(plot, piece);
+        }
+    }
+
+    // Things on the land round the end, from the edge of the plaza or the hole out to `reach` metres more
+    pub fn shore(&mut self, plot: &mut Plot, row: &Row, count: usize, reach: f32) {
+        let Some(end) = plot.course.lanes.iter().filter(|l| l.exits.is_empty()).find_map(|l| l.frames.last()).copied() else { return };
+        let edge = if plot.course.hole.is_some() { RIM } else { PLAZA } + 4.0;
+        for i in 0..count {
+            let way = Quat::from_rotation_y((i as f32 + self.rng.unit()) * TAU / count as f32) * Vec3::Z;
+            let mut piece = self.make(plot, row, plot.course.pool, &end);
+            piece.pos = plot.course.pool + way * (edge + Self::depth(&piece, Face::Any) + self.rng.unit() * reach);
             self.stand(plot, piece);
         }
     }

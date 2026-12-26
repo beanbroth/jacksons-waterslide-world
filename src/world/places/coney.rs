@@ -107,6 +107,7 @@ pub fn furnish(plot: &mut Plot) {
     g.row(plot, &Row { out: (0.0, 0.0), scale: (1.5, 1.5), ..row(&["lamp_post"], 0.0, 1.0, 18.0) });
     g.wood(plot, &Row { out: (5.0, 0.0), scale: (1.0, 1.7), face: Face::Any, ..row(&["umbrella", "umbrella", "umbrella", "sandcastle"], 0.55, 1.0, 1.0) }, 130, 90.0);
     g.wood(plot, &Row { out: (12.0, 0.0), scale: (1.0, 1.6), face: Face::Any, ..row(&["big_top", "umbrella"], 0.0, 0.5, 1.0) }, 60, 110.0);
+    g.shore(plot, &Row { scale: (1.6, 2.3), ..row(&["umbrella", "big_top", "umbrella", "booth"], 0.0, 1.0, 1.0) }, 40, 40.0);
 
     g.float(plot, &Row { out: (2.0, 14.0), scale: (1.0, 1.7), face: Face::Any, paints: JOLLY, ..row(&["kite", "kite", "balloon"], 0.0, 1.0, 34.0) }, (4.0, 13.0), Motion::Bob);
     g.float(plot, &Row { out: (45.0, 130.0), scale: (1.3, 2.0), face: Face::Any, ..row(&["balloon", "balloon", "blimp"], 0.0, 1.0, 110.0) }, (0.0, 40.0), Motion::Bob);

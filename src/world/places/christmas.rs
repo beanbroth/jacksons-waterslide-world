@@ -141,6 +141,7 @@ pub fn furnish(plot: &mut Plot) {
     let first = plot.pieces.len();
     g.wood(plot, &Row { out: (14.0, 0.0), scale: (1.0, 1.4), ..row(HOUSES, 0.0, 1.0, 1.0) }, 60, 90.0);
     g.snow_in(plot, first, WALLS);
+    g.shore(plot, &Row { scale: (1.4, 2.4), paints: JOLLY, ..row(&["snow_pine", "snow_pine", "nutcracker", "candy_cane", "snow_pine"], 0.0, 1.0, 1.0) }, 40, 35.0);
     g.skyline(plot, TOWERS, STONE, 60, (80.0, 190.0));
     *plot.hills = grounds.hills.mesh(snow);
 }

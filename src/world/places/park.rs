@@ -115,10 +115,12 @@ pub fn furnish(plot: &mut Plot) {
     pond(plot, g, &mut ponds, 0.95, false);
 
     g.row(plot, &Row { out: (3.5, 9.0), scale: (1.1, 1.8), paints: LEAVES, face: Face::Any, ..row(TREES, 0.0, 1.0, 9.0) });
-    g.row(plot, &Row { scale: (1.0, 1.3), ..row(&["horse_statue"], 0.05, 1.0, 71.0) });
+    g.row(plot, &Row { scale: (1.0, 1.3), ..row(&["horse_statue"], 0.05, 0.9, 71.0) });
     g.row(plot, &Row { out: (0.0, 1.0), scale: (1.5, 1.5), ..row(&["bench"], 0.0, 1.0, 26.0) });
     g.row(plot, &Row { out: (0.0, 0.0), scale: (1.5, 1.5), ..row(&["lamp_post"], 0.0, 1.0, 18.0) });
     g.wood(plot, &Row { out: (8.0, 0.0), scale: (0.9, 1.7), paints: LEAVES, face: Face::Any, ..row(TREES, 0.0, 1.0, 1.0) }, 420, 130.0);
+
+    g.shore(plot, &Row { scale: (1.1, 1.8), paints: LEAVES, face: Face::Any, ..row(&["tree_round"], 0.0, 1.0, 1.0) }, 44, 45.0);
 
     g.float(plot, &Row { out: (2.0, 14.0), scale: (1.0, 1.7), face: Face::Any, paints: JOLLY, ..row(&["kite"], 0.0, 1.0, 45.0) }, (4.0, 13.0), Motion::Bob);
     g.float(plot, &Row { out: (30.0, 110.0), scale: (1.3, 2.0), face: Face::Any, paints: BALLOONS, ..row(&["balloon"], 0.0, 1.0, 80.0) }, (2.0, 40.0), Motion::Bob);
