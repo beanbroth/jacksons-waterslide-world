@@ -32,7 +32,6 @@ const ROOF_UNDER: f32 = 6.5;
 // Blocks of the ground's grid, mirrored in src/render/shaders/sea.frag
 const BLOCK: Vec3 = Vec3::new(96.0, 0.0, 72.0);
 const LOTS: [f32; 2] = [4.0, 3.0];
-const CLEAR_OF_SLIDE: f32 = 40.0;
 // Signs, flags and fire escapes on the fronts of houses: how far off they show, and how far into the front they reach
 const ADORN_SIGHT: f32 = 150.0;
 const KERB_SIGHT: f32 = 90.0;
@@ -337,10 +336,11 @@ impl Street {
         Some(Built { at, yaw, half: model.high, roof: base + model.high.y })
     }
 
-    // The rest of the city: houses on the lots of the ground's blocks, out to `reach` metres from the slide past `from`
-    pub fn fill(&mut self, plot: &mut Plot, houses: &[House], from: f32, odds: f32, reach: f32, roof: (f32, f32)) {
+    // The rest of the city: houses on the lots of the ground's blocks, between `reach.0` and `reach.1` metres from
+    // the slide past `from`
+    pub fn fill(&mut self, plot: &mut Plot, houses: &[House], from: f32, odds: f32, reach: (f32, f32), roof: (f32, f32)) {
         let (low, high) = stretch(plot.course, from, 1.1).fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(l, h), (_, f)| (l.min(f.pos), h.max(f.pos)));
-        let (low, high) = (((low - reach) / BLOCK.with_y(1.0)).floor(), ((high + reach) / BLOCK.with_y(1.0)).ceil());
+        let (low, high) = (((low - reach.1) / BLOCK.with_y(1.0)).floor(), ((high + reach.1) / BLOCK.with_y(1.0)).ceil());
         let road: Vec<Vec3> = stretch(plot.course, from, 1.1).step_by(12).map(|(_, f)| f.pos).collect();
         for x in low.x as i32..high.x as i32 {
             for z in low.z as i32..high.z as i32 {
@@ -351,7 +351,7 @@ impl Street {
                     let (i, j) = ((lot % LOTS[0] as i32) as f32, (lot / LOTS[0] as i32) as f32);
                     let at = Vec3::new(x as f32 + (i + 0.5) / LOTS[0], 0.0, z as f32 + (j + 0.5) / LOTS[1]) * BLOCK;
                     let near = road.iter().map(|p| (*p - at).with_y(0.0).length_squared()).fold(f32::MAX, f32::min).sqrt();
-                    if near < CLEAR_OF_SLIDE || near > reach {
+                    if near < reach.0 || near > reach.1 {
                         continue;
                     }
                     let house = self.choose(houses);

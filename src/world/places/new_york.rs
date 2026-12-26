@@ -153,8 +153,8 @@ low: 0.15,
     if plot.course.ending == Ending::Pool {
         street.round(plot, &Block { from: 0.0, to: 1.0, houses: SHOPS, roof: (16.0, 26.0), low: 0.0, gaps: 0.0, fronts: &[("flag", 0.5)], tops: &[], strung: &[] }, POOL + 8.0);
     }
-    street.fill(plot, SHOPS, 0.7, 0.45, 110.0, (16.0, 24.0));
-    street.fill(plot, FAR, 0.0, 0.17, 260.0, (24.0, 130.0));
+    street.fill(plot, SHOPS, 0.7, 0.6, (22.0, 110.0), (16.0, 24.0));
+    street.fill(plot, FAR, 0.0, 0.17, (40.0, 260.0), (24.0, 130.0));
     street.hang(plot, "helicopter", 0.3, Vec3::new(26.0, 12.0, 40.0), 1.0, Motion::Bob);
     street.hang(plot, "blimp", 0.5, Vec3::new(-40.0, 22.0, 90.0), 2.0, Motion::Bob);
     street.kerb(plot, 0.7, 0.96, 14.0, &["lamp", "hotdog", "lamp", "light"]);

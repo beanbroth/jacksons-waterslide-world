@@ -99,7 +99,7 @@ pub fn furnish(plot: &mut Plot) {
     if plot.course.ending == Ending::Pool {
         street.round(plot, &Block { roof: (40.0, 90.0), ..theatres }, POOL + 38.0);
     }
-    street.fill(plot, FAR, 0.0, 0.17, 240.0, (24.0, 120.0));
+    street.fill(plot, FAR, 0.0, 0.17, (40.0, 240.0), (24.0, 120.0));
     street.kerb(plot, 0.72, 0.96, 14.0, &["marquee", "lamp", "steps", "hotdog"]);
     street.steam(plot, 0.5, 0.97);
     street.hang(plot, "blimp", 0.3, Vec3::new(-40.0, 24.0, 90.0), 2.0, Motion::Bob);
