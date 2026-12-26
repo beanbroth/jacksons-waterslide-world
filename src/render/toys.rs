@@ -4,7 +4,7 @@ use super::simplify::simplify;
 use super::{Instance, MeshData, Meshes, Queue, mesh::Vertex};
 use glam::{Mat4, Vec3, Vec4};
 use std::{iter::Enumerate, ops::Range, vec::IntoIter};
-use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
+use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlVertexArrayObject};
 
 // A rough copy is drawn once its cells look smaller than this, as a share of their distance. Shadows show less
 const FINE: f32 = 0.004;
@@ -16,10 +16,36 @@ const A_FRAME: usize = 3000;
 // Things smaller or bigger than this many metres from middle to edge cast no shadow
 const SHADES: std::ops::RangeInclusive<f32> = 0.3..=60.0;
 
+// Shading a wall of windows or a screen of lamps costs several times what a plain surface does, even where it is only
+// asked whether it has to. Each kind of surface has a program of its own, and each program can also shade those before it
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Skin {
+    Plain,
+    Wall,
+    Lamps,
+}
+
+impl Skin {
+    pub const ALL: [Self; 3] = [Self::Plain, Self::Wall, Self::Lamps];
+
+    // Mirrors the facades in shaders/facade.glsl
+    fn of(vertex: &Vertex) -> Self {
+        match vertex.color[3] >> 2 {
+            0 => Self::Plain,
+            4 | 5 | 7 => Self::Lamps,
+            _ => Self::Wall,
+        }
+    }
+}
+
+// A kind of surface with less than this share of its model's area is left to the next program, which saves a draw
+const WORTH: f32 = 0.3;
+
 // One version of a model and where this frame's instances of it lie in the shared buffer
 struct Model {
     vao: Option<WebGlVertexArrayObject>,
-    indices: i32,
+    // Where the triangles for each program end
+    ends: [i32; Skin::ALL.len()],
     casters: Range<usize>,
     shown: Range<usize>,
 }
@@ -101,19 +127,25 @@ impl Toys {
         gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, bytemuck::cast_slice(&self.staging), Gl::STATIC_DRAW);
     }
 
-    pub fn draw(&self, gl: &Gl) {
-        self.each(gl, |m| &m.shown);
+    pub fn draw(&self, gl: &Gl, programs: &[WebGlProgram; Skin::ALL.len()]) {
+        gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
+        for (skin, program) in programs.iter().enumerate() {
+            gl.use_program(Some(program));
+            for model in self.models() {
+                model.draw(gl, &model.shown, if skin == 0 { 0 } else { model.ends[skin - 1] }..model.ends[skin]);
+            }
+        }
     }
 
     pub fn cast(&self, gl: &Gl) {
-        self.each(gl, |m| &m.casters);
+        gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
+        for model in self.models() {
+            model.draw(gl, &model.casters, 0..model.ends[Skin::ALL.len() - 1]);
+        }
     }
 
-    fn each(&self, gl: &Gl, which: impl Fn(&Model) -> &Range<usize>) {
-        gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
-        for model in self.toys.iter().flat_map(|t| std::iter::once(&t.fine).chain(t.rough.as_ref().map(|r| &r.0))) {
-            model.draw(gl, which(model));
-        }
+    fn models(&self) -> impl Iterator<Item = &Model> {
+        self.toys.iter().flat_map(|t| std::iter::once(&t.fine).chain(t.rough.as_ref().map(|r| &r.0)))
     }
 }
 
@@ -128,13 +160,14 @@ impl Model {
             (2, 4, Gl::UNSIGNED_BYTE, true, 16),
             (3, 4, Gl::UNSIGNED_BYTE, true, 20),
         ]);
-        buffer(gl, Gl::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&mesh.indices));
+        let (indices, ends) = sorted(mesh);
+        buffer(gl, Gl::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&indices));
         for at in 4..=8 {
             gl.enable_vertex_attrib_array(at);
             gl.vertex_attrib_divisor(at, 1);
         }
         gl.bind_vertex_array(None);
-        Self { vao, indices: mesh.indices.len() as i32, casters: 0..0, shown: 0..0 }
+        Self { vao, ends, casters: 0..0, shown: 0..0 }
     }
 
     // Those only the shadow map sees go first and those only the camera sees last, so each pass draws one run
@@ -148,8 +181,8 @@ impl Model {
         self.shown = shown..staging.len();
     }
 
-    fn draw(&self, gl: &Gl, which: &Range<usize>) {
-        if !which.is_empty() {
+    fn draw(&self, gl: &Gl, which: &Range<usize>, triangles: Range<i32>) {
+        if !which.is_empty() && !triangles.is_empty() {
             gl.bind_vertex_array(self.vao.as_ref());
             // WebGL has no way to start at a later instance, so the attributes move along the buffer
             let (size, from) = (size_of::<Instance>() as i32, (which.start * size_of::<Instance>()) as i32);
@@ -158,11 +191,73 @@ impl Model {
             }
             gl.vertex_attrib_pointer_with_i32(7, 4, Gl::UNSIGNED_BYTE, true, size, from + 48);
             gl.vertex_attrib_pointer_with_i32(8, 4, Gl::UNSIGNED_BYTE, true, size, from + 52);
-            gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, self.indices, Gl::UNSIGNED_SHORT, 0, which.len() as i32);
+            gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, triangles.len() as i32, Gl::UNSIGNED_SHORT, triangles.start * 2, which.len() as i32);
         }
     }
 }
 
+// A model's triangles in the order of the programs that shade them, and where each program's end
+fn sorted(mesh: &MeshData) -> (Vec<u16>, [i32; Skin::ALL.len()]) {
+    let mut runs = [const { Vec::new() }; Skin::ALL.len()];
+    let mut areas = [0.0; Skin::ALL.len()];
+    for triangle in mesh.indices.as_chunks::<3>().0 {
+        let corners = triangle.map(|i| &mesh.verts[i as usize]);
+        let [a, b, c] = corners.map(|v| Vec3::from(v.pos));
+        let skin = corners.map(|v| Skin::of(v) as usize).into_iter().max().unwrap_or(0);
+        runs[skin].extend(triangle);
+        areas[skin] += (b - a).cross(c - a).length();
+    }
+    let worth = areas.iter().sum::<f32>() * WORTH;
+    for skin in 1..runs.len() {
+        if areas[skin] > 0.0 && areas[skin - 1] < worth {
+            let less = std::mem::take(&mut runs[skin - 1]);
+            runs[skin].extend(less);
+            areas[skin] += std::mem::take(&mut areas[skin - 1]);
+        }
+    }
+    let mut end = 0;
+    let ends = runs.each_ref().map(|run| {
+        end += run.len() as i32;
+        end
+    });
+    (runs.concat(), ends)
+}
+
 pub fn light_box(shadow: &Mat4) -> Frustum {
     Frustum::of(&(Mat4::from_translation(Vec3::NEG_ONE) * Mat4::from_scale(Vec3::splat(2.0)) * *shadow))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::render::{Builder, Paint};
+    use glam::Affine3A;
+
+    #[test]
+    fn walls_and_lamps_are_shaded_apart_from_plain_surfaces() {
+        let facades = |sizes: [f32; 3]| {
+            let mut b = Builder::new();
+            for size in sizes {
+                b.at(Affine3A::from_scale(Vec3::splat(size))).paint(Paint::A).block(Vec3::ONE, 0.0, 1);
+            }
+            let mut mesh = b.done();
+            let each = mesh.verts.len() / 3;
+            for (i, vertex) in mesh.verts.iter_mut().enumerate() {
+                vertex.color[3] = [0, 1, 4][i / each] << 2;
+            }
+            mesh
+        };
+        let all = |mesh: &MeshData| mesh.indices.len() as i32;
+        let even = facades([1.0; 3]);
+        assert_eq!(sorted(&even).1, [1, 2, 3].map(|n| all(&even) / 3 * n));
+        let (bricks, trim) = (facades([0.1, 1.0, 0.0]), facades([1.0, 0.1, 0.0]));
+        assert_eq!(sorted(&bricks).1[0], 0, "a little trim is not worth a draw");
+        assert_eq!(sorted(&trim).1[0], all(&trim) / 3, "a plain model with a little brick stays cheap");
+        for mesh in [even, bricks, trim] {
+            let (mut before, mut after) = (mesh.indices.clone(), sorted(&mesh).0);
+            before.sort_unstable();
+            after.sort_unstable();
+            assert_eq!(before, after);
+        }
+    }
 }
