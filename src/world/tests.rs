@@ -30,7 +30,7 @@ fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     Lagoon::default().build(course, theme, &wardrobe, &library, &keepout, &mut things, &mut pieces);
     let (mut land, mut hills) = (LandMap::default(), HillMesh::default());
     land.build(course);
-    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, land: &mut land, things: &mut things, pieces: &mut pieces, hills: &mut hills, bustle: &mut Bustle::default() });
+    furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, land: &mut land, pieces: &mut pieces, hills: &mut hills, bustle: &mut Bustle::default() });
     (things, pieces)
 }
 
@@ -151,6 +151,24 @@ fn the_view_stays_in_budget() {
         let mean = (sums.0 / views, sums.1 / views);
         println!("level {level}: {} triangles in {} models, at most {} in {}", mean.0, mean.1, most.0, most.1);
         assert!(mean.0 < TRIANGLES && mean.1 <= MODELS, "level {level} has {} triangles in {} models on average", mean.0, mean.1);
+    }
+}
+
+// A world without its landmarks is only half itself
+#[test]
+fn landmarks_find_a_place() {
+    let mut meshes = Meshes::default();
+    let library = Library::from_disk(&mut meshes);
+    let sights: [(u32, &[&str]); 3] = [
+        (2, &["xmas_tree", "rink", "statue", "train", "sleigh", "skater"]),
+        (3, &["wonder_wheel", "cyclone", "parachute_jump", "carousel"]),
+        (5, &["belvedere", "carousel", "bow_bridge", "bear", "fountain"]),
+    ];
+    for (level, names) in sights.into_iter().flat_map(|(first, names)| (0..4).map(move |i| (first + i * 5, names))) {
+        let (_, pieces) = park(&generate(level), &Theme::of(level));
+        for name in names {
+            assert!(pieces.iter().any(|p| p.model.high == library.get(name).high), "level {level} has no {name}");
+        }
     }
 }
 

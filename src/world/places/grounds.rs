@@ -1,11 +1,12 @@
 use super::Plot;
 use crate::core::{Rgb, Rng, color::WHITE};
-use crate::course::{Course, Frame, STEP};
+use crate::course::{Course, Frame, STEP, hole::RIM};
 use crate::world::footprint::Footprint;
 use crate::world::hills::Hills;
+use crate::world::lagoon::PLAZA;
 use crate::world::piece::{Motion, Piece};
 use glam::{Quat, Vec2, Vec3, Vec3Swizzles};
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 // Metres between the slide's rim and anything beside it
 const BESIDE: f32 = 3.5;
@@ -14,8 +15,19 @@ const TRIES: usize = 5;
 const SINK: f32 = 0.25;
 // How far ahead of the slide a landmark may stand, and the cosine of the angle off straight ahead it still counts within
 const NEAREST: f32 = 55.0;
-const FARTHEST: f32 = 200.0;
+const FARTHEST: f32 = 250.0;
+const REACHES: usize = 14;
+// A place this good is taken at once. Otherwise these shares further on and back are looked at too
+const GOOD: f32 = 5.0;
+const ELSEWHERE: [f32; 6] = [0.0, 0.04, -0.04, 0.08, -0.08, 0.13];
 const FRAMED: f32 = 0.9;
+// The rider's camera is this far over the slide's floor, and its rim hides what rises less than this over the camera
+const EYE: f32 = 3.4;
+const RIM_RISE: f32 = 0.04;
+// A landmark's foot is this far under the camera at best
+const FOOT: f32 = 4.0;
+// Metres a landmark's terrace may be built up
+pub const RAISE: f32 = 26.0;
 const LANDMARK_SIGHT: f32 = 700.0;
 // Metres the sagging middle of something strung over the slide stays above it
 const OVERHEAD: f32 = 15.0;
@@ -23,7 +35,9 @@ const OVERHEAD: f32 = 15.0;
 const CAP: f32 = 0.08;
 // A house's shaft as a share of its own size, and the metres past which only the shaft shows
 const INSIDE: f32 = 0.93;
-const HOUSE_SIGHT: f32 = 125.0;
+// Just wider than the house, so its windows show on the bare walls at either end
+const WINDOWS: f32 = 1.01;
+const HOUSE_SIGHT: f32 = 100.0;
 // The share of houses with a wreath, and how many times its own size that is
 const WREATHS: f32 = 0.6;
 const WREATH: f32 = 2.2;
@@ -39,7 +53,6 @@ pub const JOLLY: Paints = &[(0xe3202c, 0xffc233), (0x19a45b, 0xffffff), (0x2c6bd
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Face {
     Slide,
-    Along,
     Any,
 }
 
@@ -95,18 +108,45 @@ pub fn stretch(course: &Course, from: f32, to: f32) -> impl Iterator<Item = &Fra
     })
 }
 
-// The space all the parts of a landmark fill
-fn whole(plot: &Plot, piece: &Piece, parts: &[(&str, f32)], room: f32) -> Footprint {
-    let all = parts.iter().fold(piece.footprint(), |all, (name, up)| {
-        let part = Piece { model: plot.library.get(name), pos: piece.pos + Vec3::Y * *up * piece.scale.y, ..*piece }.footprint();
-        Footprint { half: all.half.max(part.half), low: all.low.min(part.low), high: all.high.max(part.high), ..all }
+// A model that makes up a landmark: metres from its middle, seen from the slide, and its size
+#[derive(Clone, Copy)]
+pub struct Part {
+    pub name: &'static str,
+    pub at: Vec3,
+    pub scale: f32,
+}
+
+pub const fn part(name: &'static str, at: Vec3, scale: f32) -> Part {
+    Part { name, at, scale }
+}
+
+fn build<'a>(plot: &'a Plot, parts: &'a [Part], middle: Vec3, yaw: f32) -> impl Iterator<Item = Piece> + 'a {
+    let turn = Quat::from_rotation_y(yaw);
+    parts.iter().map(move |p| Piece { sight: LANDMARK_SIGHT, ..Piece::new(plot.library, p.name, middle + turn * p.at, yaw).sized(p.scale) })
+}
+
+// A place for a landmark, how well it is seen, and the eyes and headings it was judged from
+struct Spot {
+    score: f32,
+    at: Vec3,
+    yaw: f32,
+    eyes: Vec<(Vec3, Vec3)>,
+}
+
+// The space the parts of a landmark fill round its middle, and `room` metres more
+fn whole(plot: &Plot, parts: &[Part], middle: Vec3, yaw: f32, room: f32) -> Footprint {
+    let along = (Quat::from_rotation_y(yaw) * Vec3::X).xz();
+    let start = Footprint { middle: middle.xz(), along, half: Vec2::ZERO, low: middle.y, high: middle.y };
+    let all = build(plot, parts, middle, yaw).zip(parts).fold(start, |all, (piece, part)| {
+        let print = piece.footprint();
+        Footprint { half: all.half.max(print.half + part.at.xz().abs()), low: all.low.min(print.low), high: all.high.max(print.high), ..all }
     });
     Footprint { half: all.half + room, ..all }
 }
 
 impl Grounds {
-    pub fn new(course: &Course, gap: f32, seed: u64) -> Self {
-        Self { hills: Hills::new(course, gap), rng: Rng::new(course.level as u64 * 77 + seed), prints: Vec::new(), views: Vec::new() }
+    pub fn new(course: &Course, gap: f32, beach: bool, seed: u64) -> Self {
+        Self { hills: Hills::new(course, gap, beach), rng: Rng::new(course.level as u64 * 77 + seed), prints: Vec::new(), views: Vec::new() }
     }
 
     fn free(&self, plot: &Plot, print: &Footprint) -> bool {
@@ -139,7 +179,6 @@ impl Grounds {
         let scale = self.rng.range(row.scale.0, row.scale.1);
         let yaw = match row.face {
             Face::Slide => facing(f.pos - at),
-            Face::Along => facing(level(f.tangent)) + if self.rng.chance(0.5) { PI } else { 0.0 },
             Face::Any => self.rng.range(0.0, TAU),
         };
         let (a, b) = pick(row.paints, &mut self.rng);
@@ -151,7 +190,6 @@ impl Grounds {
         let half = piece.footprint().half;
         match face {
             Face::Slide => half.y,
-            Face::Along => half.x,
             Face::Any => half.max_element(),
         }
     }
@@ -208,56 +246,72 @@ impl Grounds {
         }
     }
 
-    // Stands something famous where the slide points at it round `share` of the way down, on a terrace of its own, and
-    // keeps the view to it open. Its parts are models over one middle, each so many of its own metres up, the first on the ground, with `room` metres level and free all round
-    pub fn landmark(&mut self, plot: &mut Plot, parts: &[(&str, f32)], share: f32, scale: f32, room: f32) -> Option<Piece> {
-        let slices: Vec<(Vec3, Vec3)> = stretch(plot.course, share - 0.09, share + 0.05).step_by(4).map(|f| (f.pos, level(f.tangent))).collect();
-        let mut best: Option<(f32, Piece)> = None;
-        for (pos, ahead) in slices.iter().step_by(2) {
-            for step in 0..12 {
-                let far = NEAREST + (FARTHEST - NEAREST) * step as f32 / 11.0;
-                for turn in [-0.3_f32, -0.15, 0.0, 0.15, 0.3] {
+    // Stands something famous where the slide points at it round `share` of the way down, on a terrace of its own with
+    // `room` metres free all round, and keeps the view to it open. The terrace is built up to `raise` metres so that it
+    // stands over the slide's rim: with none it is something to look down on. Gives its first part
+    pub fn landmark(&mut self, plot: &mut Plot, parts: &[Part], share: f32, room: f32, raise: f32) -> Option<Piece> {
+        let mut best: Option<Spot> = None;
+        for off in ELSEWHERE {
+            let spot = self.seek(plot, parts, share + off, room, raise);
+            if spot.as_ref().map_or(0.0, |s| s.score) > best.as_ref().map_or(0.0, |s| s.score) {
+                best = spot;
+            }
+            if best.as_ref().is_some_and(|b| b.score > GOOD) {
+                break;
+            }
+        }
+        let Spot { at, yaw, eyes, .. } = best?;
+        let print = whole(plot, parts, at, yaw, room);
+        self.hills.terrace(at.xz(), print.half.max_element(), at.y);
+        for (eye, way) in &eyes {
+            let to = (at - *eye).with_y(0.0);
+            if to.dot(*way) > to.length() * FRAMED {
+                self.views.extend([0.12, 0.45, 0.8].map(|up| (*eye, *eye + (at.with_y(print.low + (print.high - print.low) * up) - *eye) * 0.9)));
+            }
+        }
+        self.prints.push(print);
+        let first = plot.pieces.len();
+        let pieces: Vec<Piece> = build(plot, parts, at, yaw).collect();
+        plot.pieces.extend(pieces);
+        plot.pieces.get(first).copied()
+    }
+
+    // The best place for a landmark on one stretch
+    fn seek(&self, plot: &Plot, parts: &[Part], share: f32, room: f32, raise: f32) -> Option<Spot> {
+        let eyes: Vec<(Vec3, Vec3)> = stretch(plot.course, share - 0.08, share + 0.05).step_by(4).map(|f| (f.pos + Vec3::Y * EYE, level(f.tangent))).collect();
+        let mut best = (0.0, Vec3::ZERO, 0.0);
+        for (pos, ahead) in eyes.iter().step_by(2) {
+            for step in 0..REACHES {
+                let far = NEAREST + (FARTHEST - NEAREST) * step as f32 / (REACHES - 1) as f32;
+                for turn in [-0.35_f32, -0.2, -0.1, 0.0, 0.1, 0.2, 0.35] {
                     let at = *pos + Quat::from_rotation_y(turn) * *ahead * far;
-                    let piece = Piece::new(plot.library, parts[0].0, at, facing(level(*pos - at))).sized(scale);
-                    let radius = whole(plot, &piece, parts, room).half.max_element();
+                    let yaw = facing(level(*pos - at));
+                    let radius = whole(plot, parts, at, yaw, room).half.max_element();
                     if self.hills.wet(at.xz(), radius) {
                         continue;
                     }
-                    let piece = Piece { pos: at.with_y(self.hills.footing(at.xz(), radius)), ..piece };
-                    let print = whole(plot, &piece, parts, room);
+                    let (low, most) = self.hills.span(at.xz(), radius);
+                    let at = at.with_y((pos.y - FOOT).clamp(low, most.min(low + raise)));
+                    let print = whole(plot, parts, at, yaw, room);
                     if plot.keepout.blocked(&print) || plot.keepout.veils(&print) || self.prints.iter().any(|f| f.touches(&print)) {
                         continue;
                     }
-                    let tall = print.high - print.low;
-                    let score: f32 = slices.iter().map(|(eye, way)| {
+                    // Best near the middle of the view, big, and well above the slide's own rim ahead
+                    let score: f32 = eyes.iter().map(|(eye, way)| {
                         let to = (at - *eye).with_y(0.0);
                         let gap = to.length();
-                        // Best where its top stands well over the slide and its size fills the view
-                        let above = ((print.high - eye.y) / gap).clamp(-0.1, 0.5);
-                        if gap > radius && to.dot(*way) > gap * FRAMED { (tall / gap).min(0.8) + above * 1.5 } else { 0.0 }
+                        let middle = (to.dot(*way) / gap - FRAMED) / (1.0 - FRAMED);
+                        let (over, size) = if raise > 0.0 { (((print.high - eye.y) / gap - RIM_RISE) / 0.3, print.high - print.low) } else { (1.0, radius) };
+                        if gap < radius || middle < 0.0 { 0.0 } else { middle.sqrt() * over.clamp(0.0, 1.0) * (size / gap).min(0.8) }
                     }).sum();
-                    if score > 0.0 && best.is_none_or(|(b, _)| score > b) {
-                        best = Some((score, piece));
+                    if score > best.0 {
+                        best = (score, at, yaw);
                     }
                 }
             }
         }
-        let (_, mut piece) = best?;
-        let print = whole(plot, &piece, parts, room);
-        piece.pos.y = self.hills.terrace(piece.pos.xz(), print.half.max_element());
-        piece.sight = LANDMARK_SIGHT;
-        for (eye, way) in &slices {
-            let to = (piece.pos - *eye).with_y(0.0);
-            if to.dot(*way) > to.length() * FRAMED {
-                let eye = *eye + Vec3::Y * 3.0;
-                self.views.extend([0.45, 0.8].map(|up| (eye, eye + (piece.pos.with_y(print.low + (print.high - print.low) * up) - eye) * 0.9)));
-            }
-        }
-        self.prints.push(whole(plot, &piece, parts, room));
-        for (name, up) in parts {
-            plot.pieces.push(Piece { model: plot.library.get(name), pos: piece.pos + Vec3::Y * *up * scale, ..piece });
-        }
-        Some(piece)
+        let (score, at, yaw) = best;
+        (score > 0.0).then_some(Spot { score, at, yaw, eyes })
     }
 
     // Things going round and round a landmark, one behind the other, `up` metres above its foot
@@ -286,7 +340,7 @@ impl Grounds {
             let middle = house.pos + turn * (house.model.low.midpoint(house.model.high) * house.scale).with_y(0.0);
             let roof = Vec3::Y * house.model.high.y * house.scale.y;
             let top = Piece { scale: Vec3::new(size.x, CAP * size.y, size.z) / (cap.high - cap.low), ..Piece::new(plot.library, "snowcap", middle + roof - Vec3::Y * 0.6 * CAP * size.y, house.yaw) };
-            let core = Piece { scale: size * INSIDE / (shaft.high - shaft.low), sight: CITY_SIGHT, ..Piece::new(plot.library, "shaft", middle, house.yaw) };
+            let core = Piece { scale: size * Vec3::new(WINDOWS, INSIDE, INSIDE) / (shaft.high - shaft.low), sight: CITY_SIGHT, ..Piece::new(plot.library, "shaft", middle, house.yaw) };
             plot.pieces[i].sight = HOUSE_SIGHT;
             plot.pieces.extend([Piece { sight: CITY_SIGHT, ..top }, core.tint(wall, WHITE)]);
             if self.rng.chance(WREATHS) {
@@ -319,6 +373,18 @@ impl Grounds {
             let mut piece = self.make(plot, row, f.pos, &f);
             let far = f.half_width() + BESIDE + Self::depth(&piece, Face::Any) + row.out.0 + self.rng.unit().powi(2) * reach;
             piece.pos = f.pos + level(f.tangent).cross(Vec3::Y) * side * far;
+            self.stand(plot, piece);
+        }
+    }
+
+    // Things on the land round the end, from the edge of the plaza or the hole out to `reach` metres more
+    pub fn shore(&mut self, plot: &mut Plot, row: &Row, count: usize, reach: f32) {
+        let Some(end) = plot.course.lanes.iter().filter(|l| l.exits.is_empty()).find_map(|l| l.frames.last()).copied() else { return };
+        let edge = if plot.course.hole.is_some() { RIM } else { PLAZA } + 4.0;
+        for i in 0..count {
+            let way = Quat::from_rotation_y((i as f32 + self.rng.unit()) * TAU / count as f32) * Vec3::Z;
+            let mut piece = self.make(plot, row, plot.course.pool, &end);
+            piece.pos = plot.course.pool + way * (edge + Self::depth(&piece, Face::Any) + self.rng.unit() * reach);
             self.stand(plot, piece);
         }
     }

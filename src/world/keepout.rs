@@ -82,20 +82,7 @@ impl Keepout {
 
     pub fn veils(&self, print: &Footprint) -> bool {
         let near = print.near();
-        // Give or take a metre each way, as `veils` does
         self.sights.iter().filter(|s| near(s.middle, s.half + 1.5)).any(|s| print.veils(s.eye, s.seen))
-    }
-
-    pub fn hides(&self, kind: Kind, pos: Vec3, scale: f32) -> bool {
-        let body = shape(kind);
-        let radius = body.radius * scale + 1.0;
-        let (low, high) = (pos.y + body.low * scale - 1.0, pos.y + body.high * scale + 1.0);
-        self.sights.iter().any(|s| {
-            let (from, along) = (s.eye.xz(), s.seen.xz() - s.eye.xz());
-            let t = ((pos.xz() - from).dot(along) / along.length_squared().max(0.01)).clamp(0.0, 1.0);
-            let near: Vec3 = s.eye.lerp(s.seen, t);
-            Vec2::distance_squared(near.xz(), pos.xz()) < radius * radius && near.y > low && near.y < high
-        })
     }
 }
 

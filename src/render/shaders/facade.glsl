@@ -28,6 +28,7 @@ const highp vec2 PIERS = vec2(2.6, 3.8);
 // Mirrors FACADES in tools/models/pack.py. Windows and lights are drawn here, so that a building is a few boxes
 Wall facade(vec3 wall) {
     highp vec2 wide = max(fwidth(vWall.xy), 1e-4);
+    // Lamps are all on from dusk, and stand out against its light
     float night = min(uSunColor.w * 2.0, 1.0), bright = 1.6 - 1.1 * uSunColor.w, seed = vWall.z;
     if (vFacade <= 3) {
         highp vec2 size = vFacade == 1 ? PUNCHED : vFacade == 2 ? CURTAIN : PIERS;
