@@ -38,11 +38,10 @@ const SOUNDS = {
   present: { volume: 0.8 },
   ahead: { volume: 0.6, spread: 0, voices: 1 },
   behind: { volume: 0.5, spread: 0, voices: 1 },
-  // Cartoon hurt voices, a falling whistle and birds round the head. Silent until files are named here
-  ouch: { volume: 0.9, files: [], spread: 0.18 },
-  groan: { volume: 0.8, files: [], spread: 0.15 },
-  whistle: { volume: 0.7, files: [], spread: 0, voices: 1 },
-  daze: { volume: 0.6, files: [], spread: 0, voices: 1 },
+  ouch: { volume: 0.8, files: ['ow1', 'ow2', 'ow3', 'ow4', 'oof1', 'oof2', 'oof3', 'oof4'], spread: 0.18, voices: 2 },
+  groan: { volume: 0.7, files: ['ugh1', 'ugh2', 'ugh3'], spread: 0.15, voices: 1 },
+  whistle: { volume: 0.5, spread: 0, voices: 1 },
+  birds: { volume: 0.4, spread: 0.05, voices: 1 },
   fanfare: { volume: 1, spread: 0, voices: 1 },
 };
 // Seconds round each loop. Its file runs on past both ends by LEAD, as browsers trim an mp3's padding differently

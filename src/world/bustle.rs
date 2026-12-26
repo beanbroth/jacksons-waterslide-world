@@ -118,7 +118,7 @@ impl Bustle {
             for i in 0..PUFFS {
                 let age = (clock * PUFF_HZ + i as f32 / PUFFS as f32 + n as f32 * 0.37).fract();
                 let drift = Vec3::new(age * 2.5 + 0.4 * wave(age + n as f32 * 0.3), age * PUFF_RISE, age * 0.8);
-                let alpha = 150.0 * (1.0 - age) * (age * 8.0).min(1.0);
+                let alpha = 200.0 * (1.0 - age) * (age * 8.0).min(1.0);
                 queue.sprites.push(Sprite::new(SpriteShape::Foam, *vent + drift, 0.6 + age * 2.2, Vec3::ZERO, i as f32 + n as f32, WHITE.alpha(alpha as u8)));
             }
         }

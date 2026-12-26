@@ -5,8 +5,8 @@ use std::f32::consts::PI;
 // Gap between letters and between words, for capitals 1.4 high
 const GAP: f32 = 0.24;
 const SPACE: f32 = 0.6;
-const ROUNDS: usize = 3;
-const CAP: usize = 3;
+const ROUNDS: usize = 5;
+const CAP: usize = 4;
 
 // (points, whether they are joined by a curve or by straight lines)
 type Stroke = (&'static [(f32, f32)], bool);
@@ -106,9 +106,17 @@ pub fn write(b: &mut Kit, at: Affine3A, text: &str, size: f32, pen: f32, depth: 
     let mut x = -wide * 0.5;
     for letter in text.chars() {
         for (points, curved) in glyph(letter) {
-            let path = if *curved { smooth(points) } else { points.iter().map(|p| Vec2::from(*p)).collect() };
-            let path: Vec<Vec2> = path.iter().map(|p| (*p + Vec2::new(x, 0.0)) * scale).collect();
-            ribbon(b, at, &path, pen * scale, depth);
+            let place = |p: &Vec2| (*p + Vec2::new(x, 0.0)) * scale;
+            if *curved {
+                let path: Vec<Vec2> = smooth(points).iter().map(place).collect();
+                ribbon(b, at, &path, pen * scale, depth);
+                continue;
+            }
+            // Straight lines overlap at their round ends, which makes a clean corner however sharp it is
+            for pair in points.windows(2) {
+                let path = [pair[0], pair[1]].map(|p| place(&Vec2::from(p)));
+                ribbon(b, at, &path, pen * scale, depth);
+            }
         }
         x += width(letter) + GAP;
     }

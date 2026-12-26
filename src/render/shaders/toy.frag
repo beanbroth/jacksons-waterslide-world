@@ -69,12 +69,26 @@ Wall facade(vec3 wall) {
     // A clock that repeats, so everything turns a whole number of times in it
     highp float beat = uEye.w / 6.2831853;
     if (vFacade == 4) {
-        // A wall of lamps showing shapes: stripes, a chequer, rings and a heart take turns
+        // A wall of lamps, about 15 by 9 metres round the middle of its model. Pictures and moving patterns take turns
         highp vec2 dot_at = floor(vWall.xy / 0.4);
         vec2 p = vec2(dot_at) * 0.4;
         highp float phase = beat * 16.0 + seed * 7.0;
         int show = int(mod(floor(phase) + floor(seed * 40.0), 4.0));
         float t = fract(phase), k;
+        vec2 lamp = fract(vWall.xy / 0.4) - 0.5;
+        float round_lamp = mix(1.0 - 0.55 * smoothstep(0.1, 0.24, dot(lamp, lamp)), 0.8, clamp(wide.x * 4.0, 0.0, 1.0));
+        if (int(floor(phase) + floor(seed * 90.0)) % 3 != 0) {
+            int which = int(floor(seed * 50.0) + floor(phase)) % 5;
+            highp vec2 spot = vec2(vWall.x, 0.25 * sin(t * 25.13) - vWall.y) / 0.56 + 8.0;
+            int dot_kind = picture(which, ivec2(floor(spot)));
+            const vec3 BACK[5] = vec3[5](vec3(0.1, 0.05, 0.4), vec3(1.0, 0.62, 0.3), vec3(0.02, 0.35, 0.3), vec3(0.95, 0.85, 0.5), vec3(0.05, 0.4, 0.85));
+            const vec3 MAIN[5] = vec3[5](vec3(1.0, 0.75, 0.05), vec3(0.02, 0.3, 0.9), vec3(1.0, 0.7, 0.1), vec3(0.9, 0.04, 0.05), vec3(1.0, 0.8, 0.05));
+            const vec3 SPOT[5] = vec3[5](vec3(0.3, 0.1, 0.0), vec3(1.0), vec3(0.85, 0.08, 0.03), vec3(0.1, 0.55, 0.1), vec3(1.0, 0.35, 0.0));
+            const vec3 EDGE[5] = vec3[5](vec3(1.0), vec3(0.75, 0.95, 1.0), vec3(0.75, 0.35, 0.08), vec3(0.4, 0.75, 0.2), vec3(0.1, 0.06, 0.02));
+            vec3 back = BACK[which] * (0.8 + 0.35 * step(0.5, fract((p.x + p.y) * 0.12 - t * 2.0)));
+            vec3 show_color = dot_kind == 0 ? back : dot_kind == 1 ? MAIN[which] : dot_kind == 2 ? SPOT[which] : EDGE[which];
+            return Wall(show_color * round_lamp, 0.0, 0.95);
+        }
         if (show == 0) k = step(0.5, fract((p.x + p.y) * 0.16 - t * 3.0));
         else if (show == 1) k = mod(floor(p.x * 0.42 + t * 4.0) + floor(p.y * 0.42), 2.0);
         else if (show == 2) k = step(0.5, fract(length(p) * 0.2 - t * 3.0));
@@ -85,8 +99,6 @@ Wall facade(vec3 wall) {
         vec3 ink = clamp(abs(fract(wheel + 0.42 + vec3(1.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
         shine = shine * 0.85 + 0.15;
         ink = ink * ink * 0.4 + 0.03;
-        vec2 lamp = fract(vWall.xy / 0.4) - 0.5;
-        float round_lamp = mix(1.0 - 0.55 * smoothstep(0.1, 0.24, dot(lamp, lamp)), 0.8, clamp(wide.x * 4.0, 0.0, 1.0));
         return Wall(mix(ink, shine, k) * round_lamp, 0.0, 0.95);
     }
     if (vFacade == 5) {
@@ -96,6 +108,14 @@ Wall facade(vec3 wall) {
         float on = 0.35 + 0.65 * step(0.5, fract(floor(along) / 3.0 - floor(beat * 256.0) / 3.0));
         float bulb = mix(1.0 - smoothstep(0.05, 0.14, dot(p, p)), 0.35, clamp(wide.x * 2.0, 0.0, 1.0));
         return Wall(mix(wall, vec3(1.0, 0.8, 0.4), bulb), 0.0, bulb * on);
+    }
+    if (vFacade == 7) {
+        // News in lamps running along a sign some 3 metres high round the middle of its model
+        highp vec2 spot = vec2(vWall.x / 0.42 + beat * NEWS_LAMPS, 3.5 - vWall.y / 0.42);
+        vec2 lamp = fract(spot) - 0.5;
+        float on = news(int(floor(spot.x)) + 4096, int(floor(spot.y)));
+        float shape = mix(1.0 - smoothstep(0.1, 0.24, dot(lamp, lamp)), 0.7, clamp(wide.x * 4.0, 0.0, 1.0));
+        return Wall(mix(vec3(0.03, 0.02, 0.06), vec3(1.0, 0.62, 0.08), on * shape), 0.0, on * shape);
     }
     highp vec2 at = vWall.xy / vec2(1.1, 0.42);
     at.x += 0.5 * mod(floor(at.y), 2.0);

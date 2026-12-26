@@ -11,7 +11,7 @@ from mathutils import Matrix, Vector
 ROOT = Path(__file__).resolve().parents[2]
 SLOTS = {"fixed": 0, "A": 1, "B": 2}
 # Patterns the shaders draw on a face, mirrored by the facades in src/render/shaders/toy.frag
-FACADES = {"plain": 0, "windows": 1, "glass": 2, "piers": 3, "screen": 4, "bulbs": 5, "brick": 6}
+FACADES = {"plain": 0, "windows": 1, "glass": 2, "piers": 3, "screen": 4, "bulbs": 5, "brick": 6, "news": 7}
 GLOSS = 0.2
 
 
@@ -67,12 +67,12 @@ def shade(material, uv, cache):
 
 
 def look(entry, material, color):
+    blend = entry.get("blend", 1)
+    color = tuple(min(255, round(c / blend) * blend) for c in color)
     name, hexed = material.name if material else "", "#%02x%02x%02x" % color
     # A script can set these on its materials
     own = {key: material[key] for key in ("slot", "gloss", "glow", "facade") if material and key in material}
     paint = {**own, **entry.get("paint", {}).get("*", {}), **entry.get("paint", {}).get(name, {}), **entry.get("paint", {}).get(hexed, {})}
-    blend = entry.get("blend", 1)
-    color = tuple(min(255, round(c / blend) * blend) for c in color)
     if "color" in paint:
         color = tuple(int(paint["color"][i:i + 2], 16) for i in (1, 3, 5))
     kind = SLOTS[paint.get("slot", "fixed")] + 4 * FACADES[paint.get("facade", "plain")]

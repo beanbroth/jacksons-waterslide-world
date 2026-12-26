@@ -6,6 +6,8 @@
 #wipe::before { bottom: calc(100% - 1px); }
 #wipe::after { top: calc(100% - 1px); rotate: 180deg; }
 #air, #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+/* No shouted word lies over PAUSED */
+#ui:has(> #pause:not([hidden])) ~ #air { visibility: hidden; }
 .flier { position: absolute; left: 0; top: 0; will-change: transform; }
 .sticker { position: absolute; left: 0; top: 0; will-change: transform; }
 
