@@ -17,13 +17,13 @@ void main() {
         float lumps = texture(uNoise, vec2(vUv.x * 0.21 + seed, vUv.y * 0.1)).x;
         float web = texture(uNoise, vec2(vUv.x * 0.16 + seed, vUv.y * 0.08)).a;
         // Two arms that thin out, and break into dashes where the noise is low
-        float off = abs(side - 0.82 + (lumps - 0.5) * 0.3);
-        float wide = 0.105 * strength * (1.0 - age * age) * clamp((lumps + 0.75 - age * 1.3) * 3.0, 0.0, 1.0);
+        float off = abs(side - 0.82 + (lumps - 0.5) * 0.18);
+        float wide = 0.058 * strength * (1.0 - age * age) * clamp((lumps + 0.75 - age * 1.3) * 3.0, 0.0, 1.0);
         float there = smoothstep(0.01, 0.03, wide);
         crest = cut(wide - off) * there;
-        body = cut(wide * 1.9 - off) * there;
-        // A few threads of foam between them
-        float thread = cut(web - 0.72 - age * 0.5) * cut(0.72 - side) * strength;
+        body = cut(wide * 1.7 - off) * there;
+        // A few threads of foam between them, right behind the rider
+        float thread = cut(web - 0.78 - age * 0.9) * cut(0.72 - side) * strength;
         body = max(body, thread * 0.9);
     } else {
         float lumps = texture(uNoise, vec2(vUv.x * 0.5 - uRush.z * 2.0, vUv.y * 0.12 + seed)).x;
