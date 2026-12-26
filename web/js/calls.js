@@ -17,6 +17,12 @@ const SMASHED = [
 // Mirrors Flavor in src/course/mod.rs
 const PATHS = [null, ['STARS!', YELLOW], ['TURBO!', ORANGE], ['BIG JUMP!', BLUE], ['SMASH TIME!', RED]];
 
+// Mirrors BumpKind in src/course/hole.rs
+const TUMBLED = [['BONK!', 'OOF!', 'OUCH!'], ['THWACK!', 'OOF!'], ['BOING!'], ['SPROING!'], ['BOP!'], ['CLONK!'], ['OUCH!'], ['CLANG!']];
+const LAND = 'SPLAT!';
+// Knocks down the hole that are softer than this get no word
+const SOFT = 0.2;
+
 const BONK = ['BONK!', 'OOPS!', 'BUMP!'];
 const DODGE = ['CLOSE ONE!', 'NICE!', 'SLICK!'];
 const RIM = ['BIG AIR!', 'RADICAL!', 'AIR TIME!'];
@@ -37,12 +43,15 @@ export function calls(slot, open, busy) {
     end = shout(slot, text, { size: SIZE, paint, hold: HOLD, rise: 0 });
   }
 
-  const chat = (text, paint) => { if (clock >= next && !busy()) news(text, paint); };
+  const turn = (text, paint) => { if (clock >= next) news(text, paint); };
+  const chat = (text, paint) => { if (!busy()) turn(text, paint); };
 
   on(EVENT.Bump, () => chat(pick(BONK), RED));
   on(EVENT.Dodge, () => chat(pick(DODGE), GREEN));
   on(EVENT.Smash, ({ a }) => chat(SMASHED[a] ?? SMASHED[0], YELLOW));
   on(EVENT.Rim, () => chat(pick(RIM), BLUE));
+  on(EVENT.Ouch, ({ a, b, c }) => { if (!c && a >= SOFT) turn(pick(TUMBLED[b] ?? TUMBLED[0]), ORANGE); });
+  on(EVENT.Thud, ({ c }) => { if (!c) news(LAND, YELLOW); });
   on(EVENT.Soar, () => news(SOAR, YELLOW));
   on(EVENT.Fork, () => news(PICK, YELLOW));
   on(EVENT.Path, ({ a }) => { if (PATHS[a]) news(...PATHS[a]); });
@@ -51,7 +60,7 @@ export function calls(slot, open, busy) {
   const all = (list, paint) => list.map(text => [text, SIZE, paint]);
   return {
     words: [
-      ...all(BONK, RED), ...all(DODGE, GREEN), ...all(RIM, BLUE), ...all([...SMASHED, PICK, FIRST, SOAR], YELLOW), ...all(Object.values(COMBOS), PINK),
+      ...all(BONK, RED), ...all(DODGE, GREEN), ...all(RIM, BLUE), ...all([...SMASHED, LAND, PICK, FIRST, SOAR], YELLOW), ...all(TUMBLED.flat(), ORANGE), ...all(Object.values(COMBOS), PINK),
       ...PATHS.filter(Boolean).map(([text, paint]) => [text, SIZE, paint]),
     ],
     combo(stars) {

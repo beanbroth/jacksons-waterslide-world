@@ -60,9 +60,9 @@ The towers in `art/models/city/towers.py`, and the rides and Christmas things in
 The menu's music is "Deck the Halls B" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution
 4.0 (https://creativecommons.org/licenses/by/4.0/), cut to a loop and turned down. The game's settings credit it too.
 
-Every other one is CC0 1.0 (public domain): no credit is asked for, and all of it is deserved. The files are in `web/audio/`,
-cut, layered, pitched and levelled from these. The Freesound recordings came through the FSD50K dataset (Fonseca et al.,
-https://zenodo.org/records/4060432).
+The hole's voices are under the table. Every other one is CC0 1.0 (public domain): no credit is asked for, and all of it is
+deserved. The files are in `web/audio/`, cut, layered, pitched and levelled from these. The Freesound recordings came
+through the FSD50K dataset (Fonseca et al., https://zenodo.org/records/4060432).
 
 | Source | In | Page |
 |---|---|---|
@@ -119,6 +119,21 @@ https://zenodo.org/records/4060432).
 | Woosh_Low_Short_01.wav by moogy73 | `fly` | https://freesound.org/people/moogy73/sounds/425704/ |
 | punch_plastic_full.wav by StarTowerStudio | `plastic1` | https://freesound.org/people/StarTowerStudio/sounds/431439/ |
 | punch_plastic_out_2.wav by StarTowerStudio | `plastic2` | https://freesound.org/people/StarTowerStudio/sounds/431448/ |
+
+The hole's voices, whistle and birds are recordings from Wikimedia Commons, released into the public domain by the people
+who made them. `tools/voices.py` cuts them.
+
+| Source | In | Page |
+|---|---|---|
+| Puhpuhpuh - Ouille Aie aie by ezwa | `ow1` | https://commons.wikimedia.org/wiki/File:Puhpuhpuh_ouille_aie_aie.ogg |
+| Wyoh yahay by ezwa | `ow2` `ow4` `ugh1` | https://commons.wikimedia.org/wiki/File:Wyoh_yahay.ogg |
+| Wah tah tah taah by ezwa | `ow3` | https://commons.wikimedia.org/wiki/File:Wah_tah_tah_taah.ogg |
+| Ouh ouh by ezwa | `oof1` `ugh2` | https://commons.wikimedia.org/wiki/File:Ouh_ouh.ogg |
+| Male Grunts/Jumps by stilgar | `oof2` `oof3` | https://commons.wikimedia.org/wiki/File:Male_grunts_jumps.ogg |
+| Pah! by ezwa | `oof4` | https://commons.wikimedia.org/wiki/File:Pah.ogg |
+| Mahahahiniahuhuhuhuh by ezwa | `ugh3` | https://commons.wikimedia.org/wiki/File:Mahahahiniahuhuhuhuh.ogg |
+| Soft Whistle by stilgar | `whistle` | https://commons.wikimedia.org/wiki/File:Soft_whistle.ogg |
+| budgerigar chirping by mary905 | `birds` | https://commons.wikimedia.org/wiki/File:Budgerigar_chirping.ogg |
 
 ## Models
 

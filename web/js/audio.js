@@ -61,7 +61,7 @@ const BONKS = [
 const HURT = 0.25;
 
 let racing = false, frames = 0, refreshed = 0;
-let clock = 0, aloft = 0, muffled = false, woahed = false, fell = false;
+let clock = 0, aloft = 0, muffled = false, woahed = false, fell = false, dry = false;
 let place = 0, placed = 0, flapped = 0;
 
 export function music(name) {
@@ -158,11 +158,12 @@ function follow(now) {
     play('woah', { pitch: 0.9, wait: 0.2 });
   }
   fell = falling;
+  if (hud.phase !== PHASE.Done) dry = falling || hud.phase === PHASE.Ground;
   const muffling = flying && now - aloft > MUFFLE_AFTER;
   if (muffling !== muffled) muffle(muffled = muffling);
 
   const pace = Math.min(hud.speed / FAST, 1);
-  const rush = live && !falling && hud.phase !== PHASE.Ground ? (flying || soaring ? 0.12 : 0.18 + 0.5 * pace * pace) : 0;
+  const rush = live && !dry ? (flying || soaring ? 0.12 : 0.18 + 0.5 * pace * pace) : 0;
   flow('water', rush, 0.8 + 0.45 * pace, flying ? 400 : 700 + 9000 * pace, hud.steer * 0.25);
   const gale = live ? (soaring ? 0.7 : flying ? 0.35 + 0.25 * pace : 0.3 * Math.max(0, pace * 2.5 - 1.5)) : 0;
   flow('wind', gale, 0.8 + 0.6 * pace, 9000, 0);

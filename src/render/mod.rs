@@ -44,8 +44,8 @@ pub struct View {
 }
 
 // Things whose skin is nearer the eye than this many metres dwindle, and are gone at the first
-const GONE: f32 = 1.4;
-const WHOLE: f32 = 3.4;
+const GONE: f32 = 2.0;
+const WHOLE: f32 = 4.5;
 
 impl View {
     // Shrinks a thing about its middle before it can fill the screen. `off` is metres from the eye to its skin
