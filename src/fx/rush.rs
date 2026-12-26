@@ -4,11 +4,11 @@ use crate::render::{Queue, Sprite, SpriteShape, View};
 use glam::{Vec2, Vec3};
 use std::f32::consts::TAU;
 
-const LINES: usize = 22;
+const LINES: usize = 26;
 const DEEP: f32 = 24.0;
 const LONG: f32 = 1.8;
-const WIDE: f32 = 0.016;
-const FAINT: f32 = 150.0;
+const WIDE: f32 = 0.022;
+const FAINT: f32 = 210.0;
 // How far out of the middle a line begins to show and is whole, 1 being the screen's edge
 const EDGE: (f32, f32) = (0.62, 1.0);
 // Metres a second where the lines start, above the pace of the stream, and where they are fullest

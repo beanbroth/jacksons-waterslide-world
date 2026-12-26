@@ -17,6 +17,12 @@ impl Footprint {
         Vec2::new(to.dot(self.along), to.dot(self.along.perp()))
     }
 
+    // Whether a circle on the plan may touch it. Quick, for leaving out most of what is far off
+    pub fn near(&self) -> impl Fn(Vec2, f32) -> bool {
+        let (middle, reach) = (self.middle, self.half.length());
+        move |at, radius| middle.distance_squared(at) < (reach + radius).powi(2)
+    }
+
     // Level metres from a point to its walls, 0 inside
     pub fn distance(&self, at: Vec3) -> f32 {
         (self.own(at.xz()).abs() - self.half).max(Vec2::ZERO).length()

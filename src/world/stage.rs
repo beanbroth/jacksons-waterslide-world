@@ -1,5 +1,5 @@
 use super::models::{Kind, Models};
-use super::piece::Piece;
+use super::piece::{Motion, Piece};
 use super::{Ground, Scene, Theme};
 use crate::core::{Rgb, color::WHITE, mix, ramp, wave};
 use crate::render::{Library, Meshes, Queue, Slot, Sprite, SpriteShape, View};
@@ -17,8 +17,8 @@ struct Shot {
     tree: Vec3,
     grown: f32,
 }
-const WIDE: Shot = Shot { eye: Vec3::new(-1.1, 1.25, 4.9), target: Vec3::new(-1.1, 1.2, 0.0), tree: Vec3::new(2.75, -0.17, -3.1), grown: 0.75 };
-const TALL: Shot = Shot { eye: Vec3::new(0.12, 0.95, 7.2), target: Vec3::new(0.12, 0.04, 0.0), tree: Vec3::new(1.0, -0.17, -2.9), grown: 0.66 };
+const WIDE: Shot = Shot { eye: Vec3::new(-1.1, 1.25, 4.9), target: Vec3::new(-1.1, 1.2, 0.0), tree: Vec3::new(2.55, -0.17, -2.75), grown: 0.7 };
+const TALL: Shot = Shot { eye: Vec3::new(0.12, 0.95, 7.2), target: Vec3::new(0.12, 0.04, 0.0), tree: Vec3::new(1.0, -0.17, -2.7), grown: 0.63 };
 // Closer, with room over the head for what Dash says
 const WIDE_HELLO: Shot = Shot { eye: Vec3::new(-0.8, 1.3, 4.5), target: Vec3::new(-0.8, 1.2, 0.0), ..WIDE };
 const TALL_HELLO: Shot = Shot { eye: Vec3::new(0.15, 1.2, 6.4), target: Vec3::new(0.15, 1.45, 0.0), ..TALL };
@@ -35,6 +35,26 @@ const POOL: f32 = 0.45;
 // How far the snow is under the character's feet
 const SNOW: f32 = 0.12;
 const MOON: Vec3 = Vec3::new(17.3, 42.2, -143.0);
+
+// A toy train goes round the tree. Model, colours, size, and metres behind the engine and up from the rails, before the
+// tree's own size. RAILS is mirrored in art/models/stage/stage.py
+struct Car {
+    name: &'static str,
+    colors: (u32, u32),
+    size: f32,
+    back: f32,
+    up: f32,
+}
+const TRAIN: [Car; 4] = [
+    Car { name: "train", colors: (0xffffff, 0xffffff), size: 0.13, back: 0.0, up: 0.05 },
+    Car { name: "gift", colors: (0xe3202c, 0xffc233), size: 0.34, back: 1.0, up: 0.13 },
+    Car { name: "gift", colors: (0x2c6bd8, 0xffffff), size: 0.34, back: 1.5, up: 0.13 },
+    Car { name: "gift", colors: (0x8a5cf0, 0xffd23f), size: 0.34, back: 2.0, up: 0.13 },
+];
+const RAILS: f32 = 2.0;
+const LAP_SECONDS: f32 = 11.0;
+// Near enough to never be left out for being small
+const TOY_SIGHT: f32 = 60.0;
 
 // Santa flies past from left to right: metres from the stage at the start and the end, and seconds for that and the rest
 const PASS: [Vec3; 2] = [Vec3::new(-95.0, 22.0, -118.0), Vec3::new(105.0, 46.0, -132.0)];
@@ -65,6 +85,7 @@ pub struct Stage {
     deck: Piece,
     tree: Piece,
     skyline: Piece,
+    train: [Piece; TRAIN.len()],
     // By piece, the deck's and the tree's: place, colour and which half it twinkles with
     bulbs: [Vec<(Vec3, Rgb, bool)>; 2],
 }
@@ -86,7 +107,11 @@ impl Stage {
     pub fn new(library: &Library, meshes: &Meshes) -> Self {
         let piece = |name| Piece::new(library, name, STAGE, 0.0);
         let (deck, tree) = (piece("stage_deck"), piece("stage_tree"));
-        Self { deck, tree, skyline: piece("stage_skyline"), bulbs: [bulbs(&deck, meshes), bulbs(&tree, meshes)] }
+        let train = TRAIN.map(|car| {
+            let yaw = -car.back / RAILS;
+            Piece { sight: TOY_SIGHT, ..Piece::new(library, car.name, STAGE, yaw).tint(Rgb::hex(car.colors.0), Rgb::hex(car.colors.1)) }
+        });
+        Self { deck, tree, skyline: piece("stage_skyline"), train, bulbs: [bulbs(&deck, meshes), bulbs(&tree, meshes)] }
     }
 
     // Sets the scene for a screen `aspect` times as wide as high. Returns the eye, what it looks at and how much it sees
@@ -98,6 +123,11 @@ impl Stage {
             (false, true) => TALL_HELLO,
         };
         self.tree = Piece { pos: STAGE + shot.tree, scale: Vec3::splat(shot.grown), ..self.tree };
+        for (piece, car) in self.train.iter_mut().zip(&TRAIN) {
+            piece.pos = self.tree.pos + Vec3::Y * car.up * shot.grown;
+            piece.scale = Vec3::splat(car.size * shot.grown);
+            piece.motion = Motion::Circle(RAILS * shot.grown, LAP_SECONDS);
+        }
         let drift = Vec3::new(0.12 * wave(clock * 0.05), 0.05 * wave(clock * 0.08), 0.0);
         (STAGE + shot.eye + drift, STAGE + shot.target, FOV)
     }
@@ -109,6 +139,7 @@ impl Stage {
         for piece in [self.deck, self.tree, self.skyline] {
             piece.tint(a, b).draw(clock, view, queue);
         }
+        self.train.iter().for_each(|car| car.draw(clock, view, queue));
         let glow = |at: Vec3, size: f32, color: Rgb| Sprite::new(SpriteShape::Glow, at, size, Vec3::ZERO, 0.0, color);
         for (piece, bulbs) in [self.deck, self.tree].iter().zip(&self.bulbs) {
             for &(at, color, first) in bulbs {

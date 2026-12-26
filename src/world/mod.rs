@@ -74,7 +74,7 @@ impl World {
         self.things.clear();
         self.pieces.clear();
         let keepout = Keepout::new(course);
-        self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
+        self.lagoon.build(course, theme, wardrobe, library, &keepout, &mut self.things, &mut self.pieces);
         self.pit.build(course, theme, wardrobe);
         if theme.ground != Ground::Sea {
             self.land.build(course);
@@ -100,6 +100,7 @@ impl World {
         self.things.iter().for_each(|t| t.draw(models, &self.theme, self.clock, view, queue));
         self.pieces.iter().for_each(|p| p.draw(self.clock, view, queue));
         self.bustle.draw(self.clock, view, queue);
+        self.lagoon.draw(self.clock, view, queue);
         self.lagoon.audience.draw(view, wardrobe, &self.fan, queue);
         self.pit.draw(view, wardrobe, &self.fan, queue);
     }

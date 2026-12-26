@@ -1,14 +1,15 @@
 use super::catalog::{Item, item};
 use super::kit::{CLIMB, HEAD, bend, head_ring, hug, loft, scalp, sculpt, sides, tube, turned};
-use super::tresses::{SHOULDER, STRAIGHT, Tress, WAVY, shaggy, straight, wavy};
+use super::tresses::{DIPPED, LONG, SHOULDER, STRAIGHT, SWEPT, Tress, WAVY, fringed, shaggy, straight, swept, wavy};
 use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 pub const STRANDS: Paint = Paint::A.gloss(0.45);
-const TIE: Paint = Paint::B.gloss(0.4);
+pub const TIE: Paint = Paint::B.gloss(0.4);
 const DEEP: Rgb = Rgb::hex(0x8c8c96);
+const SOFT: Rgb = Rgb::hex(0xdcdce4);
 // Under a hat, thin enough to stay inside every hat's shell
 pub const FLAT: f32 = 0.035;
 
@@ -17,26 +18,31 @@ pub const FLAT: f32 = 0.035;
 pub enum Tuck {
     Short,
     Long,
+    Dipped,
     Pony,
     Bunches,
     Braids,
     Shoulder,
     Straight,
     Wavy,
+    Swept,
     COUNT,
 }
 
 impl Tuck {
     pub const ALL: [Self; Self::COUNT as usize] = [
-        Self::Short, Self::Long, Self::Pony, Self::Bunches, Self::Braids, Self::Shoulder, Self::Straight, Self::Wavy,
+        Self::Short, Self::Long, Self::Dipped, Self::Pony, Self::Bunches, Self::Braids, Self::Shoulder, Self::Straight, Self::Wavy, Self::Swept,
     ];
 
     // What hangs off the head, with a hat or without
     pub fn tress(self) -> Option<&'static Tress> {
         match self {
+            Self::Long => Some(&LONG),
+            Self::Dipped => Some(&DIPPED),
             Self::Shoulder => Some(&SHOULDER),
             Self::Straight => Some(&STRAIGHT),
             Self::Wavy => Some(&WAVY),
+            Self::Swept => Some(&SWEPT),
             _ => None,
         }
     }
@@ -44,7 +50,8 @@ impl Tuck {
 
 pub const TUCKS: [fn(&mut Builder); Tuck::COUNT as usize] = [
     |b| short(b, &|_, _| FLAT),
-    |b| long(b, &|_, v| mix(0.09, FLAT, ramp(0.0, 0.3, v))),
+    |b| fringed(b, true),
+    |b| wavy(b, true),
     |b| {
         short(b, &|_, _| FLAT);
         pony(b, -0.1);
@@ -60,6 +67,7 @@ pub const TUCKS: [fn(&mut Builder); Tuck::COUNT as usize] = [
     |b| shaggy(b, true),
     |b| straight(b, true),
     |b| wavy(b, true),
+    |b| wavy(b, true),
 ];
 
 pub type Hair = (Item, fn(&mut Builder), Tuck);
@@ -70,7 +78,7 @@ pub const HAIR: &[Hair] = &[
     (item("SIDE SWEEP", 0, &[0x3a2418]), sweep, Tuck::Short),
     (item("BOWL CUT", 0, &[0xf2c14e]), bowl, Tuck::Short),
     (item("CURLS", 0, &[0x2b1b16]), curls, Tuck::Short),
-    (item("LONG", 0, &[0x5b3320]), |b| long(b, &long_puff), Tuck::Long),
+    (item("LONG", 0, &[0x5b3320]), |b| fringed(b, false), Tuck::Long),
     (item("PONYTAIL", 0, &[0xc9592b, 0x2fd0c8]), ponytail, Tuck::Pony),
     (item("BUNCHES", 0, &[0x2b1b16, 0xff5a8a]), |b| {
         parted(b);
@@ -85,12 +93,13 @@ pub const HAIR: &[Hair] = &[
     (item("AFRO", 150, &[0x241611, 0xff7a2f]), afro, Tuck::Short),
     (item("QUIFF", 150, &[0x1d1a24]), quiff, Tuck::Short),
     (item("MOHAWK", 250, &[0x37e07a, 0x2a2430]), mohawk, Tuck::Short),
-    (item("DIP DYE", 350, &[0x6d4be0, 0xff6fd8]), dip, Tuck::Long),
+    (item("DIP DYE", 350, &[0x6d4be0, 0xff6fd8]), |b| wavy(b, false), Tuck::Dipped),
     (item("FLAMES", 900, &[0xff5a1f, 0xffd22e]), flames, Tuck::Short),
     (item("SURFER MOP", 0, &[0x7b4a2a]), |b| shaggy(b, false), Tuck::Shoulder),
     (item("LONG STRAIGHT", 0, &[0x6a4028]), |b| straight(b, false), Tuck::Straight),
     (item("LONG WAVES", 0, &[0x2a1c18]), |b| wavy(b, false), Tuck::Wavy),
     (item("LITTLE CURLS", 0, &[0x2a1a15]), little_curls, Tuck::Short),
+    (item("SWEPT WAVES", 0, &[0x86461f, 0xb5703a]), swept, Tuck::Swept),
 ];
 
 // How far round a turn is from straight ahead, 0 to pi
@@ -135,6 +144,7 @@ fn tousled(b: &mut Builder) {
     for (a, via, z, r) in locks {
         lock(b, a.into(), via.into(), z.into(), r);
     }
+    nape(b);
 }
 
 fn sweep(b: &mut Builder) {
@@ -149,12 +159,13 @@ fn sweep(b: &mut Builder) {
     lock(b, Vec3::new(-0.46, 0.6, 0.3), Vec3::new(0.05, 1.1, 0.85), Vec3::new(0.66, 0.24, 0.56), 0.26);
     lock(b, Vec3::new(-0.4, 0.66, 0.05), Vec3::new(0.2, 1.24, 0.45), Vec3::new(0.82, 0.36, 0.2), 0.27);
     lock(b, Vec3::new(-0.3, 0.64, -0.2), Vec3::new(0.2, 1.2, -0.1), Vec3::new(0.8, 0.5, -0.25), 0.25);
+    nape(b);
 }
 
 fn bowl(b: &mut Builder) {
     b.paint(STRANDS.gloss(0.7));
-    hug(b, 20, &CLIMB, &|turn| hairline(turn, 0.2, 0.02, -0.12) + 0.02 * (turn * 10.0).cos(), &|turn, v| {
-        0.13 + 0.03 * ramp(0.4, 0.8, v) + dome(v) + 0.012 * (turn * 10.0).cos() * ramp(0.6, 0.0, v)
+    hug(b, 36, &CLIMB, &|turn| hairline(turn, 0.2, 0.02, -0.14) + clumps(turn, 9.0), &|turn, v| {
+        0.13 + 0.05 * ramp(0.0, 0.3, v) + dome(v) + clumps(turn, 9.0) * ramp(1.0, 0.4, v)
     });
 }
 
@@ -207,51 +218,30 @@ pub fn parting(turn: f32, v: f32) -> f32 {
     -0.035 * groove * ramp(-0.4, 0.2, turn.cos())
 }
 
-fn long_puff(turn: f32, v: f32) -> f32 {
-    mix(0.13, 0.1, ramp(0.0, 0.3, v)) + parting(turn, v) + 0.03 * ramp(0.4, 0.7, v) + dome(v) * 0.7
+// Locks from the crown down over the back of the head
+fn nape(b: &mut Builder) {
+    b.paint(STRANDS);
+    for (x, tip) in [(0.34, -0.12), (0.02, -0.22), (-0.32, -0.14)] {
+        lock(b, Vec3::new(x * 0.4, 0.66, -0.25), Vec3::new(x, 0.88, -0.86), Vec3::new(x * 1.25, tip, -0.78), 0.25);
+    }
 }
 
-// Down the back, and beside the face to the shoulders
-fn long(b: &mut Builder, puff: &dyn Fn(f32, f32) -> f32) {
-    b.paint(STRANDS.gloss(0.6));
-    hug(b, 20, &CLIMB, &long_edge, puff);
-    lining(b, STRANDS);
-}
-
-// The side that hangs clear of the head shows its inside
-fn lining(b: &mut Builder, paint: Paint) {
-    b.paint(paint.shade(Rgb::hex(0x9a9aa4)));
-    sculpt(b, 20, 1, &|u, v| {
-        let turn = -u * TAU;
-        scalp(turn, long_edge(turn), v * CLIMB[2], 0.0)
-    });
-}
-
-fn long_edge(turn: f32) -> f32 {
-    let a = away(turn);
-    let brow = 0.42 - 0.2 * ramp(0.1, 0.8, a);
-    mix(mix(brow, -0.5, ramp(0.7, 1.0, a)), -1.15, ramp(1.6, 2.5, a))
-}
-
-fn dip(b: &mut Builder) {
-    b.paint(TIE.gloss(0.6));
-    hug(b, 20, &[0.0, 0.1, 0.22], &long_edge, &long_puff);
-    b.paint(STRANDS.gloss(0.6));
-    hug(b, 20, &[0.22, 0.45, 0.57, 0.69, 0.8, 1.0], &long_edge, &long_puff);
-    lining(b, TIE);
+// Clumps side by side round the head. Needs four columns each
+fn clumps(turn: f32, count: f32) -> f32 {
+    0.022 * (turn * count).cos()
 }
 
 fn parted(b: &mut Builder) {
     b.paint(STRANDS);
-    hug(b, 20, &CLIMB, &|turn| {
+    hug(b, 32, &CLIMB, &|turn| {
         let a = away(turn);
         hairline(turn, 0.44 - 0.2 * ramp(0.05, 0.8, a), 0.0, -0.28)
-    }, &|turn, v| 0.07 + 0.04 * ramp(0.1, 0.6, v) + parting(turn, v) + dome(v) * 0.7);
+    }, &|turn, v| 0.07 + 0.04 * ramp(0.1, 0.6, v) + parting(turn, v) + dome(v) * 0.7 + clumps(turn, 8.0) * ramp(1.0, 0.4, v));
 }
 
 fn pulled(b: &mut Builder) {
     b.paint(STRANDS);
-    hug(b, 20, &CLIMB, &|turn| hairline(turn, 0.38, 0.1, -0.24), &|turn, v| 0.07 + 0.03 * v + dome(v) * 0.6 + 0.008 * (turn * 11.0).cos());
+    hug(b, 36, &CLIMB, &|turn| hairline(turn, 0.38, 0.1, -0.24), &|turn, v| 0.07 + 0.03 * v + dome(v) * 0.6 + clumps(turn, 9.0) * ramp(1.0, 0.5, v));
 }
 
 fn ring(b: &mut Builder, at: Affine3A, radius: f32) {
@@ -315,19 +305,34 @@ fn spikes(b: &mut Builder) {
     }
 }
 
+// A ball of soft tufts
 fn afro(b: &mut Builder) {
-    const ROWS: usize = 8;
-    b.paint(STRANDS.gloss(0.15));
     let edge = |turn: f32| hairline(turn, 0.4, 0.0, -0.3);
-    sculpt(b, 22, ROWS, &|u, v| {
+    let ball = |turn: f32, pitch: f32, out: f32| Vec3::new(turn.sin() * pitch.cos(), pitch.sin(), turn.cos() * pitch.cos()) * out + Vec3::new(0.0, 0.34, -0.06);
+    b.paint(STRANDS.gloss(0.1).shade(DEEP));
+    sculpt(b, 16, 5, &|u, v| {
         let turn = u * TAU;
-        let lip = 1.0 / ROWS as f32;
-        let low = hairline(turn, 0.12, -0.42, -0.62);
-        let pitch = mix(low, FRAC_PI_2, ((v - lip) / (1.0 - lip)).max(0.0));
-        let lump = 0.95 + 0.025 * (turn * 8.0).sin() * (pitch * 7.0).sin();
-        let ball = Vec3::new(turn.sin() * pitch.cos(), pitch.sin(), turn.cos() * pitch.cos()) * lump + Vec3::new(0.0, 0.34, -0.06);
-        scalp(turn, edge(turn), 0.0, 0.0).lerp(ball, (v / lip).min(1.0))
+        let pitch = mix(hairline(turn, 0.12, -0.42, -0.62), FRAC_PI_2, ((v - 0.2) / 0.8).max(0.0));
+        scalp(turn, edge(turn), 0.0, 0.0).lerp(ball(turn, pitch, 0.88), (v / 0.2).min(1.0))
     });
+    let rows: [(f32, usize); 6] = [(-0.42, 9), (-0.02, 14), (0.36, 13), (0.74, 10), (1.12, 6), (FRAC_PI_2, 1)];
+    for (row, (pitch, count)) in rows.into_iter().enumerate() {
+        for i in 0..count {
+            // The lowest row leaves the face free
+            let turn = if row == 0 { mix(1.25, TAU - 1.25, i as f32 / (count - 1) as f32) } else { (i as f32 + row as f32 * 0.5) / count as f32 * TAU };
+            if row == 1 && away(turn) < 0.75 {
+                continue;
+            }
+            let wobble = ((i * 5 + row * 3) % 7) as f32 / 7.0 - 0.5;
+            let at = ball(turn, pitch, 0.84);
+            let size = 0.26 * (1.0 + 0.16 * wobble);
+            let p = |r: f32, y: f32| (r * size, y * size);
+            b.paint(STRANDS.gloss(0.15).shade(if (i + row) % 3 == 0 { SOFT } else { Rgb::hex(0xffffff) }));
+            b.at(turned(at.x, at.y, at.z, Quat::from_rotation_arc(Vec3::Y, (at - Vec3::new(0.0, 0.3, -0.06)).normalize())));
+            b.lathe(&[p(1.0, 0.0), p(0.8, 0.62), p(0.0, 0.95)], 7);
+        }
+    }
+    b.at(Affine3A::IDENTITY);
     let band = [(0.0, 0.24), (0.05, 0.25), (0.06, 0.32), (0.05, 0.4), (0.0, 0.41)];
     loft(b, &head_ring(16), &[(TIE, &band)]);
 }
@@ -339,6 +344,7 @@ fn quiff(b: &mut Builder) {
         0.07 + front * 0.36 * ramp(0.05, 0.57, v) * ramp(1.15, 0.62, v) + dome(v) + 0.02 * (turn * 13.0).cos() * front * v
     });
     lock(b, Vec3::new(-0.1, 0.62, 0.6), Vec3::new(-0.34, 0.6, 1.0), Vec3::new(-0.2, 0.24, 0.72), 0.09);
+    nape(b);
 }
 
 fn mohawk(b: &mut Builder) {

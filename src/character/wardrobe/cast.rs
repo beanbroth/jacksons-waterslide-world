@@ -29,18 +29,18 @@ impl Cast {
 type Piece = (Wear, &'static str, &'static [u32]);
 
 const JACKSON: &[Piece] = &[
-    (Wear::Face, "BIG GRIN", &[]),
-    (Wear::Hair, "SURFER MOP", &[0x7b4a2a]),
-    (Wear::Shirt, "SHARK SURFER", &[]),
-    (Wear::Pants, "BOARD SHORTS", &[0x2456d8, 0xffd22e]),
-    (Wear::Shoes, "TRAINERS", &[0xe8283a, 0xffffff]),
+    (Wear::Face, "SMILE", &[]),
+    (Wear::Hair, "SWEPT WAVES", &[]),
+    (Wear::Shirt, "DINO IN A BOX", &[]),
+    (Wear::Pants, "JOGGERS", &[0x9a5596, 0x874784]),
+    (Wear::Shoes, "TRAINERS", &[0xffffff, 0xe6e9f0]),
 ];
 const MALCOLM: &[Piece] = &[
-    (Wear::Face, "GAPPY GRIN", &[]),
-    (Wear::Hair, "LITTLE CURLS", &[]),
-    (Wear::Shirt, "DINO TEE", &[]),
-    (Wear::Pants, "DENIM SHORTS", &[]),
-    (Wear::Shoes, "TRAINERS", &[0x3fb54a, 0xffffff]),
+    (Wear::Face, "BIG GRIN", &[]),
+    (Wear::Hair, "LITTLE CURLS", &[0x3a2216]),
+    (Wear::Shirt, "EPIC GENIUS", &[]),
+    (Wear::Pants, "CARGO SHORTS", &[]),
+    (Wear::Shoes, "TRAINERS", &[0x263466, 0xffffff]),
 ];
 const SARAH: &[Piece] = &[
     (Wear::Face, "LASHES", &[]),
@@ -62,8 +62,8 @@ const DASH: &[Piece] = &[
 impl Outfit {
     pub fn of(who: Cast) -> Self {
         let (pieces, skin) = match who {
-            Cast::Jackson => (JACKSON, 0xffdc9c),
-            Cast::Malcolm => (MALCOLM, 0x6e4327),
+            Cast::Jackson => (JACKSON, 0xffcda0),
+            Cast::Malcolm => (MALCOLM, 0xdb9a64),
             Cast::Sarah => (SARAH, 0xffdcc0),
             Cast::Dash => (DASH, 0xf4cda6),
         };
