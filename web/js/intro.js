@@ -11,14 +11,14 @@ import { cover } from './wipe.js';
 import { prepare, shout } from './words.js';
 
 const SIZE = 60;
-// Design pixels the longest caption takes at that size
-const LONGEST = 370;
+// Design pixels the longest caption takes at that size, GRAB STARS!, with room for its lean
+const LONGEST = 420;
 const CAPTIONS = {
   [TAKE.Bend]: [['RACE DOWN', RED], ['THE SLIDES!', RED]],
   [TAKE.Jump]: [['FLY!', BLUE]],
   [TAKE.Smash]: [['SMASH IT!', ORANGE]],
   [TAKE.Stars]: [['GRAB STARS!', YELLOW]],
-  [TAKE.Wings]: [['SPROUT WINGS!', GREEN]],
+  [TAKE.Wings]: [['SPROUT', GREEN], ['WINGS!', GREEN]],
 };
 const HIGH = 0.2;
 const HOLD = 1.9;
