@@ -1,6 +1,7 @@
 use super::flight::{Flight, SPEED};
 use super::furniture::Part;
 use super::pen::RADIUS;
+use super::loops::LONG;
 use super::section::THICK;
 use super::{Course, Frame};
 use crate::core::Rgb;
@@ -19,6 +20,11 @@ const MARGIN: f32 = 1.0;
 const BEAM: f32 = 0.45;
 const BAY: f32 = 15.0;
 const BAYS: usize = 14;
+// How far out the outer foot of a loop's A-frame may stand for each metre of its height, and the most metres in all
+const LEANS: [f32; 5] = [0.3, 0.22, 0.4, 0.14, 0.08];
+const LEAN_MOST: f32 = 16.0;
+// Metres of the ring either side of an A-frame that curve away from it
+const OWN: f32 = 30.0;
 const JOINT_STEEL: Rgb = Rgb::hex(0x646b73);
 // Metres to move along the slide looking for a clear way down
 const SHIFTS: [f32; 7] = [0.0, 3.0, -3.0, 6.0, -6.0, 8.0, -8.0];
@@ -90,22 +96,38 @@ impl Pillars {
     pub fn reset(&mut self, course: &Course) {
         self.pillars.clear();
         self.parts.clear();
-        let blocks = blocks(course);
+        let all = blocks(course, |_, _| false);
         for (n, lane) in course.lanes.iter().enumerate() {
             let count = (lane.len() / APART).floor().max(1.0) as usize;
             let apart = lane.len() / count as f32;
             for i in 0..count {
                 let s = (i as f32 + 0.5) * apart;
+                if course.loops.iter().any(|l| l.lane == n && s > l.from && s < l.to()) {
+                    continue;
+                }
                 let slim = (i + n) % 2 == 0;
                 let found = SHIFTS.iter().find_map(|by| {
                     let f = lane.frame((s + by).clamp(1.0, lane.len() - 1.0));
                     [slim, !slim].into_iter().find_map(|slim| {
                         let legs = if slim { mast(&f) } else { pair(&f) };
-                        legs.iter().flatten().all(|leg| leg.clear(&blocks)).then_some((f, legs))
+                        legs.iter().flatten().all(|leg| leg.clear(&all)).then_some((f, legs))
                     })
                 });
                 if let Some((f, legs)) = found {
                     self.raise(&f, legs, true);
+                }
+            }
+        }
+        for l in &course.loops {
+            // An A-frame at each side of the ring, where the slide goes straight up and straight down
+            let lane = &course.lanes[l.lane];
+            let steep = |up: f32| (0..LONG).map(|i| l.from + i as f32).max_by(|a, b| (lane.frame(*a).tangent.y * up).total_cmp(&(lane.frame(*b).tangent.y * up)));
+            for s in [steep(1.0), steep(-1.0)].into_iter().flatten() {
+                let f = &lane.frame(s);
+                let blocks = blocks(course, |n, at| n == l.lane && (at - s).abs() < OWN);
+                let legs = LEANS.iter().map(|lean| a_frame(f, *lean)).find(|legs| legs.iter().flatten().all(|leg| leg.clear(&blocks)));
+                if let Some(legs) = legs {
+                    self.raise(f, legs, true);
                 }
             }
         }
@@ -212,10 +234,19 @@ fn pair(f: &Frame) -> [Option<Leg>; 2] {
     [leg(-1.0), leg(1.0)]
 }
 
-fn blocks(course: &Course) -> Vec<Block> {
+fn a_frame(f: &Frame, lean: f32) -> [Option<Leg>; 2] {
+    let out = -f.up.with_y(0.0).normalize_or(Vec3::X);
+    let top = f.pos - f.up * (THICK + BEAM * 0.6);
+    let leg = |by: f32| Some(Leg { top, foot: (top + out * (top.y * by).min(LEAN_MOST)).with_y(FOOT), radius: thick(top.y) * 1.6 });
+    [leg(0.0), leg(lean)]
+}
+
+// What legs have to stay clear of, without the metres of a lane that are `spared`
+fn blocks(course: &Course, spared: impl Fn(usize, f32) -> bool) -> Vec<Block> {
     let mut blocks = Vec::new();
-    for lane in &course.lanes {
-        blocks.extend(lane.frames.iter().step_by(3).map(|f| Block { pos: f.pos, half: f.half_width() }));
+    for (n, lane) in course.lanes.iter().enumerate() {
+        let frames = lane.frames.iter().enumerate().step_by(3).filter(|(s, _)| !spared(n, *s as f32));
+        blocks.extend(frames.map(|(_, f)| f).map(|f| Block { pos: f.pos, half: f.half_width() }));
         if lane.jump {
             let flight = Flight::off(lane);
             blocks.extend((1..20).map(|i| Block { pos: flight.at(i as f32 * 3.0 / SPEED) - Vec3::Y, half: 4.0 }));
@@ -227,6 +258,7 @@ fn blocks(course: &Course) -> Vec<Block> {
 #[cfg(test)]
 mod tests {
     use super::super::generate::generate;
+    use super::super::loops::Loop;
     use super::*;
 
     #[test]
@@ -238,6 +270,10 @@ mod tests {
             let course = generate(level);
             pillars.reset(&course);
             let wanted: f32 = course.lanes.iter().map(|l| l.len() / APART).sum();
+            let held = |l: &Loop| pillars.pillars.iter().filter(|p| p.top.distance(l.middle) < l.high * 0.7).count();
+            for l in &course.loops {
+                println!("level {level}: {} frames, {:.0} m up", held(l), l.middle.y);
+            }
             assert!(pillars.pillars.len() as f32 > wanted * 0.8, "level {level} has {} pillars of {wanted}", pillars.pillars.len());
         }
     }
