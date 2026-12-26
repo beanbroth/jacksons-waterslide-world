@@ -214,6 +214,15 @@ impl App {
         self.renderer.thumbnail(&view, &crate::world::home(), &self.queue, size)
     }
 
+    // Draws the stage with nobody on it. Only for tools/worlds.mjs
+    pub fn backdrop(&mut self) {
+        let view = self.game.step(0.0, self.renderer.aspect());
+        self.queue.clear();
+        self.queue.staged = true;
+        self.game.world.draw(&view, &self.game.wardrobe, &mut self.queue);
+        self.renderer.draw(&view, &self.game.light(&view), &self.queue);
+    }
+
     // How those layers move. Only for tools/still.mjs
     pub fn moves(&self) -> Vec<f32> {
         still::moves(&self.game.wardrobe, &self.game.dash)

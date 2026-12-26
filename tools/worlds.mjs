@@ -32,7 +32,7 @@ const steps = [
     ...Array(seconds / PART).fill(`skip:${PART}`),
     step(`'worlds/${name}'`, 288, 180, 4, '() => game.skip(0.1)', "'none'"),
   ]),
-  ...STAGES.map(([name, width, height]) => step(`'${name}'`, width, height, SHRUNK, '() => { game.app.intro(); game.skip(1); }', "'blur(1.5px)'")),
+  ...STAGES.map(([name, width, height]) => step(`'${name}'`, width, height, SHRUNK, '() => { game.app.intro(); game.skip(0.1); game.app.backdrop(); }', "'blur(1.5px)'")),
 ];
 const { stdout } = spawnSync(process.execPath, ['tools/shot.mjs', 'wait:1', ...steps], { encoding: 'utf8', maxBuffer: 64e6 });
 const pictures = stdout.split('\n').filter(line => line.startsWith('{"name"')).map(line => JSON.parse(line));

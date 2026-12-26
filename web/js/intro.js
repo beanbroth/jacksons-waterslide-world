@@ -72,9 +72,10 @@ export function intro() {
     if (waited < LATEST) {
       waited = dt > 0 && dt < SMOOTH ? LATEST : waited + dt;
       if (waited < LATEST) return false;
-      app.greet((still.querySelector('.dash > i').getAnimations()[0]?.currentTime ?? 0) / 1000 % WAVE);
     }
     if (still.isConnected) {
+      // Every frame, as the browser runs the page's Dash by its own clock
+      app.greet((still.querySelector('.dash > i').getAnimations()[0]?.currentTime ?? 0) / 1000 % WAVE);
       still.style.opacity = shown.step(0, Math.min(dt, 1 / 30)).toFixed(3);
       if (shown.value < 0.01) still.remove();
     }
