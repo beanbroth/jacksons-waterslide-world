@@ -59,7 +59,7 @@ void main() {
     // Foam: one clean line along the bank with a soft scalloped inside, wider where a bend throws the water, and all
     // over where it lands or falls
     float bank = 1.0 - cut(0.2 + crest * 0.3, shore + lump * 0.3, 0.02);
-    float splash = cut(0.6, froth * 0.95 + lump * 0.9, 0.03) + cut(0.62, fall * 0.8 + lump * 1.1, 0.03);
+    float splash = cut(0.6, froth * 0.66 + lump, 0.03) + cut(0.62, fall * 0.8 + lump * 1.1, 0.03);
     float foam = clamp(bank + splash, 0.0, 1.0);
     vec3 white = uAmbientUp.rgb * 0.95 + uSunColor.rgb * (0.25 + 0.4 * shadow);
     white = mix(vec3(dot(white, vec3(0.2, 0.6, 0.2))), white, 0.4) * mix(vec3(0.62, 0.86, 1.1), vec3(1.0), shadow);
