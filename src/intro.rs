@@ -1,4 +1,4 @@
-use crate::character::Act;
+use crate::character::{Act, LANDED};
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp};
 use crate::course::{Course, Lane, Spot};
 use crate::fx::Shake;
@@ -22,7 +22,7 @@ pub enum Take {
 
 // The level the scenes come from
 pub const SHOW: u32 = 1;
-const HELLO_SECONDS: f32 = 2.6;
+const HELLO_SECONDS: f32 = 10.6;
 const READY_SECONDS: f32 = 7.0;
 const POINT_SECONDS: f32 = 4.6;
 // Metres of slide the sharpest bend is measured over
@@ -116,7 +116,21 @@ impl Intro {
     }
 
     pub fn act(&self) -> Act {
-        if self.take == Take::Hello || self.t > POINT_SECONDS { Act::Hail } else { Act::Point }
+        match self.take {
+            Take::Hello => Act::Welcome,
+            _ if self.t > POINT_SECONDS => Act::Hail,
+            _ => Act::Point,
+        }
+    }
+
+    // Starts `at` seconds into the greeting, where the page's own Dash is
+    pub fn join(&mut self, at: f32) {
+        self.t = at;
+    }
+
+    // Whether Dash came down from the big jump in the last `dt` seconds
+    pub fn landed(&self, dt: f32) -> bool {
+        self.take == Take::Hello && (LANDED..LANDED + dt).contains(&self.t)
     }
 
     // Metres across the slide to keep to, when the scene needs a straight line
@@ -249,7 +263,7 @@ mod tests {
         let mut queue = Queue::new(meshes.0.len());
         game.intro();
         let mut seen = Vec::new();
-        for _ in 0..60 * 40 {
+        for _ in 0..60 * 50 {
             let view = game.step(1.0 / 60.0, 1.6);
             game.draw(&view, &mut queue);
             queue.clear();

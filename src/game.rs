@@ -1,5 +1,5 @@
 use crate::character::{Act, Cast, Drive, Outfit, Part, Puppet, STAND, Wardrobe, Wings, wardrobe::Wear};
-use crate::core::{Spring, Tune};
+use crate::core::{Spring, Tune, color::WHITE};
 use crate::course::{Course, Furniture, Hole, Spot, generate, mesh::{self, Skins}};
 use crate::events::Event;
 use crate::fx::{Fx, dizzy};
@@ -29,13 +29,9 @@ const TURN: Tune = Tune::new(1.4, 0.6);
 const STRAIGHT: f32 = 0.05;
 // The top of the head, in its own studs
 const CROWN: Vec3 = Vec3::new(0.0, 0.8, 0.0);
-// Where an arm hinges, in its own space
-const SHOULDER: Vec3 = Vec3::new(0.0, 0.5, 0.0);
-
-// The picture of Dash waving: how far into the wave, metres up to its middle, and radians it takes in
-const STILL_FRAMES: usize = 60;
-const STILL_MIDDLE: f32 = 1.0;
-const STILL_FOV: f32 = 0.62;
+// Seconds between two blinks on the stage, and how long the eyes stay shut
+const BLINKS: f32 = 3.4;
+const SHUT: f32 = 0.13;
 
 // Mirrored by SCREEN in web/js/bridge.js
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -88,7 +84,7 @@ pub struct Game {
     act: Act,
     act_left: f32,
     intro: Intro,
-    dash: Outfit,
+    pub dash: Outfit,
     clock: f32,
     phase_clock: f32,
     counted: u32,
@@ -180,6 +176,13 @@ impl Game {
         self.rest(Screen::Intro);
         self.intro = Intro::new(&self.course);
         slide
+    }
+
+    // Dash on the stage takes over from the page's own, `at` seconds into its wave
+    pub fn greet(&mut self, at: f32) {
+        self.intro.join(at);
+        let root = Affine3A::from_translation(STAGE + Vec3::Y * STAND);
+        self.puppet.join(&Drive { act: Act::Welcome, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y }, at);
     }
 
     // Back to the stage, whatever was going on
@@ -364,6 +367,11 @@ impl Game {
         if self.act_left <= 0.0 {
             self.act = Act::Idle;
         }
+        if self.screen == Screen::Intro && self.intro.landed(dt) {
+            for side in [-1.0, 1.0] {
+                self.fx.poof(STAGE + Vec3::X * side * 0.3, Vec3::new(side * 1.6, 0.6, 0.4), WHITE, 0.5);
+            }
+        }
         if self.screen == Screen::Wardrobe {
             self.fx.show_off(self.outfit.items[Wear::Trail as usize], STAGE, dt);
         }
@@ -425,32 +433,6 @@ impl Game {
         h.take = self.intro.take as u32 as f32;
     }
 
-    // Queues Dash mid wave for the page's own picture, without the waving arm or nothing but it. `hud.head` is then the top of
-    // the head or the shoulder in the picture. See tools/still.mjs
-    pub fn still(&mut self, arm: bool, queue: &mut Queue) -> View {
-        let root = Affine3A::from_translation(STAGE + Vec3::Y * STAND);
-        let drive = Drive { act: Act::Hail, root, velocity: Vec3::ZERO, steer: 0.0, ground: STAGE, up: Vec3::Y };
-        let mut puppet = Puppet::new(0);
-        puppet.place(&drive);
-        for _ in 0..STILL_FRAMES {
-            puppet.step(&drive, 1.0 / 60.0);
-        }
-        let mut parts = *puppet.parts();
-        let (eye, _, _) = self.world.stage.frame(1.6, true, 0.0);
-        let target = STAGE + Vec3::Y * STILL_MIDDLE;
-        let view = View { eye, target, up: Vec3::Y, fov: STILL_FOV, focus: STAGE, time: 0.0 };
-        let mark = if arm { parts[Part::LeftArm as usize].transform_point3(SHOULDER) } else { parts[Part::Head as usize].transform_point3(CROWN) };
-        let mark = view.matrix(1.0).project_point3(mark);
-        self.hud.head = [mark.x * 0.5 + 0.5, 0.5 - mark.y * 0.5];
-        for (i, part) in parts.iter_mut().enumerate() {
-            if (i == Part::LeftArm as usize) != arm {
-                part.translation.y -= 100.0;
-            }
-        }
-        self.wardrobe.draw(&self.dash, &parts, queue);
-        view
-    }
-
     // The menus have their own light, whatever level is next, and so has the bottom of a hole
     pub fn light(&self, view: &View) -> Theme {
         match &self.course.hole {
@@ -472,6 +454,9 @@ impl Game {
         queue.staged = self.staged();
         self.world.draw(view, &self.wardrobe, queue);
         self.wardrobe.draw(&self.shown(), self.puppet.parts(), queue);
+        if queue.staged && self.clock.rem_euclid(BLINKS) < SHUT {
+            self.wardrobe.blink(&self.shown(), self.puppet.parts(), queue);
+        }
         self.wings.draw(self.puppet.parts(), queue);
         self.fx.draw(view, queue);
         if !queue.staged {

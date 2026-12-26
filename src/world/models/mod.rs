@@ -8,7 +8,6 @@ mod nature;
 mod pit;
 mod script;
 mod shops;
-mod sky;
 mod treats;
 
 pub use fan::Fan;
@@ -21,7 +20,6 @@ use kit::Kit;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
-    Sleigh,
     Duck,
     Flamingo,
     Unicorn,
@@ -49,7 +47,6 @@ type Make = fn(&mut Kit);
 
 // In the order of `Kind`
 const MODELS: [(Make, Body); KINDS] = [
-    (sky::sleigh, body(36.0, -4.0, 6.0)),
     (floats::duck, body(3.6, -1.0, 5.0)),
     (floats::flamingo, body(3.8, -1.0, 5.4)),
     (floats::unicorn, body(4.2, -1.0, 5.8)),

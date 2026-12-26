@@ -47,6 +47,22 @@ pub fn with_head(face: usize) -> bool {
     FACES[face].0.colors.len() < 2
 }
 
+// Whether a face has the plain eyes that `lids` cover
+pub fn blinks(face: usize) -> bool {
+    matches!(FACES[face].0.name, "SMILE" | "BIG GRIN" | "LASHES" | "GAPPY GRIN" | "WARM SMILE")
+}
+
+// Shut eyes, in the skin's colour, to put over a face
+pub fn lids(b: &mut Builder) {
+    let over = || on().over().over();
+    sides(|s| {
+        b.paint(Paint::A.gloss(0.2));
+        over().dot(b, EYE.0 * s, EYE.1, (EYES.0 + 0.014, EYES.1 + 0.014), 14);
+        b.paint(PUPIL);
+        over().over().stroke(b, &smooth(&arc(EYE.0 * s, EYE.1 - 0.03, 0.19, 0.05, 3)), 0.05);
+    });
+}
+
 fn on() -> Sheet {
     Sheet::head(LIFT)
 }

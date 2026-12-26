@@ -118,7 +118,7 @@ export function settings(onForget) {
     app.shake(on && !calm.matches);
   }));
   const root = el('section', 'screen wash middle',
-    el('div', 'panel sheet snowy in-bottom',
+    el('div', 'panel sheet in-bottom',
       el('h2', 'title', 'SETTINGS'),
       row('music', 'MUSIC', slider('Music', save.music, value => { save.music = value; heard(); })),
       row('sounds', 'SOUNDS', slider('Sounds', save.sounds, value => { save.sounds = value; heard(); })),

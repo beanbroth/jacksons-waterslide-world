@@ -1,11 +1,16 @@
-/* What shows before the game can draw: a blurred picture of the stage with Dash in front, his head at --head-x and --head-y */
-#intro { --head-x: 0.62; --head-y: 0.28; --dash: 0.64; --in-x: 0.53; --in-y: 0.101; --side: max(var(--left), (100vw - 180vh) / 2); overflow: hidden; pointer-events: auto; cursor: pointer; }
-.still { position: absolute; inset: 0; background: url('../art/stage-wide.webp') center / 100% 100%, linear-gradient(#6c6cbe, #c795ae 55%, #efe1da 62%); }
-.dash { --high: calc(var(--dash) * 100vh); position: absolute; height: var(--high); left: calc(var(--head-x) * 100vw - var(--in-x) * var(--high) * 495 / 700); top: calc(var(--head-y) * 100vh - var(--in-y) * var(--high)); }
-.arm { transform-origin: 85.9% 35.9%; animation: wave 0.33s ease-in-out infinite alternate; }
-@keyframes wave { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
-.bubble { position: absolute; right: calc(100vw - var(--head-x) * 100vw + 7rem); bottom: calc(100vh - var(--head-y) * 100vh - 3rem); }
-.bubble > span { position: relative; display: block; padding: 1.6rem 2.4rem 1.8rem; border-radius: 2.4rem; background: var(--white); color: var(--line); box-shadow: 0 0 0 0.3rem var(--line), 0 0.6rem 0 0.3rem var(--line); font: 400 3.6rem/1.1 'Lilita One', sans-serif; text-align: center; white-space: nowrap; transform-origin: right bottom; animation: say 0.45s 0.25s cubic-bezier(0.3, 1.6, 0.6, 1) backwards; }
+/* What shows before the game can draw: a blurred picture of the stage with Dash in front, waving by css/dash.css. --mid-x and
+   --mid-y are the middle of his picture and --high its side, --head-x and --head-y the top of his head, as src/world/stage.rs has them */
+#intro { --mid-x: calc(50vw + 22.6vh); --mid-y: 55.6vh; --high: 81.3vh; --head-x: calc(50vw + 24vh); --head-y: 29vh; --side: max(var(--left), (100vw - 180vh) / 2); overflow: hidden; pointer-events: auto; cursor: pointer; }
+.still { position: absolute; inset: 0; background: url('../art/stage-wide.webp') center / max(100vw, 178vh) 100vh, linear-gradient(#7d9ce4, #ffdccb 62%); }
+.dash { position: absolute; width: var(--high); height: var(--high); left: calc(var(--mid-x) - var(--high) / 2); top: calc(var(--mid-y) - var(--high) / 2); transform-origin: 50% 85%; animation: hop-in 0.7s; }
+@keyframes hop-in {
+  0% { transform: translateY(90vh) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  45% { transform: translateY(-11vh) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  72% { transform: scale(1.09, 0.88); animation-timing-function: ease-out; }
+  86% { transform: translateY(-1.5vh) scale(0.98, 1.02); }
+}
+.bubble { position: absolute; width: 0; height: 0; left: var(--head-x); top: var(--head-y); }
+.bubble > span { position: absolute; right: 7rem; bottom: -3rem; padding: 1.6rem 2.4rem 1.8rem; border-radius: 2.4rem; background: var(--white); color: var(--line); box-shadow: 0 0 0 0.3rem var(--line), 0 0.6rem 0 0.3rem var(--line); font: 400 3.6rem/1.1 'Lilita One', sans-serif; text-align: center; white-space: nowrap; transform-origin: right bottom; animation: say 0.45s 0.25s cubic-bezier(0.3, 1.6, 0.6, 1) backwards; }
 /* The tail: an ink triangle with a white one in front that runs into the bubble */
 .bubble > span::before, .bubble > span::after { content: ''; position: absolute; left: calc(100% - 1.2rem); bottom: 1.6rem; width: 4rem; height: 2.8rem; background: var(--line); clip-path: polygon(0 0, 100% 100%, 0 80%); }
 .bubble > span::before { left: calc(100% - 0.4rem); bottom: 1.1rem; width: 4.4rem; height: 3.8rem; }
@@ -18,14 +23,13 @@
 #sorry { position: absolute; left: var(--side); bottom: calc(var(--bottom) + 2rem); max-width: 34rem; padding: 1.4rem 2rem; border-radius: var(--r-sheet); background: var(--dark); box-shadow: 0 0.5rem 0 var(--line); font-size: 1.8rem; text-align: center; }
 
 @media (max-aspect-ratio: 1/1) {
-  #intro { --head-x: 0.43; --head-y: 0.38; --dash: 0.45; }
-  .still { background-image: url('../art/stage-tall.webp'), linear-gradient(#6c6cbe, #c795ae 45%, #efe1da 62%); }
-  .bubble { left: 0; right: 0; bottom: calc(100vh - var(--head-y) * 100vh + 7vh); display: flex; justify-content: center; }
-  .bubble > span { font-size: min(3.6rem, 9.6vw); transform-origin: 40% bottom; }
+  #intro { --mid-x: calc(50vw - 3vh); --mid-y: 58.9vh; --high: 57.1vh; --head-x: calc(50vw - 2vh); --head-y: 40vh; }
+  .still { background-image: url('../art/stage-tall.webp'), linear-gradient(#7d9ce4, #ffdccb 62%); background-size: max(100vw, 50vh) 100vh; }
+  .bubble > span { right: auto; bottom: 6vh; left: 0; translate: -42%; font-size: min(3.6rem, 9.6vw); transform-origin: 40% bottom; }
   .bubble > span::before, .bubble > span::after { left: 34%; top: calc(100% - 0.2rem); bottom: auto; width: 2.8rem; height: 2.8rem; clip-path: polygon(0 0, 100% 0, 30% 100%); }
   .bubble > span::before { left: calc(34% - 0.6rem); top: calc(100% - 0.1rem); width: 4rem; height: 3.8rem; }
   .loading-bar { left: 50%; width: min(80vw, 36rem); margin-left: calc(min(80vw, 36rem) / -2); bottom: calc(var(--bottom) + 3rem); }
   .btn.start { left: 0; right: 0; width: min(100vw - 2 * var(--gap), 44rem); margin: 0 auto; }
   #sorry { left: var(--left); right: var(--right); margin: 0 auto; }
 }
-@media (prefers-reduced-motion: reduce) { .bubble > span, .arm { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bubble > span, .dash { animation: none; } }

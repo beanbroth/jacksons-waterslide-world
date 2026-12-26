@@ -23,7 +23,7 @@ export function iconButton(className, name, label, act) {
 // Drawn by tools/art.mjs
 export function logo() {
   const element = el('img', 'logo in-pop');
-  Object.assign(element, { src: 'art/logo.webp', alt: "Jackson's Waterslide World", width: 1080, height: 701, draggable: false });
+  Object.assign(element, { src: 'art/logo.webp', alt: "Jackson's Waterslide World", width: 1080, height: 683, draggable: false });
   return element;
 }
 

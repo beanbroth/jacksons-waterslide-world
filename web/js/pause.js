@@ -2,15 +2,14 @@ import { play } from './audio.js';
 import { app } from './bridge.js';
 import { button, el } from './dom.js';
 import { icon } from './icons.js';
-import { lights } from './lights.js';
 import { level, pop, push, race, show } from './flow.js';
 import { cover } from './wipe.js';
 
 export function pause() {
   const act = then => () => { play('click'); then(); };
-  const main = button('menu primary snowy', act(pop), icon('play'), 'RESUME');
+  const main = button('menu primary', act(pop), icon('play'), 'RESUME');
   main.dataset.main = '';
-  const root = el('section', 'screen shade middle', lights(),
+  const root = el('section', 'screen shade middle',
     el('div', 'pause-column',
       el('h2', 'huge in-pop', 'PAUSED'),
       el('div', 'buttons', main,

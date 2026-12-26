@@ -6,7 +6,6 @@ import { enter, kick, refuse, wake } from './feel.js';
 import { fly, middle } from './flight.js';
 import { level, push, race, show, where } from './flow.js';
 import { icon } from './icons.js';
-import { lights } from './lights.js';
 import { easier, harder, problem } from './maths.js';
 import { keep, save } from './save.js';
 import { BLUE, GREEN, ORANGE, PINK, RED, YELLOW } from './sticker.js';
@@ -42,14 +41,14 @@ export function results(air) {
   });
   answers[0].dataset.main = '';
   const go = act => () => { play('click'); cover(act); };
-  const next = button('play primary snowy', go(() => race(level() + 1)), 'NEXT SLIDE');
+  const next = button('play primary', go(() => race(level() + 1)), 'NEXT SLIDE');
   next.dataset.main = '';
   const after = el('div', 'after', next,
     el('div', 'row pair', button('menu', go(() => race(level())), icon('restart'), 'REPLAY'), button('menu', go(() => show('title')), icon('home'), 'HOME')));
   const quiz = el('div', 'quiz', heading, sumText, dots, el('div', 'lower', el('div', 'answers', ...answers), el('div', 'said', word, why, after)));
-  const work = el('div', 'panel work snowy', quiz);
-  const root = el('section', 'screen wash results', lights(),
-    el('div', 'board', el('div', 'side', banner, el('div', 'panel tallies snowy in-bottom', ...rows)), work),
+  const work = el('div', 'panel work', quiz);
+  const root = el('section', 'screen wash results',
+    el('div', 'board', el('div', 'side', banner, el('div', 'panel tallies in-bottom', ...rows)), work),
     el('div', 'purse', el('div', 'chip in-top', star(), el('span'))));
   const bank = root.querySelector('.purse .chip'), banked = bank.lastChild;
 

@@ -2,7 +2,6 @@ use super::models::{KINDS, Kind, Pair, shape};
 use crate::core::{Rgb, color::WHITE, ramp, wave};
 use crate::render::{Queue, View};
 use glam::{Affine3A, Quat, Vec3};
-use std::f32::consts::TAU;
 
 // Things are drawn out to this many times their own size, and grow into view over the last stretch
 const SIGHT: f32 = 36.0;
@@ -13,8 +12,6 @@ const PLAIN: f32 = 115.0;
 const PLAIN_SIZE: f32 = 12.0;
 // Cosine of the widest angle from the middle of the view that can be on screen. The renderer culls to the exact view
 const EDGE: f32 = 0.3;
-
-const SLEIGH_RING: f32 = 46.0;
 
 // Anything standing, floating or flying round the slide. How it moves comes from its kind and the clock
 #[derive(Clone, Copy)]
@@ -65,13 +62,6 @@ impl Thing {
                 let rock = Quat::from_rotation_z(0.09 * sway(pace)) * Quat::from_rotation_x(0.07 * sway(pace * 0.77));
                 let swing = Quat::from_rotation_y(self.yaw + 0.25 * sway(0.05));
                 push(queue, self.kind, self.turned(0.12 * scale * sway(pace * 0.9), rock * swing, scale));
-            }
-            Kind::Sleigh => {
-                let turn = self.yaw + t * 0.16;
-                let (s, c) = turn.sin_cos();
-                let at = self.pos + Vec3::new(s * SLEIGH_RING, 3.0 * sway(0.12), c * SLEIGH_RING);
-                let heading = Quat::from_rotation_y(turn + TAU * 0.25) * Quat::from_rotation_z(-0.22) * Quat::from_rotation_x(0.12 * sway(0.4));
-                push(queue, self.kind, Affine3A::from_scale_rotation_translation(Vec3::splat(scale), heading, at));
             }
             Kind::COUNT => {}
         }
