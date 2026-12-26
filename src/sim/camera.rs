@@ -38,6 +38,8 @@ const POOL_CLEAR: f32 = 12.0;
 const FALL_BACK: f32 = 3.8;
 const FALL_HIGH: f32 = 6.2;
 const FALL_LOOK: f32 = 3.0;
+// Metres it stays off the rider, whom it swings past on the way to the restaurant
+const FALL_NEAR: f32 = 4.5;
 // Metres it stays off the rock
 const FALL_CLEAR: f32 = 1.1;
 // At the bottom, metres back from the middle of the cave and up off its floor, on a wide screen and on a narrow one. It
@@ -48,8 +50,8 @@ const CAVE_LOOK: Vec3 = Vec3::new(0.0, 2.9, -5.0);
 const CAVE_DRIFT: f32 = 1.4;
 // It starts its swing there this many metres above the floor and has it done by the second. The eye hurries, and the look
 // more, or it would stare at bare floor
-const SWING: [f32; 2] = [26.0, 6.0];
-const HURRY: [f32; 2] = [1.2, 2.4];
+const SWING: [f32; 2] = [11.0, 0.0];
+const HURRY: [f32; 2] = [1.4, 2.4];
 // Down there the rider is never further from the middle of the view than this share of the way to its edge
 const SIGHT: f32 = 0.72;
 // From this far off the eye eases into an arch's opening: metres above the slide's floor, and a share of half its width
@@ -277,7 +279,10 @@ impl Camera {
         from.y = from.y.max(3.2 * front);
         let eye = self.anchor.value + from + Vec3::Y * thump;
         let eye = match &course.hole {
-            Some(hole) if rider.mode.past() => hole.inside(eye, FALL_CLEAR),
+            Some(hole) if rider.mode.past() => {
+                let off = hole.inside(eye, FALL_CLEAR) - rider.pos;
+                hole.inside(rider.pos + off.normalize_or(Vec3::Y) * off.length().max(FALL_NEAR), FALL_CLEAR)
+            }
             _ => eye,
         };
         let look = (around * self.look.value).lerp((-from).normalize_or(ahead), front);
