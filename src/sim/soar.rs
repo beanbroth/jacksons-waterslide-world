@@ -23,6 +23,8 @@ const CORRAL: f32 = 6.0;
 const SWOOP: Tune = Tune::new(1.2, 0.75);
 // Metres either side over which bumps are flown level
 const LEVEL: f32 = 12.0;
+// Metres before a loop where it slows down for it
+const ROUND_IN: f32 = 45.0;
 // The most that takes off its height over a crest
 const SAG: f32 = 0.6;
 // Metres into the next lane where the way over a gap ends, and metres short of a gap where it is too late to come down
@@ -71,7 +73,8 @@ fn line(course: &Course, spot: Spot) -> Vec3 {
     let near = LEVEL.min(spot.s).min(lane.len() - spot.s).max(0.0);
     let f = lane.frame(spot.s);
     let height = (lane.frame(spot.s - near).pos.y + f.pos.y + lane.frame(spot.s + near).pos.y) / 3.0;
-    f.pos.with_y(height.max(f.pos.y - SAG)) + f.up * HIGH
+    let level = f.pos.with_y(height.max(f.pos.y - SAG));
+    level.lerp(f.pos, course.looping(spot.lane, spot.s)) + f.up * HIGH
 }
 
 impl Gap {
@@ -139,13 +142,14 @@ impl Rider {
         let Some(mut wings) = self.wings else { return self.mode = Mode::Slide };
         let lane = &course.lanes[self.spot.lane];
         let room = lane.len() - self.spot.s;
-        // It never starts to come down over a gap, or near a ramp or a fork
-        let held = wings.gap.is_some() || room < TOO_LATE && (lane.jump && !lane.exits.is_empty() || lane.exits.len() > 1);
+        // It never starts to come down over a gap, in a loop, or near a ramp or a fork
+        let looped = course.loops.iter().any(|l| l.lane == self.spot.lane && (l.from - ROUND_IN..l.to()).contains(&self.spot.s));
+        let held = wings.gap.is_some() || looped || room < TOO_LATE && (lane.jump && !lane.exits.is_empty() || lane.exits.len() > 1);
         let least = if held && wings.left >= SINK { SINK } else { 0.0 };
         wings.left = (wings.left - dt).max(least);
         self.soar = (wings.left / SECONDS).max(0.01);
         let ending = lane.exits.is_empty() && room < TOO_LATE;
-        let pace = if ending || wings.left < SINK { EASED } else { FAST };
+        let pace = if ending || looped || wings.left < SINK { EASED } else { FAST };
         self.speed = wings.pace.step(pace * CRUISE, PACE, dt);
         self.wet = 0.0;
         let f = lane.frame(self.spot.s);
@@ -187,7 +191,8 @@ impl Rider {
         self.vel = (self.pos - before) / dt;
         self.bend = (along - self.along).dot(right) / (self.speed * dt).max(0.01);
         (self.along, self.across, self.ground) = (along, right, ground);
-        self.up = (Vec3::Y + right * (self.bend * BANK).clamp(-MOST_BANK, MOST_BANK)).normalize().lerp(under.up, down);
+        let sky = Vec3::Y.lerp(f.up, course.looping(self.spot.lane, self.spot.s));
+        self.up = (sky + right * (self.bend * BANK).clamp(-MOST_BANK, MOST_BANK)).normalize_or(f.up).lerp(under.up, down);
         self.wings = Some(wings);
         if wings.left <= 0.0 {
             self.fold();

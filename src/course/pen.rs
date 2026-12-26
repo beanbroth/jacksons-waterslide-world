@@ -1,6 +1,8 @@
-use super::{Frame, STEP};
+use super::{Frame, STEP, loops};
 use crate::core::{mix, ramp};
 use glam::Vec3;
+use std::f32::consts::TAU;
+use std::iter::repeat;
 
 pub const RADIUS: f32 = 3.4;
 // Metres either side that a change of turn or pitch is spread over by each of the three smoothing passes
@@ -20,8 +22,9 @@ pub fn heading(yaw: f32) -> Vec3 {
 }
 
 pub fn slice(pos: Vec3, yaw: f32, pitch: f32, bank: f32, flat: f32) -> Frame {
-    let tangent = heading(yaw) * pitch.cos() + Vec3::Y * pitch.sin();
-    let level = tangent.cross(Vec3::Y).normalize();
+    let ahead = heading(yaw);
+    let tangent = ahead * pitch.cos() + Vec3::Y * pitch.sin();
+    let level = ahead.cross(Vec3::Y);
     let up = level.cross(tangent);
     let right = level * bank.cos() - up * bank.sin();
     Frame { pos, tangent, up: right.cross(tangent), right, flat, radius: RADIUS, lanes: 1, ridge: 0.0 }
@@ -50,6 +53,8 @@ pub struct Draft {
     pub flat: Vec<f32>,
     ridge: Vec<f32>,
     lanes: u8,
+    // Where loops start, and the side each steps to
+    pub loops: Vec<(usize, f32)>,
 }
 
 impl Draft {
@@ -62,6 +67,11 @@ impl Draft {
             self.turn.push(turn);
             self.pitch.push(pitch);
         }
+    }
+
+    pub fn circle(&mut self, side: f32, pitch: f32) {
+        self.loops.push((self.len(), side));
+        self.run(loops::LONG as f32, 0.0, pitch);
     }
 
     pub fn soften(&mut self, flat: f32) {
@@ -116,15 +126,22 @@ pub struct Pen {
 
 impl Pen {
     pub fn walk(&mut self, draft: &Draft) -> Vec<Frame> {
-        let mut frames = Vec::with_capacity(draft.len());
+        let mut frames: Vec<Frame> = Vec::with_capacity(draft.len());
+        let mut arcs = vec![[0.0; 2]; draft.len()];
+        for &(from, side) in &draft.loops {
+            let round = loops::shape(side).into_iter().chain(repeat([TAU, 0.0]));
+            arcs[from..].iter_mut().zip(round).for_each(|(arc, [over, aside])| *arc = [arc[0] + over, arc[1] + aside]);
+        }
         for i in 0..draft.len() {
             if i > 0 {
                 let turn = (draft.turn[i - 1] + draft.turn[i]) * 0.5 * STEP;
                 let pitch = (draft.pitch[i - 1] + draft.pitch[i]) * 0.5;
-                self.pos += slice(self.pos, self.yaw + turn * 0.5, pitch, 0.0, 0.0).tangent * STEP;
+                let [over, aside] = [0, 1].map(|k| (arcs[i - 1][k] + arcs[i][k]) * 0.5);
+                self.pos += slice(self.pos, self.yaw + turn * 0.5, pitch + over, 0.0, 0.0).aside(aside).tangent * STEP;
                 self.yaw += turn;
             }
-            let frame = slice(self.pos, self.yaw, draft.pitch[i], lean(draft.turn[i]), draft.flat[i]);
+            let [over, aside] = arcs[i];
+            let frame = slice(self.pos, self.yaw, draft.pitch[i] + over, lean(draft.turn[i]), draft.flat[i]).aside(aside);
             frames.push(Frame { lanes: if draft.ridge[i] > 0.0 { draft.lanes } else { 1 }, ridge: draft.ridge[i], ..frame });
         }
         frames

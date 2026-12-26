@@ -10,6 +10,8 @@ use glam::Vec3;
 use std::f32::consts::PI;
 
 const CHUNK: usize = 40;
+// Metres from either end of a loop to where it bends the most at its foot
+const FOOT: f32 = 16.0;
 // Rows are at most this far apart, in metres, and nearer where the slide turns, twists or changes shape
 const LONGEST_ROW: usize = 4;
 const TURN_EACH_ROW: f32 = 0.055;
@@ -55,6 +57,8 @@ fn shifts(course: &Course) -> Vec<f32> {
 }
 
 pub struct Slide<'a> {
+    course: &'a Course,
+    index: usize,
     pub lane: &'a Lane,
     pub shift: f32,
     // Nothing leads into its start
@@ -81,7 +85,13 @@ impl<'a> Slide<'a> {
         });
         let rejoins = !lane.jump && lane.flavor != Flavor::Trunk;
         let joins = lane.exits.first().filter(|_| rejoins).map_or([false; 2], |e| beside(&course.lanes[e.lane].frames[0], -e.offset));
-        Self { lane, shift, open: from.is_none(), forks, joins }
+        Self { course, index, lane, shift, open: from.is_none(), forks, joins }
+    }
+
+    // Where loops take the water up and let it down again
+    pub fn feet(&self) -> impl Iterator<Item = f32> + '_ {
+        let own = self.course.loops.iter().filter(|l| l.lane == self.index);
+        own.flat_map(|l| [l.from + FOOT, l.to() - FOOT])
     }
 
     fn rims(&self, s: f32) -> Rims {

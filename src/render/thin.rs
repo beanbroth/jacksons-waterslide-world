@@ -67,7 +67,7 @@ mod tests {
                 let left = area(&chunk.far) / area(&chunk.indices);
                 assert!((0.85..1.1).contains(&left), "level {level}: {left} of the surface is left");
             }
-            assert!(few * 2 < full);
+            assert!(few * 9 < full * 5);
         }
     }
 }

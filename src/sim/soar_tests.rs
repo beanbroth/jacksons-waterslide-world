@@ -29,7 +29,8 @@ fn flight(course: &Course, axis: f32, aspect: f32, now: impl Fn(&Rider) -> bool)
         (time, gone) = (time + SUBSTEP, gone + rider.pos.distance(last));
         let at = camera.follow(course, &rider, aspect, 0.0, &Default::default(), SUBSTEP).eye;
         let what = format!("level {} at {aspect} from {from:?}, {:?}", course.level, rider.spot);
-        assert!(at.distance(rider.pos) < 23.0, "{what}: the eye is {:.1} m away", at.distance(rider.pos));
+        let most = if course.loops.iter().any(|l| l.keeps(rider.spot.lane, rider.spot.s)) { 42.0 } else { 23.0 };
+        assert!(at.distance(rider.pos) < most, "{what}: the eye is {:.1} m away", at.distance(rider.pos));
         let moved = eye.map_or(0.0, |e: glam::Vec3| e.distance(at));
         assert!(moved < 90.0 * SUBSTEP, "{what}: the eye moved {:.1} m/s", moved / SUBSTEP);
         eye = Some(at);
@@ -62,8 +63,8 @@ fn wings_carry_riders_fast_from_anywhere() {
                 // The end of the slide may cut it short
                 let whole = room > 360.0;
                 let least = if whole { 5.9 } else { 2.0 };
-                assert!((least..9.5).contains(&time), "level {} rule {i}: flew for {time:.1} s", course.level);
-                assert!((1.2..2.2).contains(&cruise) && (!whole || cruise > 1.6), "level {} rule {i}: {cruise:.2} of cruise", course.level);
+                assert!((least..if course.loops.is_empty() { 9.5 } else { 11.5 }).contains(&time), "level {} rule {i}: flew for {time:.1} s", course.level);
+                assert!((1.2..2.2).contains(&cruise) && (!whole || cruise > if course.loops.is_empty() { 1.6 } else { 1.2 }), "level {} rule {i}: {cruise:.2} of cruise", course.level);
             }
         }
     }

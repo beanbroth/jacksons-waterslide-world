@@ -60,13 +60,13 @@ fn forked() -> Course {
     .collect();
     let boosts = vec![Spot { lane: 1, s: 40.0, x: 0.0 }];
     let pool = Vec3::new(foot.x, 0.0, foot.z - 30.0);
-    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, hole: None, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] };
+    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, hole: None, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![], loops: vec![] };
     pour(&mut course);
     course
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Hand {
+pub enum Hand {
     Still,
     Left,
     Right,
@@ -74,7 +74,15 @@ enum Hand {
     Finger,
 }
 
-const HANDS: [Hand; 5] = [Hand::Still, Hand::Left, Hand::Right, Hand::Wild, Hand::Finger];
+pub const HANDS: [Hand; 5] = [Hand::Still, Hand::Left, Hand::Right, Hand::Wild, Hand::Finger];
+
+impl Hand {
+    // What it does next
+    pub fn input(self, rng: &mut Rng, dt: f32) -> Input {
+        let axis = [0.0, -1.0, 1.0, rng.below(3) as f32 - 1.0, 0.0][self as usize];
+        Input { axis, drag: if matches!(self, Hand::Finger) { rng.signed() * 25.0 * dt } else { 0.0 } }
+    }
+}
 
 // Seconds to the pool. Fails on any jump the rider's speed does not explain
 // `wings` are put on again whenever they can be, at any moment
@@ -100,8 +108,7 @@ fn run(course: &Course, hand: Hand, fps: f32, wings: bool) -> f32 {
         turn -= dt;
         if turn <= 0.0 {
             turn = rng.range(0.1, 0.8);
-            input.axis = [0.0, -1.0, 1.0, rng.below(3) as f32 - 1.0, 0.0][hand as usize];
-            input.drag = if matches!(hand, Hand::Finger) { rng.signed() * 25.0 * dt } else { 0.0 };
+            input = hand.input(&mut rng, dt);
         }
         let (pos, vel, mode) = (rider.pos, rider.vel, rider.mode);
         rider.step(course, input, dt, &mut fx);
@@ -341,7 +348,8 @@ fn the_camera_ducks_under_arches() {
                 rider.step(&course, Input { axis, drag: 0.0 }, SUBSTEP, &mut fx);
                 let eye = camera.follow(&course, &rider, aspect, 0.0, &Default::default(), SUBSTEP).eye;
                 let what = format!("level {} at {aspect}, {:?} {:?}", course.level, rider.spot, rider.mode);
-                assert!(eye.distance(rider.pos) < 21.0, "{what}: the eye is {:.1} m away", eye.distance(rider.pos));
+                let most = if course.loops.iter().any(|l| l.keeps(rider.spot.lane, rider.spot.s)) { 42.0 } else { 21.0 };
+                assert!(eye.distance(rider.pos) < most, "{what}: the eye is {:.1} m away", eye.distance(rider.pos));
                 let Some(last) = last.replace(eye) else { continue };
                 assert!(eye.distance(last) < 70.0 * SUBSTEP, "{what}: the eye jumped {:.2} m", eye.distance(last));
                 for (_, f) in super::camera::arches(&course) {

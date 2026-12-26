@@ -1,5 +1,6 @@
 use super::flight::{self, Flight};
 use super::fork;
+use super::loops::{LONG, Loop, RUN_OUT};
 use super::pen::{Draft, Pen, RAMP, heading};
 use super::{Course, Ending, Exit, Flavor, Frame, Hole, Lane, STEP, scatter, stream};
 use crate::core::Rng;
@@ -18,6 +19,17 @@ const LANDING_RUN: f32 = 42.0;
 const JOIN_RUN: f32 = 40.0;
 const START_RUN: f32 = 52.0;
 const SPIRAL_ROOM: f32 = 215.0;
+// The first level has a loop, then this share of them, and from TWINS on some have two in a row. LOOP_ROOM is for the
+// straights round them, BETWEEN for the one between two
+const LOOPS: f32 = 0.42;
+// Picked so that they are spread evenly over the levels
+const LOOP_SEED: u64 = 26143 << 8;
+const TWINS: u32 = 7;
+const TWIN: f32 = 0.4;
+const LOOP_ROOM: f32 = 92.0;
+const BETWEEN: f32 = 16.0;
+// Least metres of other moves a level with loops has
+const LEAST_MOVES: f32 = 250.0;
 const SHORTEST: f32 = 1400.0;
 const LONGER_EACH_LEVEL: f32 = 13.0;
 const GROWS_UNTIL: u32 = 30;
@@ -30,6 +42,8 @@ const BESIDE: f32 = 4.0;
 // Course metres nearer than this are neighbours, not another pass
 const NEIGHBOUR: f32 = 60.0;
 const POOL_REACH: f32 = 30.0;
+// Half the width kept free for the camera beside a loop
+const VIEW_HALF: f32 = 6.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Move {
@@ -88,6 +102,7 @@ struct Level {
     forks: Vec<usize>,
     moves: f32,
     spiral: bool,
+    loops: usize,
 }
 
 impl Level {
@@ -114,8 +129,19 @@ impl Level {
         }
         let count = forks.iter().filter(|&&f| f > 0).count();
         let moves = target - fixed(jumps, count);
-        Self { jumps, forks, moves, spiral: moves > 480.0 && rng.chance(0.65) }
+        let mut own = Rng::new(level as u64 ^ LOOP_SEED);
+        let wanted = level == 1 || own.chance(LOOPS);
+        let twins = level >= TWINS && own.chance(TWIN);
+        let room = |loops: usize| moves - loop_room(loops) > LEAST_MOVES;
+        let loops = if !wanted { 0 } else if twins && room(2) { 2 } else { room(1) as usize };
+        let moves = moves - loop_room(loops);
+        Self { jumps, forks, moves, spiral: moves > 480.0 && rng.chance(0.65), loops }
     }
+}
+
+// Metres of slide that loops in a row take, with the straights they need
+fn loop_room(loops: usize) -> f32 {
+    if loops == 0 { 0.0 } else { LOOP_ROOM + loops as f32 * (LONG as f32 + BETWEEN) - BETWEEN }
 }
 
 struct Space {
@@ -134,8 +160,12 @@ struct Layout {
     // Metres of moves for each part between jumps and forks, last first, and what earlier parts left over
     shares: Vec<f32>,
     room: f32,
-    // The part with the spiral, counted from the last
+    // The parts with the spiral and with the loops, counted from the last, and how many loops
     spiral: Option<usize>,
+    looped: Option<usize>,
+    in_a_row: usize,
+    // The lane and the frame each loop starts at
+    loops: Vec<(usize, usize)>,
 }
 
 impl Layout {
@@ -143,20 +173,36 @@ impl Layout {
         let mut rng = Rng::new(level as u64 + (salt << 32));
         let side = if rng.chance(0.5) { 1.0 } else { -1.0 };
         let pen = Pen { pos: Vec3::ZERO, yaw: 0.0 };
-        let mut layout =
-            Self { rng, pen, lanes: Vec::new(), distance: 0.0, deck: Vec::new(), side, shares: Vec::new(), room: 0.0, spiral: None };
+        let mut layout = Self {
+            rng,
+            pen,
+            lanes: Vec::new(),
+            distance: 0.0,
+            deck: Vec::new(),
+            side,
+            shares: Vec::new(),
+            room: 0.0,
+            spiral: None,
+            looped: None,
+            in_a_row: 0,
+            loops: Vec::new(),
+        };
         let plan = Level::new(level, &mut layout.rng);
-        layout.build(plan);
+        layout.build(level, plan);
         layout
     }
 
-    fn build(&mut self, plan: Level) {
+    fn build(&mut self, level: u32, plan: Level) {
         let count = plan.forks.iter().map(|&f| if f > 0 { 2 } else { 1 }).sum();
         self.shares.extend((0..count).map(|_| self.rng.range(0.6, 1.4)));
         let whole: f32 = self.shares.iter().sum();
         let room = plan.moves - if plan.spiral { SPIRAL_ROOM } else { 0.0 };
         self.shares.iter_mut().for_each(|s| *s *= room / whole);
         self.spiral = plan.spiral.then(|| self.rng.below(count));
+        // Never in the last part, and in the first level right after the first jump
+        let after_jump = count - if plan.forks[0] > 0 { 3 } else { 2 };
+        self.in_a_row = plan.loops;
+        self.looped = (plan.loops > 0).then(|| if level == 1 { after_jump } else { 1 + self.rng.below(count - 1) });
 
         for (stretch, &fork) in plan.forks.iter().enumerate() {
             let mut draft = Draft::default();
@@ -219,6 +265,17 @@ impl Layout {
             let pieces = Move::Spiral.pieces(self.side, &mut self.rng);
             lay(self, draft, pieces);
         }
+        if self.looped == Some(self.shares.len()) {
+            let side = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
+            draft.run(16.0, 0.0, CRUISE);
+            draft.run(34.0, 0.0, -0.36);
+            draft.run(16.0, 0.0, CRUISE);
+            for i in 0..self.in_a_row {
+                draft.run(if i > 0 { BETWEEN } else { 0.0 }, 0.0, CRUISE);
+                draft.circle(side, CRUISE);
+            }
+            draft.run(RUN_OUT, 0.0, CRUISE);
+        }
         for _ in 0..12 {
             if self.room < 45.0 {
                 break;
@@ -248,6 +305,7 @@ impl Layout {
         let exits = if leads { vec![Exit { lane: next, offset: 0.0 }] } else { Vec::new() };
         let jump = frames[frames.len() - 1].tangent.y > 0.0;
         let lane = Lane { frames, stream: Vec::new(), exits, flavor: Flavor::Trunk, start: self.distance, scale: 1.0, jump };
+        self.loops.extend(draft.loops.iter().map(|l| (self.lanes.len(), l.0)));
         self.distance += lane.len();
         self.lanes.push(lane);
     }
@@ -298,13 +356,23 @@ impl Layout {
             }
         }
         spaces.push(Space { pos: pool, half: POOL_REACH, at: self.distance + NEIGHBOUR });
+        let loops = self.loops();
+        for l in &loops {
+            let at = self.lanes[l.lane].start + l.from + LONG as f32 * 0.5;
+            spaces.extend(l.view().map(|pos| Space { pos, half: VIEW_HALF, at }));
+        }
+        let own = |at: f32| loops.iter().position(|l| (at - self.lanes[l.lane].start - l.from - LONG as f32 * 0.5).abs() < LONG as f32);
         spaces.iter().enumerate().all(|(i, a)| {
             spaces[..i].iter().all(|b| {
                 let near = a.half + b.half + BESIDE;
                 let (over, plan) = ((a.pos.y - b.pos.y).abs(), (a.pos - b.pos).with_y(0.0).length_squared());
-                over > CLEARANCE || plan > near * near || (a.at - b.at).abs() < NEIGHBOUR
+                over > CLEARANCE || plan > near * near || (a.at - b.at).abs() < NEIGHBOUR || own(a.at).is_some() && own(a.at) == own(b.at)
             })
         })
+    }
+
+    fn loops(&self) -> Vec<Loop> {
+        self.loops.iter().map(|&(lane, from)| Loop::new(&self.lanes, lane, from)).collect()
     }
 }
 
@@ -318,6 +386,7 @@ pub fn generate(level: u32) -> Course {
             break (layout, pool);
         }
     };
+    let loops = layout.loops();
     let ahead = layout.lanes.last().and_then(|l| l.frames.last()).map_or(Vec3::NEG_Z, |f| (pool - f.pos).with_y(0.0).normalize_or(Vec3::NEG_Z));
     let hole = level.is_multiple_of(2).then(|| Hole::dig(level, pool, ahead));
     let mut course = Course {
@@ -332,6 +401,7 @@ pub fn generate(level: u32) -> Course {
         props: Vec::new(),
         boosts: Vec::new(),
         leaps: Vec::new(),
+        loops,
     };
     stream::pour(&mut course);
     scatter::fill(&mut course, layout.rng);

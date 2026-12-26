@@ -1,3 +1,4 @@
+use super::round::Round;
 use super::{Mode, Rider};
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp, wave};
 use crate::course::hole::DEPTH;
@@ -60,6 +61,8 @@ const RUSH: f32 = 0.012;
 // Share the view widens by at top speed
 const WIDEN: f32 = 0.12;
 const ROLL: f32 = 0.09;
+// How much more of the height it sees a metre away from beside a loop
+const ROUND: f32 = 0.05;
 
 const ANCHOR: Tune = Tune::new(1.7, 1.0);
 const OFFSET: Tune = Tune::new(1.1, 0.95);
@@ -86,6 +89,7 @@ pub struct Camera {
     thump: Spring,
     swoop: Spring,
     orbit: f32,
+    round: Round,
     last: Vec3,
     was: Mode,
     fresh: bool,
@@ -103,6 +107,7 @@ impl Default for Camera {
             thump: Spring::default(),
             swoop: Spring::default(),
             orbit: 0.0,
+            round: Round::default(),
             last: Vec3::ZERO,
             was: Mode::Slide,
             fresh: true,
@@ -182,7 +187,10 @@ impl Camera {
         let narrow = ((1.0 - aspect) * 2.0).clamp(0.0, 1.0);
         let high = mix(HIGH, HIGHEST, narrow);
         let rush = rider.vel.length() - super::rider::CRUISE;
-        let ahead = flat(rider.along);
+        // Round a loop the rider's own way turns over, so it goes by the loop's
+        let own = course.loops.iter().find(|l| rider.spot.lane == l.lane && (l.from..l.to()).contains(&rider.spot.s));
+        let (along, bend) = own.map_or((rider.along, rider.bend), |l| (l.ahead, 0.0));
+        let ahead = flat(along);
         let level = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
 
         let moved = rider.pos - self.last;
@@ -212,10 +220,10 @@ impl Camera {
         let (offset, look) = match rider.mode {
             Mode::Slide | Mode::Rim | Mode::Soar => {
                 let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.12)) * if rider.mode == Mode::Soar { SOAR_BACK } else { 1.0 };
-                let slope = rider.along.y.clamp(-0.6, 0.1);
-                let road = level(Self::road(course, rider) - target).normalize_or(ahead);
+                let slope = along.y.clamp(-0.6, 0.1);
+                let road = if own.is_some() { ahead } else { level(Self::road(course, rider) - target).normalize_or(ahead) };
                 // Back along the bend, not straight back over its rim
-                let inside = level(rider.along.cross(Vec3::Y)) * rider.bend.clamp(-0.03, 0.03) * far * far * 0.5;
+                let inside = level(along.cross(Vec3::Y)) * bend.clamp(-0.03, 0.03) * far * far * 0.5;
                 let offset = (ahead + Vec3::Y * slope).normalize() * -far + Vec3::Y * far * high + inside;
                 let look = level(-offset).normalize_or(ahead).lerp(road, mix(GLANCE, GLANCE_NARROW, narrow)).normalize_or(ahead);
                 (offset, look + Vec3::Y * (slope * 0.8 - tall * HORIZON))
@@ -267,7 +275,7 @@ impl Camera {
         self.was = rider.mode;
         let thump = self.thump.step(0.0, THUMP, dt);
         let tall = self.fov.step(tall * (1.0 + WIDEN * shake.rush()), ZOOM, dt);
-        let turn = (rider.bend * rider.speed * rider.speed * 0.005).clamp(-ROLL, ROLL);
+        let turn = (bend * rider.speed * rider.speed * 0.005).clamp(-ROLL, ROLL);
         let roll = self.roll.step(turn, TILT, dt);
 
         let round = self.swoop.step(0.0, SWOOP, dt);
@@ -293,9 +301,17 @@ impl Camera {
             look
         };
 
-        let fov = 2.0 * tall.atan();
         self.span = 2.0 * from.length() * tall * aspect.min(1.0);
-        let mut view = aim(eye, eye + look, fov, rider.pos + ahead * 10.0, time, shake);
+        let focus = rider.pos + ahead * 10.0;
+        let (eye, look, tall, focus) = match self.round.follow(course, rider, shake.off, dt) {
+            Some(sight) => {
+                let (eye, to) = (eye.lerp(sight.eye, sight.share), (sight.target - sight.eye).normalize_or(ahead));
+                (eye, look.lerp(to, sight.share), tall + ROUND * sight.share, focus.lerp(sight.middle, sight.share))
+            }
+            None => (eye, look, tall, focus),
+        };
+        let fov = 2.0 * tall.atan();
+        let mut view = aim(eye, eye + look, fov, focus, time, shake);
         view.up = Quat::from_axis_angle((view.target - view.eye).normalize_or(Vec3::NEG_Z), roll) * view.up;
         view
     }

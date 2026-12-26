@@ -48,7 +48,11 @@ fn passes_keep_clear_of_each_other() {
         for (i, a) in slices.iter().enumerate() {
             for b in &slices[..i] {
                 let plan = (a.0 - b.0).with_y(0.0).length();
-                if (a.4 - b.4).abs() < 60.0 || plan > a.1 + b.1 {
+                let same = course.loops.iter().any(|l| {
+                    let middle = course.lanes[l.lane].start + (l.from + l.to()) * 0.5;
+                    [a.4, b.4].iter().all(|at| (at - middle).abs() < 88.0)
+                });
+                if (a.4 - b.4).abs() < 60.0 || plan > a.1 + b.1 || same {
                     continue;
                 }
                 let between = (a.2 - b.3).max(b.2 - a.3);
@@ -91,12 +95,14 @@ fn bends_are_smooth_and_wide() {
     for level in LEVELS {
         let course = generate(level);
         for (n, lane) in course.lanes.iter().enumerate() {
+            let looped = |i: usize| course.loops.iter().any(|l| l.lane == n && i as f32 > l.from - 2.0 && (i as f32) < l.to() + 1.0);
             let turns: Vec<Vec3> = lane.frames.windows(2).map(|p| (p[1].tangent - p[0].tangent) / STEP).collect();
             for (i, t) in turns.iter().enumerate() {
-                assert!(1.0 / t.length().max(1e-5) > 27.0, "level {level} lane {n} bends to {} m at {i}", 1.0 / t.length());
+                let tightest = if looped(i) { 7.5 } else { 27.0 };
+                assert!(1.0 / t.length().max(1e-5) > tightest, "level {level} lane {n} bends to {} m at {i}", 1.0 / t.length());
             }
             for (i, p) in turns.windows(2).enumerate() {
-                assert!(p[0].distance(p[1]) < 0.009, "level {level} lane {n} kinks at {i} of {} by {}", turns.len(), p[0].distance(p[1]));
+                assert!(p[0].distance(p[1]) < if looped(i) { 0.014 } else { 0.009 }, "level {level} lane {n} kinks at {i} of {} by {}", turns.len(), p[0].distance(p[1]));
             }
             for (i, p) in lane.frames.windows(2).enumerate() {
                 assert!(p[0].right.dot(p[1].right) > 0.9955, "level {level} lane {n} twists at {i}");

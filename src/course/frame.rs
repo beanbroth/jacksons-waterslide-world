@@ -70,6 +70,12 @@ impl Frame {
         (self.up - self.right * self.profile(x).1).normalize_or(self.up)
     }
 
+    // Turned to the right on its own floor, in radians
+    pub fn aside(self, angle: f32) -> Self {
+        let (sin, cos) = angle.sin_cos();
+        Self { tangent: self.tangent * cos + self.right * sin, right: self.right * cos - self.tangent * sin, ..self }
+    }
+
     pub fn mix(&self, other: &Self, t: f32) -> Self {
         let tangent = self.tangent.lerp(other.tangent, t).normalize_or(self.tangent);
         let right = self.right.lerp(other.right, t).reject_from_normalized(tangent).normalize_or(self.right);

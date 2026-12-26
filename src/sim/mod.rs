@@ -5,12 +5,15 @@ mod flight;
 mod pilot;
 mod rider;
 mod rim;
+pub mod round;
 mod soar;
 mod swivel;
 #[cfg(test)]
 mod fall_tests;
 #[cfg(test)]
 mod rim_tests;
+#[cfg(test)]
+mod round_tests;
 #[cfg(test)]
 mod row_tests;
 #[cfg(test)]
