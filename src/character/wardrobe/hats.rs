@@ -292,7 +292,7 @@ fn headphones(b: &mut Builder) {
     }).collect();
     tube(b, &band, 6);
     sides(|s| {
-        b.at(turned(0.76 * s, 0.05, 0.0, Quat::from_rotation_z(-FRAC_PI_2 * s)));
+        b.at(turned(0.8 * s, 0.05, 0.0, Quat::from_rotation_z(-FRAC_PI_2 * s)));
         let ring = Ring::oval(0.62, 0.68, 2.0, 12);
         let pad = [(-0.12, -0.16), (0.0, -0.13), (0.02, -0.05), (-0.04, 0.0)];
         let cup = [(-0.04, 0.0), (-0.01, 0.03), (-0.02, 0.15), (-0.08, 0.2), (-0.14, 0.21)];
