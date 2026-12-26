@@ -9,7 +9,9 @@ pub const NOISE_UNIT: u32 = 0;
 pub const SHADOW_UNIT: u32 = 1;
 pub const CLOUD_UNIT: u32 = 2;
 pub const LAND_UNIT: u32 = 3;
-const SAMPLERS: [(&str, u32); 4] = [("uNoise", NOISE_UNIT), ("uShadowMap", SHADOW_UNIT), ("uClouds", CLOUD_UNIT), ("uLand", LAND_UNIT)];
+pub const TILE_UNIT: u32 = 4;
+const SAMPLERS: [(&str, u32); 5] =
+    [("uNoise", NOISE_UNIT), ("uShadowMap", SHADOW_UNIT), ("uClouds", CLOUD_UNIT), ("uLand", LAND_UNIT), ("uTiles", TILE_UNIT)];
 
 pub struct Pending {
     name: &'static str,
@@ -70,11 +72,17 @@ pub fn attributes(gl: &Gl, stride: usize, divisor: u32, list: &[Attribute]) {
     }
 }
 
-pub fn texture(gl: &Gl, unit: u32, format: u32, levels: i32, width: i32, height: i32, wrap: u32) -> Option<WebGlTexture> {
+// With more than one layer it is an array
+pub fn texture(gl: &Gl, unit: u32, format: u32, levels: i32, [width, height, layers]: [i32; 3], wrap: u32) -> Option<WebGlTexture> {
     let texture = gl.create_texture();
+    let target = if layers > 1 { Gl::TEXTURE_2D_ARRAY } else { Gl::TEXTURE_2D };
     gl.active_texture(Gl::TEXTURE0 + unit);
-    gl.bind_texture(Gl::TEXTURE_2D, texture.as_ref());
-    gl.tex_storage_2d(Gl::TEXTURE_2D, levels, format, width, height);
+    gl.bind_texture(target, texture.as_ref());
+    if layers > 1 {
+        gl.tex_storage_3d(target, levels, format, width, height, layers);
+    } else {
+        gl.tex_storage_2d(target, levels, format, width, height);
+    }
     let small = if levels > 1 { Gl::LINEAR_MIPMAP_LINEAR } else { Gl::LINEAR };
     for (name, value) in [
         (Gl::TEXTURE_MIN_FILTER, small),
@@ -82,7 +90,7 @@ pub fn texture(gl: &Gl, unit: u32, format: u32, levels: i32, width: i32, height:
         (Gl::TEXTURE_WRAP_S, wrap),
         (Gl::TEXTURE_WRAP_T, wrap),
     ] {
-        gl.tex_parameteri(Gl::TEXTURE_2D, name, value as i32);
+        gl.tex_parameteri(target, name, value as i32);
     }
     texture
 }

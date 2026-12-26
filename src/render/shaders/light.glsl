@@ -1,5 +1,7 @@
 uniform mediump sampler2DShadow uShadowMap;
 uniform mediump sampler2D uNoise;
+// Greys that multiply a paint, one material a layer, see tiles.frag
+uniform mediump sampler2DArray uTiles;
 
 float shaded(highp vec3 at) {
     vec2 edge = abs(at.xy - 0.5);

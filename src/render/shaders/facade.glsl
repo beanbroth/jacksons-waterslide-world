@@ -114,10 +114,5 @@ Wall facade(vec3 wall) {
         return Wall(mix(vec3(0.03, 0.02, 0.06), vec3(1.0, 0.62, 0.08), on * shape), 0.0, on * shape);
     }
 #endif
-    highp vec2 at = vWall / vec2(1.1, 0.42);
-    at.x += 0.5 * mod(floor(at.y), 2.0);
-    highp vec2 pixel = wide / vec2(1.1, 0.42);
-    float brick = pane(fract(at), vec2(0.05, 0.1), vec2(1.0, 1.0), pixel);
-    float tone = mix(hash(floor(at)), 0.5, smoothstep(0.4, 1.0, max(pixel.x, pixel.y)));
-    return Wall(mix(wall * 1.25 + 0.03, wall * (0.86 + 0.28 * tone), brick), 0.0, 0.0);
+    return Wall(wall, 0.0, 0.0);
 }

@@ -17,7 +17,7 @@ pub struct ShadowMap {
 impl ShadowMap {
     pub fn new(gl: &Gl, size: u32) -> Self {
         let size = size.max(1) as i32;
-        let texture = texture(gl, SHADOW_UNIT, Gl::DEPTH_COMPONENT16, 1, size, size, Gl::CLAMP_TO_EDGE);
+        let texture = texture(gl, SHADOW_UNIT, Gl::DEPTH_COMPONENT16, 1, [size, size, 1], Gl::CLAMP_TO_EDGE);
         gl.tex_parameteri(Gl::TEXTURE_2D, Gl::TEXTURE_COMPARE_MODE, Gl::COMPARE_REF_TO_TEXTURE as i32);
         gl.tex_parameteri(Gl::TEXTURE_2D, Gl::TEXTURE_COMPARE_FUNC, Gl::LEQUAL as i32);
         let frame = gl.create_framebuffer();

@@ -48,7 +48,7 @@ vec3 land(vec4 map, highp float pixel, float rough, float worn) {
 
     highp vec2 slab = abs(fract(vPos.xz * 0.4) - 0.5) * 2.5;
     float joint = line(1.25 - max(slab.x, slab.y), 0.06, pixel);
-    vec3 walk = uWalk.rgb * (0.92 + 0.16 * worn) * (1.0 - 0.18 * joint);
+    vec3 walk = uWalk.rgb * (1.0 - 0.18 * joint);
     c = mix(walk, c, smoothstep(WALK - soft, WALK + soft, d));
 
     vec3 street = uStreet.rgb * (0.85 + 0.3 * rough);
@@ -67,7 +67,7 @@ vec3 land(vec4 map, highp float pixel, float rough, float worn) {
     // Streets glow and roofs go dark at night
     float night = uSunColor.w;
     float lamps = (1.0 - smoothstep(2.0, 16.0, d)) * night * (1.0 - park);
-    return c * (1.0 + lamps) + vec3(0.5, 0.26, 0.08) * lamps * 0.3;
+    return c * (1.0 + lamps) * (worn * 2.0) + vec3(0.5, 0.26, 0.08) * lamps * 0.3;
 }
 
 void main() {
@@ -83,7 +83,8 @@ void main() {
     vec3 ground = vec3(0.0);
     if (uGround.w > 0.5) {
         vec4 map = textureLod(uLand, (vPos.xz - uGround.xy) * uGround.z, 0.0);
-        float rough = textureLod(uNoise, vPos.xz * 0.013, 0.0).x, worn = textureLod(uNoise, vPos.zx * 0.11, 0.0).x;
+        float rough = textureLod(uNoise, vPos.xz * 0.013, 0.0).x;
+        float worn = texture(uTiles, vec3(vPos.xz * 0.22, map.b > 0.502 ? 6.0 : 8.0)).r;
         float shore = (map.g - 0.502) * SHORE_REACH * 2.0;
         dry = 1.0 - smoothstep(-0.4, 0.4, shore);
         if (dry > 0.0) {

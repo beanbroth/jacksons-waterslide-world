@@ -2,7 +2,7 @@ use super::kit::{Kit, rock, slab, spot, tube};
 use super::look::{glowing, shiny};
 use crate::core::{Rgb, Rng, mix};
 use crate::course::hole::{NECK, RIM, level, reach, rings};
-use crate::render::{MeshData, Paint};
+use crate::render::{MeshData, Paint, Stuff};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::TAU;
 
@@ -56,6 +56,7 @@ fn layer(depth: f32) -> Rgb {
 // The walls from the mouth to the floor of the cave, seen from inside
 pub fn walls() -> MeshData {
     let mut b = Kit::new(false);
+    b.stuff(Stuff::Stone);
     let mut rng = Rng::new(77);
     let rings: Vec<Vec<Vec3>> = rings()
         .map(|depth| {
@@ -75,6 +76,7 @@ pub fn walls() -> MeshData {
 // The rock round the mouth, from its lip out to under the ground. Tint A is the rock, B what grows on top
 pub fn rim() -> MeshData {
     let mut b = Kit::new(false);
+    b.stuff(Stuff::Stone);
     let mut rng = Rng::new(78);
     let rings: Vec<Vec<Vec3>> = LIP
         .iter()
@@ -123,6 +125,7 @@ pub fn paving() -> MeshData {
 // A boulder in tint A about a metre across, sitting on the ground
 pub fn stone() -> MeshData {
     let mut b = Kit::new(false);
+    b.stuff(Stuff::Stone);
     b.paint(Paint::A.gloss(0.05).glow(GLOW));
     rock(&mut b, Affine3A::IDENTITY, [1.0, 0.8, 1.0], 7, 2, 5);
     b.done()
@@ -169,6 +172,7 @@ pub fn lights() -> MeshData {
 // A lump of rock hanging from the roof, in tint A
 pub fn icicle() -> MeshData {
     let mut b = Kit::new(false);
+    b.stuff(Stuff::Stone);
     b.paint(Paint::A.gloss(0.05).glow(GLOW));
     let down = Affine3A::from_quat(Quat::from_rotation_x(std::f32::consts::PI));
     rock(&mut b, down, [0.7, 2.0, 0.7], 6, 3, 9);
@@ -178,7 +182,7 @@ pub fn icicle() -> MeshData {
 // An arrow board on a post by the mouth, facing +z
 pub fn notice() -> MeshData {
     let mut b = Kit::new(false);
-    let post = shiny(0x9a6a3c);
+    let post = shiny(0x9a6a3c).of(Stuff::Wood);
     b.paint(post);
     slab(&mut b, spot(0.0, 0.0, -0.1), [0.0, 0.9, 0.0], [0.18, 1.9, 0.14]);
     b.paint(shiny(0xffc62e));

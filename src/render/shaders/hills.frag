@@ -15,6 +15,7 @@ void main() {
     highp float soft = max(fwidth(vPath.a), 0.004);
     float path = smoothstep(-soft, soft, inside);
     float edge = path * (1.0 - smoothstep(0.02, 0.02 + soft * 2.0, inside));
+    float grit = 0.55 + 0.9 * texture(uTiles, vec3(vPos.xz * 0.3, 8.0)).r;
     float mottle = (broad.x - 0.5) * 0.5 + (fine.x - 0.5) * 0.35;
     vec3 ground = vColor.rgb * (1.0 + mottle * vColor.a);
     vec3 albedo = mix(ground, vPath.rgb * (1.0 + (fine.x - 0.5) * 0.12) * (1.0 - edge * 0.25), path);
@@ -30,5 +31,5 @@ void main() {
         albedo = mix(albedo, water, pond);
         n = normalize(mix(n, vec3((ripple.y - 0.5) * 0.3, 1.0, (ripple.z - 0.5) * 0.3), pond));
     }
-    color = finish(lit(albedo, n, shadow), vFog);
+    color = finish(lit(albedo * mix(grit, 1.0, pond), n, shadow), vFog);
 }

@@ -1,3 +1,4 @@
+use super::Stuff;
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, Mat3A, Vec2, Vec3};
@@ -10,7 +11,7 @@ pub struct Vertex {
     pub normal: [i8; 4],
     // Alpha is the tint slot: 0 fixed, 1 tint A, 2 tint B
     pub color: [u8; 4],
-    // Gloss, glow, how many prints it lies over, and one spare
+    // Gloss, glow, how many prints it lies over, and its `Stuff`
     pub look: [u8; 4],
 }
 
@@ -41,15 +42,17 @@ pub struct Paint {
     pub slot: Slot,
     pub gloss: f32,
     pub glow: f32,
+    // None for whatever the builder is on
+    pub stuff: Option<Stuff>,
 }
 
 impl Paint {
     pub const fn fixed(color: Rgb) -> Self {
-        Self { color, slot: Slot::Fixed, gloss: 0.35, glow: 0.0 }
+        Self { color, slot: Slot::Fixed, gloss: 0.35, glow: 0.0, stuff: None }
     }
 
-    pub const A: Self = Self { color: Rgb::hex(0xffffff), slot: Slot::A, gloss: 0.35, glow: 0.0 };
-    pub const B: Self = Self { color: Rgb::hex(0xffffff), slot: Slot::B, gloss: 0.35, glow: 0.0 };
+    pub const A: Self = Self { color: Rgb::hex(0xffffff), slot: Slot::A, gloss: 0.35, glow: 0.0, stuff: None };
+    pub const B: Self = Self { color: Rgb::hex(0xffffff), slot: Slot::B, gloss: 0.35, glow: 0.0, stuff: None };
 
     pub const fn gloss(self, gloss: f32) -> Self {
         Self { gloss, ..self }
@@ -57,6 +60,10 @@ impl Paint {
 
     pub const fn glow(self, glow: f32) -> Self {
         Self { glow, ..self }
+    }
+
+    pub const fn of(self, stuff: Stuff) -> Self {
+        Self { stuff: Some(stuff), ..self }
     }
 
     pub const fn shade(self, color: Rgb) -> Self {
@@ -72,6 +79,7 @@ pub struct Builder {
     turn: Mat3A,
     mirrored: bool,
     paint: Paint,
+    stuff: Stuff,
 }
 
 impl Default for Builder {
@@ -82,7 +90,7 @@ impl Default for Builder {
 
 impl Builder {
     pub fn new() -> Self {
-        Self { mesh: MeshData::default(), at: Affine3A::IDENTITY, turn: Mat3A::IDENTITY, mirrored: false, paint: Paint::A }
+        Self { mesh: MeshData::default(), at: Affine3A::IDENTITY, turn: Mat3A::IDENTITY, mirrored: false, paint: Paint::A, stuff: Stuff::Smooth }
     }
 
     pub fn at(&mut self, at: Affine3A) -> &mut Self {
@@ -98,6 +106,11 @@ impl Builder {
 
     pub fn paint(&mut self, paint: Paint) -> &mut Self {
         self.paint = paint;
+        self
+    }
+
+    pub fn stuff(&mut self, stuff: Stuff) -> &mut Self {
+        self.stuff = stuff;
         self
     }
 
@@ -117,7 +130,7 @@ impl Builder {
             pos: self.at.transform_point3(pos).to_array(),
             normal: pack(normal),
             color: self.paint.color.alpha(self.paint.slot as u8).0,
-            look: [(self.paint.gloss * 255.0) as u8, (self.paint.glow * 255.0) as u8, layer, 0],
+            look: [(self.paint.gloss * 255.0) as u8, (self.paint.glow * 255.0) as u8, layer, self.paint.stuff.unwrap_or(self.stuff) as u8],
         });
         (self.mesh.verts.len() - 1) as u16
     }
