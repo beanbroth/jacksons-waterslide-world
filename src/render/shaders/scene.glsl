@@ -23,6 +23,8 @@ layout(std140) uniform Scene {
     mediump vec4 uCloud;
     // w: radius, 0 for none
     highp vec4 uLagoon;
+    // w: radius, 0 for none
+    highp vec4 uHole;
     highp vec4 uRush;
     highp vec4 uSwell;
     // x: size of a shadow texel, y: filter it softly
@@ -34,3 +36,8 @@ layout(std140) uniform Scene {
     mediump vec4 uLot;
     mediump vec4 uGreen;
 };
+
+// Over the hole that some levels end in, where there is no ground or water
+bool holed(highp vec2 at) {
+    return uHole.w > 0.0 && distance(at, uHole.xz) < uHole.w;
+}

@@ -16,7 +16,7 @@ fn flight(course: &Course, axis: f32, aspect: f32, now: impl Fn(&Rider) -> bool)
     while !(now(&rider) && rider.can_soar(course)) {
         rider.step(course, input, SUBSTEP, &mut fx);
         camera.follow(course, &rider, aspect, 0.0, &Default::default(), SUBSTEP);
-        if rider.mode == Mode::Pool {
+        if rider.mode.past() {
             return None;
         }
     }
@@ -82,7 +82,7 @@ fn a_fair_rider_earns_the_wings() {
         let mut hand = Pilot::new(course.level as u64, 1.2, 1.0);
         let mut rider = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
         stars.reset(&course);
-        while stars.count < target && rider.mode != Mode::Pool {
+        while stars.count < target && !rider.mode.past() {
             let input = hand.steer(&course, &rider, &[], SUBSTEP);
             rider.step(&course, input, SUBSTEP, &mut fx);
             stars.step(rider.pos, false, SUBSTEP, &mut fx);

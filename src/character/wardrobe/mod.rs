@@ -17,6 +17,7 @@ mod pants;
 mod prints;
 mod shirts;
 mod shoes;
+mod staff;
 mod sleeves;
 #[cfg(test)]
 mod tests;
@@ -33,6 +34,7 @@ use hair::Tuck;
 use hats::Under;
 use pants::Waist;
 use shirts::Dye;
+pub use staff::Job;
 use shoes::Shaft;
 
 // Mirrored by SLOTS in web/js/wardrobe.js
@@ -196,6 +198,10 @@ impl Wardrobe {
     // One of the crowd. The same seed is always the same person
     pub fn random(&self, seed: u32) -> Outfit {
         crowd::dress(seed)
+    }
+
+    pub fn uniform(&self, job: Job, seed: u32) -> Outfit {
+        staff::dress(job, seed)
     }
 
     pub fn draw(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {

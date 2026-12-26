@@ -23,6 +23,8 @@ pub fn pack(n: Vec3) -> [i8; 4] {
 pub struct MeshData {
     pub verts: Vec<Vertex>,
     pub indices: Vec<u16>,
+    // Casts no shadow, like the walls round something that should stay light
+    pub shadeless: bool,
 }
 
 // Which of an instance's two colours paints a surface. The paint's own colour multiplies it

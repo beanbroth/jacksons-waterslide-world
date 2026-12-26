@@ -1,15 +1,22 @@
 mod beach;
+mod bumps;
+mod cavern;
 mod fan;
 mod floats;
 mod islands;
 mod kit;
 mod look;
 mod nature;
+mod pit;
 pub mod rides;
+mod script;
+mod shops;
 mod sky;
+mod treats;
 
 pub use fan::Fan;
 pub use floats::PARTY;
+pub use pit::Pit;
 
 use super::Scene;
 use crate::render::{MeshId, Meshes};

@@ -2,7 +2,7 @@ import init, { App } from '../pkg/waterslide.js';
 import { tell } from './events.js';
 
 // Mirrors Phase in src/game.rs
-export const PHASE = Object.freeze({ Count: 0, Run: 1, Pool: 2, Done: 3 });
+export const PHASE = Object.freeze({ Count: 0, Run: 1, Pool: 2, Done: 3, Fall: 4, Ground: 5 });
 // Mirrors Take in src/intro.rs
 export const TAKE = Object.freeze({ Hello: 0, Bend: 1, Jump: 2, Smash: 3, Stars: 4, Wings: 5, Ready: 6 });
 // Mirrors Hud in src/hud.rs

@@ -1,7 +1,7 @@
 use super::limb::{Limb, Trunk, chase, reach};
 use super::rig::{HINGE, PARTS, Part, Parts, Pose, STAND, STUD};
 use super::stance::{Cue, Floor, Stance, variety};
-use super::{dances, emotes, moves};
+use super::{dances, emotes, falls, moves};
 use crate::core::{Rng, Spring, SpringVec3, Tune};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 
@@ -31,6 +31,10 @@ pub enum Act {
     Trick,
     // On wings, like a superhero
     Soar,
+    // Thrown about down the hole, in a heap at the bottom, then sitting there seeing stars
+    Flop,
+    Sprawl,
+    Dizzy,
 }
 
 // What moves a character this frame. `root` is the torso's middle, facing +z, with no scale
@@ -214,6 +218,9 @@ impl Puppet {
             Act::Point => emotes::point(&cue),
             Act::Trick => moves::trick(&cue),
             Act::Soar => moves::soar(&cue),
+            Act::Flop => falls::flop(&cue),
+            Act::Sprawl => falls::sprawl(&cue),
+            Act::Dizzy => falls::dizzy(&cue),
         }
     }
 
@@ -338,9 +345,9 @@ mod tests {
     use super::super::rig::SIZE;
     use super::*;
 
-    const ACTS: [Act; 14] = [
+    const ACTS: [Act; 17] = [
         Act::Trick, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire,
-        Act::Hail, Act::Point, Act::Soar,
+        Act::Hail, Act::Point, Act::Soar, Act::Flop, Act::Sprawl, Act::Dizzy,
     ];
 
     // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step
@@ -417,7 +424,7 @@ mod tests {
     fn nothing_sinks_into_the_slide() {
         for seed in 0..12 {
             thrash(seed, 60.0, |puppet, drive| {
-                if !matches!(drive.act, Act::Belly | Act::Tumble) {
+                if !matches!(drive.act, Act::Belly | Act::Tumble | Act::Sprawl | Act::Dizzy) {
                     return;
                 }
                 for (i, part) in puppet.parts().iter().enumerate() {

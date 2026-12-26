@@ -1,6 +1,6 @@
 use super::puppet::Act;
 use super::rig::PARTS;
-use super::{dances, emotes, moves};
+use super::{dances, emotes, falls, moves};
 use crate::core::Tune;
 use glam::{Quat, Vec3};
 
@@ -133,6 +133,9 @@ pub fn variety(act: Act) -> (usize, f32, f32) {
         Act::Hail | Act::Point => (2, 9.0, 9.0),
         Act::Trick => (moves::TRICKS.len(), 9.0, 9.0),
         Act::Soar => (moves::HEROES.len(), 1.6, 2.8),
+        Act::Flop => (falls::FLOPS.len(), 0.8, 1.6),
+        Act::Sprawl => (falls::HEAPS.len(), 9.0, 9.0),
+        Act::Dizzy => (falls::WOOZIES.len(), 2.5, 4.0),
     }
 }
 

@@ -71,6 +71,7 @@ vec3 land(vec4 map, highp float pixel, float rough, float worn) {
 }
 
 void main() {
+    if (holed(vPos.xz)) discard;
     highp vec3 offset = vPos - uEye.xyz;
     highp float far = length(offset);
     vec3 look = offset / far;

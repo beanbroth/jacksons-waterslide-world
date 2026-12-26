@@ -1,3 +1,4 @@
+use super::fall::{FALL, clash};
 use super::pilot::Near;
 use super::rider::CRUISE;
 use super::{Input, Mode, Pilot, Rider};
@@ -5,7 +6,7 @@ use crate::character::{Act, Cast, Drive, Outfit, Puppet, Wardrobe};
 use crate::core::{Rgb, Rng, SpringVec3, Tune, mix, wave};
 use crate::course::{Course, Lane, Spot};
 use crate::events::Event;
-use crate::fx::Fx;
+use crate::fx::{Fx, dizzy};
 use crate::render::{Builder, MeshId, Meshes, Paint, Queue};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::TAU;
@@ -60,6 +61,13 @@ const PASS: f32 = 2.5;
 // Space each bather likes in the pool, and what they leave the player
 const ROOM: f32 = 3.2;
 const PLAYER_ROOM: f32 = 5.0;
+
+// Down the hole everyone gathers round the player: metres each likes to be over them, how hard it tries and how near is heard
+const OVER: [f32; 4] = [3.5, -4.0, 6.5, -7.0];
+const GATHER: f32 = 1.3;
+const SLOWEST_FALL: f32 = 9.0;
+const FASTEST_FALL: f32 = 24.0;
+const HEARD: f32 = 16.0;
 
 const PUPPETS_FAR: f32 = 120.0;
 const FAR: f32 = 160.0;
@@ -247,10 +255,11 @@ impl Crowd {
             (o.down, o.rest) = (o.down - dt, o.rest - dt);
             o.rider.pace = o.pace(course, player, at, self.clock, self.form);
             let input = if o.down > 0.0 { Input::default() } else { o.pilot.steer(course, &o.rider, &self.near, dt) };
+            o.gather(player);
             o.rider.step(course, input, dt, fx);
         }
         self.meet(player, dt, fx);
-        self.push_apart(dt);
+        self.push_apart(dt, fx);
         self.rank(course, player);
     }
 
@@ -313,7 +322,11 @@ impl Crowd {
                 // The view circles the player, so the others keep their distance
                 r.shove(off.normalize_or(Vec3::X) * 8.0 * (1.0 - off.length() / PLAYER_ROOM).max(0.0) * dt);
             }
-            if off.length_squared() > 36.0 || player.mode == Mode::Pool {
+            if clash(player, r, fx) > 0.4 {
+                fx.ouch(player.pos + off * 0.5, player.vel, 0.5);
+                fx.say(Event::Bump, player.pos, 0.6, 0.0, 0.0);
+            }
+            if off.length_squared() > 36.0 || player.mode.past() {
                 o.ahead = off.dot(player.along) > 0.0;
                 continue;
             }
@@ -362,11 +375,12 @@ impl Crowd {
         }
     }
 
-    fn push_apart(&mut self, dt: f32) {
+    fn push_apart(&mut self, dt: f32, fx: &mut Fx) {
         for i in 1..self.others.len() {
             let (before, rest) = self.others.split_at_mut(i);
             let Some(a) = rest.first_mut().filter(|a| !a.parked) else { continue };
             for b in before.iter_mut().filter(|b| !b.parked) {
+                clash(&mut a.rider, &mut b.rider, fx);
                 let off = a.rider.pos - b.rider.pos;
                 let bathing = a.rider.mode == Mode::Pool && b.rider.mode == Mode::Pool;
                 let reach = if bathing { ROOM } else if a.role == Role::Ring || b.role == Role::Ring { 2.0 } else { 1.6 };
@@ -382,7 +396,7 @@ impl Crowd {
     }
 
     fn rank(&mut self, course: &Course, player: &Rider) {
-        if player.mode == Mode::Pool {
+        if player.mode.past() {
             return;
         }
         let at = player.distance(course);
@@ -438,6 +452,9 @@ impl Crowd {
             if o.role == Role::Ring {
                 queue.push(self.ring, o.ring(self.clock), o.tube[0], o.tube[1]);
             }
+            if o.rider.mode == Mode::Floor {
+                dizzy(o.puppet.parts(), self.clock + o.place as f32, o.rider.fall.daze(), queue);
+            }
         }
     }
 }
@@ -472,11 +489,25 @@ impl Other {
         }
     }
 
+    // Slower or faster down the hole, to fall with the player
+    fn gather(&mut self, player: &Rider) {
+        let r = &mut self.rider;
+        r.fall.place = self.place + 1;
+        r.fall.near = r.pos.distance_squared(player.pos) < HEARD * HEARD;
+        r.fall.pace = match player.mode {
+            Mode::Fall => FALL + (r.pos.y - player.pos.y - OVER[self.place % OVER.len()]) * GATHER,
+            Mode::Floor => FALL,
+            _ => SLOWEST_FALL,
+        }
+        .clamp(SLOWEST_FALL, FASTEST_FALL);
+    }
+
     fn drive(&self, clock: f32) -> Drive {
         let r = &self.rider;
         let act = match r.mode {
             Mode::Fly => Act::Fly,
             Mode::Rim => Act::Trick,
+            Mode::Fall | Mode::Floor => r.fall.act(),
             Mode::Pool if self.role != Role::Ring => Act::Float,
             Mode::Slide if self.down > 0.0 => Act::Tumble,
             _ if self.role == Role::Ring => Act::Ring,
@@ -496,5 +527,16 @@ impl Other {
         let tilt = Quat::from_rotation_z(0.06 * wave(clock * 0.9 + r.twist));
         let sit = Vec3::Y * (RING_SEAT - RING_DROP);
         Affine3A::from_translation(self.loose.value) * r.root() * Affine3A::from_rotation_translation(tilt * spin, sit)
+    }
+}
+
+#[cfg(test)]
+impl Crowd {
+    // Everyone else a few metres behind the player, and nobody in a tube
+    pub fn huddle(&mut self, course: &Course, player: &Rider) {
+        self.others.retain(|o| o.role == Role::Rival);
+        for (i, o) in self.others.iter_mut().enumerate() {
+            o.rider = Rider::new(course, Spot { s: player.spot.s - 3.0 * (i + 1) as f32, x: (i as f32 - 2.0) * 0.8, ..player.spot });
+        }
     }
 }

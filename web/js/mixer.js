@@ -6,7 +6,7 @@ const OPEN = 20000;
 const SPREAD = 0.04;
 const VOICES = 3;
 
-// clips: name1.mp3 up to name3.mp3, or name.mp3 without it. spread: random pitch either way. voices: most at once
+// clips: name1.mp3 up to name3.mp3, or name.mp3 without it. files: names of their own instead. spread: random pitch either way. voices: most at once
 const SOUNDS = {
   hover: { volume: 0.35, voices: 2 },
   click: { volume: 0.8 },
@@ -38,6 +38,11 @@ const SOUNDS = {
   present: { volume: 0.8 },
   ahead: { volume: 0.6, spread: 0, voices: 1 },
   behind: { volume: 0.5, spread: 0, voices: 1 },
+  // Cartoon hurt voices, a falling whistle and birds round the head. Silent until files are named here
+  ouch: { volume: 0.9, files: [], spread: 0.18 },
+  groan: { volume: 0.8, files: [], spread: 0.15 },
+  whistle: { volume: 0.7, files: [], spread: 0, voices: 1 },
+  daze: { volume: 0.6, files: [], spread: 0, voices: 1 },
   fanfare: { volume: 1, spread: 0, voices: 1 },
 };
 // Seconds round each loop. Its file runs on past both ends by LEAD, as browsers trim an mp3's padding differently
@@ -101,10 +106,10 @@ export async function load() {
   // An offline context decodes before the player's first touch, when a live one would be refused
   const decoder = new OfflineAudioContext(1, 1, RATE);
   const files = [{ name: 'menu', file: 'menu' }];
-  for (const [name, { clips: count = 0 }] of Object.entries(SOUNDS)) {
+  for (const [name, { clips: count = 0, files: own }] of Object.entries(SOUNDS)) {
     clips.set(name, []);
-    if (!count) files.push({ name, file: name });
-    for (let i = 1; i <= count; i++) files.push({ name, file: name + i });
+    const all = own ?? (count ? Array.from({ length: count }, (_, i) => name + (i + 1)) : [name]);
+    for (const file of all) files.push({ name, file });
   }
   for (const name of [...Object.keys(FLOWS), 'race']) files.push({ name, file: name });
 
