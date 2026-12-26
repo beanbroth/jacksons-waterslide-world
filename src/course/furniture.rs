@@ -14,6 +14,8 @@ const PAD_CHEVRONS: usize = 3;
 const PAD_DIM: Rgb = Rgb::hex(0x1a7dff);
 const PAD_BRIGHT: Rgb = Rgb::hex(0x7dfcff);
 const SIGN_YELLOW: Rgb = Rgb::hex(0xffc81c);
+// What the arch before a loop and its sign are painted
+const LOOP_PAINTS: [Rgb; 2] = [Rgb::hex(0xff4f9e), Rgb::hex(0x5a2bd6)];
 const PENNANT: Rgb = Rgb::hex(0x1f7bff);
 const MARKERS: usize = 3;
 const MARKERS_APART: f32 = 5.0;
@@ -61,6 +63,7 @@ struct Models {
     arch: MeshId,
     sign: MeshId,
     star: MeshId,
+    looped: MeshId,
     arrow: MeshId,
     chevrons: MeshId,
     burst: MeshId,
@@ -114,6 +117,7 @@ impl Furniture {
                 arch: get("fork_arch"),
                 sign: get("fork_sign"),
                 star: get("mark_star"),
+                looped: get("mark_loop"),
                 arrow: get("mark_arrow"),
                 chevrons: get("mark_chevron"),
                 burst: get("mark_burst"),
@@ -163,11 +167,14 @@ impl Furniture {
         let at = Affine3A::from_mat3_translation(standing(&top), top.pos);
         self.still.push(Part { mesh: self.models.deck, at, a: self.paints[1], b: self.paints[0], far: FAR });
         self.gate(&course.lanes[0].frame(16.0), self.models.start);
+        if let Some(spot) = course.loop_arch() {
+            self.arch(&course.frame(spot), self.models.looped, LOOP_PAINTS, None);
+        }
         for (n, lane) in course.lanes.iter().enumerate() {
             if lane.exits.len() > 1 {
                 for exit in &lane.exits {
                     let branch = &course.lanes[exit.lane];
-                    self.arch(&branch.frame(2.0), branch.flavor);
+                    self.fork_arch(&branch.frame(2.0), branch.flavor);
                 }
             }
             self.boards(lane, |s| course.leaps.iter().any(|l| l.spot.lane == n && l.over(s)));
@@ -193,18 +200,22 @@ impl Furniture {
         add(banner, Affine3A::from_translation(up + Vec3::Z * 0.5));
     }
 
-    fn arch(&mut self, f: &Frame, flavor: Flavor) {
+    fn fork_arch(&mut self, f: &Frame, flavor: Flavor) {
         let m = &self.models;
-        let (mark, color, disc) = match flavor {
-            Flavor::Trunk | Flavor::Stars => (m.star, Rgb::hex(0xffb81a), Rgb::hex(0x5a2bd6)),
-            Flavor::Boosts => (m.chevrons, Rgb::hex(0x12a8ff), Rgb::hex(0x0f55e0)),
-            Flavor::Jumps => (m.arrow, Rgb::hex(0x2fc957), Rgb::hex(0x0f9142)),
-            Flavor::Smash => (m.burst, Rgb::hex(0xff7d1f), Rgb::hex(0xe8361c)),
+        let (mark, paints) = match flavor {
+            Flavor::Trunk | Flavor::Stars => (m.star, [Rgb::hex(0xffb81a), Rgb::hex(0x5a2bd6)]),
+            Flavor::Boosts => (m.chevrons, [Rgb::hex(0x12a8ff), Rgb::hex(0x0f55e0)]),
+            Flavor::Jumps => (m.arrow, [Rgb::hex(0x2fc957), Rgb::hex(0x0f9142)]),
+            Flavor::Smash => (m.burst, [Rgb::hex(0xff7d1f), Rgb::hex(0xe8361c)]),
         };
+        let shown = (flavor == Flavor::Smash).then(|| m.stacked[self.scene as usize]);
+        self.arch(f, mark, paints, shown);
+    }
+
+    fn arch(&mut self, f: &Frame, mark: MeshId, [color, disc]: [Rgb; 2], shown: Option<MeshId>) {
         let at = Affine3A::from_mat3_translation(standing(f), f.pos);
         let fit = Affine3A::from_scale(Vec3::new((f.half_width() - 0.3) / ARCH_HALF, 1.0, 1.0));
-        self.still.push(Part { mesh: m.arch, at: at * fit, a: color, b: WHITE, far: FAR });
-        let shown = (flavor == Flavor::Smash).then(|| m.stacked[self.scene as usize]);
+        self.still.push(Part { mesh: self.models.arch, at: at * fit, a: color, b: WHITE, far: FAR });
         self.signs.push(Sign { at, mark, disc, shown });
     }
 

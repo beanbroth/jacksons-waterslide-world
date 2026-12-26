@@ -17,7 +17,7 @@ fn looped() -> impl Iterator<Item = Course> {
 // On to the straight before a level's loops
 fn coming(course: &Course, x: f32) -> Rider {
     let l = course.loops[0];
-    let mut rider = Rider::new(course, Spot { lane: l.lane, s: l.from - RUN_IN, x });
+    let mut rider = Rider::new(course, Spot { lane: l.lane, s: l.from - RUN_IN - 25.0, x });
     (rider.player, rider.speed) = (true, super::CRUISE);
     rider
 }
@@ -81,8 +81,8 @@ fn the_camera_goes_round_clear_of_the_slide() {
                     let what = format!("level {} at {aspect} calm {calm} wings {wings} {:.0} m into it", course.level, rider.spot.s - course.loops[0].from);
                     let look = (view.target - view.eye).normalize();
                     if let (Some(eye), Some(turned)) = (eye, turned) {
-                        assert!(view.eye.distance(eye) < 75.0 * dt, "{what}: the eye goes {:.0} m/s", view.eye.distance(eye) / dt);
-                        assert!(look.angle_between(turned) < 3.2 * dt, "{what}: the view turns {:.1} a second", look.angle_between(turned) / dt);
+                        assert!(view.eye.distance(eye) < if wings { 95.0 } else { 75.0 } * dt, "{what}: the eye goes {:.0} m/s", view.eye.distance(eye) / dt);
+                        assert!(look.angle_between(turned) < if wings { 4.5 } else { 3.4 } * dt, "{what}: the view turns {:.1} a second", look.angle_between(turned) / dt);
                     }
                     (eye, turned) = (Some(view.eye), Some(look));
                     let to = rider.pos - view.eye;

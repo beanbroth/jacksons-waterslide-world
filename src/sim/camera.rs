@@ -121,12 +121,12 @@ fn flat(v: Vec3) -> Vec3 {
     Vec3::new(v.x, 0.0, v.z).normalize_or(Vec3::NEG_Z)
 }
 
-// Where arches stand over the slide: the start, the mouths of each fork's branches and the finish
+// Where arches stand over the slide: the start, the mouths of each fork's branches, before a loop and the finish
 pub fn arches(course: &Course) -> impl Iterator<Item = (Spot, Frame)> {
     let ends = course.lanes.iter().enumerate().filter(|(_, l)| l.exits.is_empty()).map(|(lane, l)| (lane, l.len() - 1.0));
     let forks = course.lanes.iter().filter(|l| l.exits.len() > 1).flat_map(|l| &l.exits).map(|e| (e.lane, 2.0));
     let spots = [(0, 16.0)].into_iter().chain(forks).chain(ends).map(|(lane, s)| Spot { lane, s, x: 0.0 });
-    spots.map(|spot| (spot, course.frame(spot)))
+    spots.chain(course.loop_arch()).map(|spot| (spot, course.frame(spot)))
 }
 
 // How far the eye has to move to go under the arches near it

@@ -125,6 +125,16 @@ def mark_star():
     slab(star(1.6, 0.76, blunt=0.07), 0.4, gold, bevel=0.12)
 
 
+# A ribbon of slide that goes right over
+def mark_loop():
+    points = [(-1.75, -0.05, -1.05), (-1.0, -0.08, -1.12)]
+    for i in range(17):
+        a = math.tau * i / 16
+        points.append((1.02 * math.sin(a), -0.12 + 0.024 * i, 0.08 - 1.12 * math.cos(a)))
+    points += [(1.0, 0.24, -1.12), (1.75, 0.2, -1.05)]
+    tube(points, 0.3, gold, sides=7)
+
+
 def mark_arrow():
     slab([(-0.5, -1.35), (0.5, -1.35), (0.5, 0.1), (1.3, 0.1), (0, 1.5), (-1.3, 0.1), (-0.5, 0.1)], 0.36, bright, bevel=0.08)
 
@@ -283,7 +293,7 @@ def steel_foot():
 MAKE = {
     "steel_leg": steel_leg, "steel_beam": steel_beam, "steel_brace": steel_brace, "steel_joint": steel_joint, "steel_foot": steel_foot,
     "gate_tower": tower, "gate_girder": girder, "gate_start": start, "gate_finish": finish, "fork_arch": arch, "fork_sign": bulletin,
-    "mark_star": mark_star, "mark_arrow": mark_arrow, "mark_chevron": mark_chevron, "mark_burst": mark_burst,
+    "mark_star": mark_star, "mark_loop": mark_loop, "mark_arrow": mark_arrow, "mark_chevron": mark_chevron, "mark_burst": mark_burst,
     "board": board, "boost": boost, "boost_chevron": boost_chevron, "marker": marker, "pennant": flag, "deck": deck,
 }
 MAKE[entry["name"]]()

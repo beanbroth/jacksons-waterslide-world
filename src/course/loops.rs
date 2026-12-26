@@ -1,4 +1,4 @@
-use super::{Course, Lane};
+use super::{Course, Lane, Spot};
 use crate::core::{mix, ramp};
 use glam::Vec3;
 use std::f32::consts::{PI, TAU};
@@ -20,8 +20,10 @@ const VIEW: [[f32; 2]; 7] = [[-26.0, 4.0], [-19.0, 12.0], [-11.0, 20.0], [-1.0, 
 const VIEW_LOW: f32 = 6.0;
 pub const VIEW_HALF: f32 = 9.0;
 // Metres of the lane before and after it that belong to it
-pub const RUN_IN: f32 = 60.0;
+pub const RUN_IN: f32 = 70.0;
 pub const RUN_OUT: f32 = 26.0;
+// Metres before the first of a row where its arch stands
+const ARCH: f32 = 64.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Loop {
@@ -90,6 +92,11 @@ pub fn round(loops: &[Loop], lane: usize, s: f32) -> f32 {
 }
 
 impl Course {
+    // Where the arch before the loops stands
+    pub fn loop_arch(&self) -> Option<Spot> {
+        self.loops.first().map(|l| Spot { lane: l.lane, s: l.from - ARCH, x: 0.0 })
+    }
+
     pub fn looping(&self, lane: usize, s: f32) -> f32 {
         round(&self.loops, lane, s)
     }
@@ -119,7 +126,7 @@ mod tests {
                         assert!(beside || gap.reject_from(l.aside).length() > 5.0, "level {level}: {i} meets {j}");
                     }
                 }
-                let start = course.distance(super::super::Spot { lane: l.lane, s: l.from, x: 0.0 }) / course.length;
+                let start = course.distance(Spot { lane: l.lane, s: l.from, x: 0.0 }) / course.length;
                 println!("level {level}: loop at {start:.2}, {:.1} m high, middle {:.0} m up, {} loops", l.high, l.middle.y, course.loops.len());
             }
             if !course.loops.is_empty() {

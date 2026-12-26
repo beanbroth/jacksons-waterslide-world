@@ -51,6 +51,7 @@
   {"name": "fork_arch", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
   {"name": "fork_sign", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
   {"name": "mark_star", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
+  {"name": "mark_loop", "script": "gear.py", "origin": "keep", "puffy": true, "smooth": 60},
   {"name": "mark_arrow", "script": "gear.py", "origin": "keep"},
   {"name": "mark_chevron", "script": "gear.py", "origin": "keep"},
   {"name": "mark_burst", "script": "gear.py", "origin": "keep"},

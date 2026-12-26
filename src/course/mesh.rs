@@ -37,8 +37,12 @@ pub fn build(course: &Course) -> Skins {
         while from + 1 < lane.frames.len() {
             let left = lane.frames.len() - 1 - from;
             let to = if left < CHUNK * 3 / 2 { from + left } else { from + CHUNK };
-            skins.slide.push(slide.chunk(from, to));
-            skins.water.push(water::chunk(&slide, from, to));
+            let (mut plastic, mut water) = (slide.chunk(from, to), water::chunk(&slide, from, to));
+            // One ball for both, so that they turn thin together
+            plastic.reach = plastic.reach.max(water.reach + water.center.distance(plastic.center));
+            (water.center, water.reach) = (plastic.center, plastic.reach);
+            skins.slide.push(plastic);
+            skins.water.push(water);
             from = to;
         }
     }

@@ -56,7 +56,8 @@ impl Rider {
 
     // The side it is about to clear the rim on, if any. `out` is its speed across to the right
     pub(super) fn clears(&self, course: &Course, f: &Frame, out: f32) -> Option<f32> {
-        if course.loops.iter().any(|l| l.keeps(self.spot.lane, self.spot.s)) {
+        let looping = |s: f32| course.loops.iter().any(|l| l.keeps(self.spot.lane, s));
+        if looping(self.spot.s) {
             return None;
         }
         if let Some(l) = self.row(course).filter(|l| self.rim_rest <= 0.0 && self.steer * l.arc.side > LEANING) {
@@ -70,7 +71,8 @@ impl Rider {
         }
         let swing = mix(SWING, SWING_BEND, ramp(BEND.0, BEND.1, -self.bend * side));
         let far = self.swing * side + (edge - self.spot.x * side) > swing * edge;
-        (far && course.lanes[self.spot.lane].open(self.spot.s, self.speed * 1.4)).then_some(side)
+        let reach = self.speed * 1.4;
+        (far && !looping(self.spot.s + reach) && course.lanes[self.spot.lane].open(self.spot.s, reach)).then_some(side)
     }
 
     // Up off the edge, once it is `there` or near enough to a row of stars. `climb` is its speed up the wall
