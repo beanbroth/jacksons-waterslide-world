@@ -271,6 +271,7 @@ impl Game {
             self.cut(spot);
         }
         let view = if self.intro.staged() {
+            self.wings.fold();
             self.stage(real, aspect)
         } else {
             self.race(dt);
@@ -290,6 +291,10 @@ impl Game {
         self.smash.reset(&self.course);
         self.fx.reset();
         self.phase = Phase::Run;
+        self.wings.fold();
+        if self.intro.take == Take::Wings {
+            self.player.soar(&self.course, &mut self.fx);
+        }
         let drive = self.drive();
         self.puppet.place(&drive);
         self.intro.cut(&self.player);
