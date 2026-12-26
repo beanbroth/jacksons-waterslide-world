@@ -15,7 +15,7 @@ void main() {
     highp float soft = max(fwidth(vPath.a), 0.004);
     float path = smoothstep(-soft, soft, inside);
     float edge = path * (1.0 - smoothstep(0.02, 0.02 + soft * 2.0, inside));
-    float grit = texture(uTiles, vec3(vPos.xz * 0.3, 8.0)).r * 2.0;
+    float grit = 0.55 + 0.9 * texture(uTiles, vec3(vPos.xz * 0.3, 8.0)).r;
     float mottle = (broad.x - 0.5) * 0.5 + (fine.x - 0.5) * 0.35;
     vec3 ground = vColor.rgb * (1.0 + mottle * vColor.a);
     vec3 albedo = mix(ground, vPath.rgb * (1.0 + (fine.x - 0.5) * 0.12) * (1.0 - edge * 0.25), path);
