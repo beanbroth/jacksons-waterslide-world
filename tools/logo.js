@@ -8,6 +8,8 @@ const DROP = 15;
 const WIDE = 930;
 const TRACK = 4;
 const CAP = 0.704;
+// How far inside its first and last letters a line's ink is solid
+const INSET = 58;
 
 // Each line is as wide as the whole logo, or else as big as `size`. `foot` is where its letters stand
 const LINES = [
@@ -24,7 +26,19 @@ function lines(pen) {
     pen.font = `100px ${FONT}`;
     pen.letterSpacing = '0px';
     const room = TRACK * (line.text.length - 1), size = line.size ?? (WIDE - room) / pen.measureText(line.text).width * 100;
-    return { ...line, size };
+    pen.font = `${size}px ${FONT}`;
+    return { ...line, size, wide: pen.measureText(line.text).width + room };
+  });
+}
+
+// Closes the gaps between letters, inside them and between lines, so that the ink is one shape
+function fill(pen, all) {
+  all.forEach(({ size, foot, wide }, i) => {
+    const next = all[i + 1], top = foot - size * CAP;
+    pen.fillRect(MIDDLE - wide / 2 + INSET, top, wide - 2 * INSET, foot + DROP - top);
+    if (!next) return;
+    const both = Math.min(wide, next.wide) - 2 * INSET;
+    pen.fillRect(MIDDLE - both / 2, foot, both, next.foot - next.size * CAP - foot);
   });
 }
 
@@ -68,6 +82,7 @@ export function drawLogo(pen, x, y, width) {
   pen.strokeStyle = pen.fillStyle = INK;
   pen.lineWidth = EDGE * 2;
   for (const down of [DROP, 0]) for (const line of all) write(pen, line, 'strokeText', down);
+  fill(pen, all);
   for (const line of all) {
     pen.fillStyle = line.paint;
     write(pen, line, 'fillText');

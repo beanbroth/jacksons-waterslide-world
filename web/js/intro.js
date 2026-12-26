@@ -24,11 +24,18 @@ const CAPTIONS = {
 const WAVE = 4 / 3;
 const HIGH = 0.2;
 const HOLD = 1.9;
+const MARGIN = 14;
 const FADE = [2.2, 1];
 const FOLLOW = [2.4, 0.7];
 // The game's Dash takes over at its first frame no longer than this, or after so many seconds
 const SMOOTH = 0.04;
 const LATEST = 0.8;
+
+// Where the bubble's tail rests, and how far it can go left and up before its words leave the screen
+function measure(bubble) {
+  const words = bubble.firstChild, edge = MARGIN * px(), { offsetLeft: x, offsetTop: y } = bubble;
+  return { x, y, left: edge - x - words.offsetLeft, up: edge - y - words.offsetTop };
+}
 
 // The loading screen of index.html, taken over once the game can draw Dash itself
 export function intro() {
@@ -79,11 +86,11 @@ export function intro() {
       turn(hud.take);
     }
     if (bubble.hidden) return false;
-    // It waits where the still's head is, and follows the real one from there
-    rest ??= [bubble.offsetLeft, bubble.offsetTop];
-    x.step(hud.headX * innerWidth - rest[0], dt);
-    y.step(hud.headY * innerHeight - rest[1], dt);
-    bubble.style.transform = `translate(${x.value.toFixed(1)}px, ${y.value.toFixed(1)}px)`;
+    // It waits where the still's head is, and follows the real one from there without leaving the screen
+    rest ??= measure(bubble);
+    x.step(innerWidth > innerHeight ? hud.headX * innerWidth - rest.x : 0, dt);
+    y.step(hud.headY * innerHeight - rest.y, dt);
+    bubble.style.transform = `translate(${Math.max(x.value, rest.left).toFixed(1)}px, ${Math.max(y.value, rest.up).toFixed(1)}px)`;
     return false;
   }
 

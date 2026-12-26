@@ -1,7 +1,7 @@
 /* What shows before the game can draw: a blurred picture of the stage with Dash in front, waving by css/dash.css. --mid-x and
    --mid-y are the middle of his picture and --high its side, --head-x and --head-y the top of his head, as src/world/stage.rs has them */
 #intro { --mid-x: calc(50vw + 22.6vh); --mid-y: 55.6vh; --high: 81.3vh; --head-x: calc(50vw + 24vh); --head-y: 29vh; --side: max(var(--left), (100vw - 180vh) / 2); overflow: hidden; pointer-events: auto; cursor: pointer; }
-.still { position: absolute; inset: 0; background: url('../art/stage-wide.webp') center / max(100vw, 178vh) 100vh, linear-gradient(#7d9ce4, #ffdccb 62%); }
+.still { position: absolute; inset: 0; background: url('../art/stage-wide.webp') center / max(100vw, 178vh) 100vh, linear-gradient(#74a6f5, #ffeadf 62%); }
 .dash { position: absolute; width: var(--high); height: var(--high); left: calc(var(--mid-x) - var(--high) / 2); top: calc(var(--mid-y) - var(--high) / 2); transform-origin: 50% 85%; animation: hop-in 0.7s; }
 @keyframes hop-in {
   0% { transform: translateY(90vh) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
@@ -24,7 +24,7 @@
 
 @media (max-aspect-ratio: 1/1) {
   #intro { --mid-x: calc(50vw - 3vh); --mid-y: 58.9vh; --high: 57.1vh; --head-x: calc(50vw - 2vh); --head-y: 40vh; }
-  .still { background-image: url('../art/stage-tall.webp'), linear-gradient(#7d9ce4, #ffdccb 62%); background-size: max(100vw, 50vh) 100vh; }
+  .still { background-image: url('../art/stage-tall.webp'), linear-gradient(#74a6f5, #ffeadf 62%); background-size: max(100vw, 50vh) 100vh; }
   .bubble > span { right: auto; bottom: 6vh; left: 0; translate: -42%; font-size: min(3.6rem, 9.6vw); transform-origin: 40% bottom; }
   .bubble > span::before, .bubble > span::after { left: 34%; top: calc(100% - 0.2rem); bottom: auto; width: 2.8rem; height: 2.8rem; clip-path: polygon(0 0, 100% 0, 30% 100%); }
   .bubble > span::before { left: calc(34% - 0.6rem); top: calc(100% - 0.1rem); width: 4rem; height: 3.8rem; }

@@ -326,11 +326,11 @@ pub fn welcome(cue: &Cue) -> Stance {
         s.squash = 0.82;
     } else if t < LANDED {
         // A star jump with a whole turn in it
-        let up = hop(t, LEAP, LANDED - LEAP, 2.3);
+        let up = hop(t, LEAP, LANDED - LEAP, 1.7);
         s.shift.y = up;
         s.body.y = TAU * ramp(LEAP, LANDED - 0.12, t);
         s.arms = [Vec3::new(0.0, 2.35, 0.0); 2];
-        s.legs = [Vec3::new(0.0, 0.2 + 0.2 * up, 0.0); 2];
+        s.legs = [Vec3::new(0.0, 0.2 + 0.27 * up, 0.0); 2];
         s.head.x = -0.2;
         s.squash = 1.08;
     } else if t < AT_YOU {
