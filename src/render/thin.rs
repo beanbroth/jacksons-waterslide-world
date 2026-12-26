@@ -1,7 +1,6 @@
 use super::SlideVertex;
-use crate::core::color::STAR_GOLD;
+use crate::core::{QuickMap, color::STAR_GOLD};
 use glam::Vec3;
-use std::collections::HashMap;
 
 // Metres between the cross sections a far piece keeps
 const STEP: f32 = 6.0;
@@ -25,8 +24,8 @@ impl Stretch {
 pub fn thin(verts: &[SlideVertex], indices: &[u16]) -> Vec<u16> {
     let start = verts.first().map_or(0.0, |v| v.flow[1]);
     let stretch = Stretch { start, end: verts.iter().map(|v| v.flow[1]).fold(start, f32::max) };
-    let mut seen: HashMap<(u32, u32, [u8; 3]), u32> = HashMap::new();
-    let mut kept: HashMap<(i32, i32, [u8; 3], u32), u16> = HashMap::new();
+    let mut seen: QuickMap<(u32, u32, [u8; 3]), u32> = QuickMap::default();
+    let mut kept: QuickMap<(i32, i32, [u8; 3], u32), u16> = QuickMap::default();
     let stand_ins: Vec<u16> = (0..).zip(verts).map(|(i, v)| {
         let [r, g, b, _] = v.color;
         let ([x, s], color) = (v.flow, [r, g, b]);

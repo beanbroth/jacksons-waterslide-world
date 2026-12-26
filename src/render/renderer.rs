@@ -62,12 +62,13 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(canvas: &HtmlCanvasElement, meshes: &Meshes) -> Result<Self, JsValue> {
+    pub fn new(canvas: &HtmlCanvasElement, meshes: Meshes) -> Result<Self, JsValue> {
         let options = WebGlContextAttributes::new();
         options.set_alpha(false);
         options.set_antialias(true);
         options.set_power_preference(WebGlPowerPreference::HighPerformance);
         let gl: Gl = canvas.get_context_with_context_options("webgl2", &options)?.ok_or("WebGL2 is not available")?.dyn_into()?;
+        let textures = bake::Textures::ask(&gl)?;
         let programs = programs(&gl)?;
         // Before anything draws: a program whose block has no buffer draws nothing
         let scene = gl.create_buffer();
@@ -75,7 +76,7 @@ impl Renderer {
         gl.buffer_data_with_i32(Gl::UNIFORM_BUFFER, size_of::<Scene>() as i32, Gl::DYNAMIC_DRAW);
         gl.bind_buffer_base(Gl::UNIFORM_BUFFER, 0, scene.as_ref());
         let empty = gl.create_vertex_array();
-        bake::textures(&gl, empty.as_ref())?;
+        textures.draw(&gl, empty.as_ref())?;
         gl.enable(Gl::DEPTH_TEST);
         gl.depth_func(Gl::LEQUAL);
         gl.enable(Gl::CULL_FACE);
@@ -147,6 +148,7 @@ impl Renderer {
         let light = map.as_ref().map(light_box);
         let scene = Scene::new(view, &matrix, self.aspect(), theme, map.as_ref().map(|m| (&self.shadow, m)));
         self.share(&scene.lagoon(self.lagoon).hole(self.hole).land(theme, self.land.corner, self.land.size));
+        self.toys.refine(gl);
         self.toys.upload(gl, queue, Some(&camera), light.as_ref());
 
         if let Some(light) = &light {
