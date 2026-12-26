@@ -43,6 +43,7 @@ const AFTER_STARS: usize = 2;
 // slide, so that a fair rider has them by the middle
 const WINGS_EVERY: u32 = 3;
 const WINGS_BY: f32 = 0.42;
+const WINGS_LATEST: f32 = 0.6;
 const WINGS_COST: f32 = 0.6;
 // The row of stars round the inside of a loop, and the metres before it where a booster lies
 const ROUND_STARS: usize = 16;
@@ -97,9 +98,12 @@ fn wings(course: &Course) -> Option<u32> {
     if course.level % WINGS_EVERY != 1 {
         return None;
     }
+    // A loop is best seen from the slide, so near the middle its stars come first
+    let ends = course.loops.iter().map(|l| course.distance(Spot { lane: l.lane, s: l.to(), x: 0.0 }) / course.length);
+    let by = ends.filter(|at| *at < WINGS_LATEST).fold(WINGS_BY, f32::max);
     // Riders see one branch of a fork, so its stars count for less
     let worth = |at: f32| 1.0 / course.lanes.iter().filter(|l| at >= l.start && at < l.start + l.len() * l.scale).count().max(1) as f32;
-    let seen: f32 = course.stars.iter().map(|s| course.distance(s.spot)).filter(|at| *at < course.length * WINGS_BY).map(worth).sum();
+    let seen: f32 = course.stars.iter().map(|s| course.distance(s.spot)).filter(|at| *at < course.length * by).map(worth).sum();
     Some((seen * WINGS_COST / 5.0).round().max(1.0) as u32 * 5)
 }
 

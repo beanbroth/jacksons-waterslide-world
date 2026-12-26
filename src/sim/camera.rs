@@ -63,8 +63,8 @@ const RUSH: f32 = 0.012;
 // Share the view widens by at top speed
 const WIDEN: f32 = 0.12;
 const ROLL: f32 = 0.09;
-// How much more of the height it sees a metre away from beside a loop
-const ROUND: f32 = 0.05;
+// How much more of the height it sees a metre away from beside a loop, on a wide screen and on a narrow one
+const ROUND: [f32; 2] = [0.05, 0.14];
 
 const ANCHOR: Tune = Tune::new(1.7, 1.0);
 const OFFSET: Tune = Tune::new(1.1, 0.95);
@@ -308,10 +308,10 @@ impl Camera {
 
         self.span = 2.0 * from.length() * tall * aspect.min(1.0);
         let focus = rider.pos + ahead * 10.0;
-        let (eye, look, tall, focus) = match self.round.follow(course, rider, shake.off, dt) {
+        let (eye, look, tall, focus) = match self.round.follow(course, rider, narrow, shake.off, dt) {
             Some(sight) => {
                 let (eye, to) = (eye.lerp(sight.eye, sight.share), (sight.target - sight.eye).normalize_or(ahead));
-                (eye, look.lerp(to, sight.share), tall + ROUND * sight.share, focus.lerp(sight.middle, sight.share))
+                (eye, look.lerp(to, sight.share), tall + mix(ROUND[0], ROUND[1], narrow) * sight.share, focus.lerp(sight.middle, sight.share))
             }
             None => (eye, look, tall, focus),
         };

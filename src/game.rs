@@ -20,6 +20,10 @@ const FINISH_WAIT: f32 = 2.2;
 const GROAN_WAIT: f32 = 4.2;
 // Seconds the autopilot lets the wings button be seen before it presses it
 const BUTTON_SEEN: f32 = 1.2;
+// Metres before and after the start of a loop where the wings are held back, and how full they show meanwhile
+const FLIGHT: f32 = 320.0;
+const LOOPED: f32 = 100.0;
+const ALMOST: f32 = 0.95;
 const TURN: Tune = Tune::new(1.4, 0.6);
 // How hard the rider is pulled on to the line a scene of the intro asks for
 const STRAIGHT: f32 = 0.05;
@@ -195,9 +199,12 @@ impl Game {
         }
     }
 
-    // Share of the stars the wings need
+    // Share of the stars the wings need. The last of it waits while a flight would take the rider into a loop
     fn earned(&self) -> f32 {
-        self.course.wings.map_or(0.0, |target| (self.stars.count as f32 / target as f32).min(1.0))
+        let at = self.player.distance(&self.course);
+        let mut loops = self.course.loops.iter().map(|l| self.course.lanes[l.lane].start + l.from);
+        let coming = self.power == Power::Earning && loops.any(|l| (l - FLIGHT..l + LOOPED).contains(&at));
+        self.course.wings.map_or(0.0, |target| (self.stars.count as f32 / target as f32).min(if coming { ALMOST } else { 1.0 }))
     }
 
     fn earn(&mut self, dt: f32) {

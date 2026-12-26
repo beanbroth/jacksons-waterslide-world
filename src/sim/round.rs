@@ -21,16 +21,20 @@ const fn key(s: f32, at: [f32; 3], middle: f32, ahead: f32) -> Key {
 }
 
 // Low behind the rider on the way in, out to the side of every loop, then back in behind
-const IN: [Key; 2] = [key(-10.0, [-31.5, -5.3, -3.2], 0.2, 4.0), key(14.0, [-20.0, 7.0, -3.0], 0.4, 0.0)];
-const ROUND: [Key; 3] = [key(30.0, [-9.0, 17.0, -1.5], 0.5, 0.0), key(44.0, [-3.0, 20.5, -1.5], 0.6, 0.0), key(60.0, [-2.5, 20.0, -0.5], 0.45, 0.0)];
-const OUT: [Key; 2] = [key(78.0, [1.0, 15.0, -3.5], 0.1, 3.0), key(98.0, [15.5, 6.5, -8.0], 0.0, 10.0)];
+const IN: [Key; 2] = [key(-10.0, [-31.5, -5.3, -3.2], 0.2, 4.0), key(14.0, [-20.0, 7.0, -2.5], 0.4, 0.0)];
+const ROUND: [Key; 3] = [key(30.0, [-8.0, 17.0, -1.0], 0.5, 0.0), key(44.0, [-2.0, 19.0, -1.5], 0.6, 0.0), key(60.0, [3.0, 19.5, 1.0], 0.45, 0.0)];
+const OUT: [Key; 2] = [key(80.0, [6.0, 17.0, -2.0], 0.1, 3.0), key(104.0, [18.0, 6.5, -8.5], 0.0, 10.0)];
 // For whoever wants less motion it stays behind, a little to the side
-const CALM_IN: [Key; 2] = [key(-10.0, [-32.0, -4.0, -2.5], 0.3, 4.0), key(14.0, [-29.0, 4.0, 0.0], 0.5, 0.0)];
-const CALM_ROUND: [Key; 3] = [key(30.0, [-23.0, 12.0, 0.0], 0.7, 0.0), key(44.0, [-21.0, 16.0, 0.0], 0.8, 0.0), key(60.0, [-17.0, 17.0, -1.0], 0.6, 0.0)];
+const CALM_IN: [Key; 2] = [key(-10.0, [-32.0, -4.0, -2.5], 0.2, 4.0), key(14.0, [-29.0, 4.0, 0.0], 0.4, 0.0)];
+const CALM_ROUND: [Key; 3] = [key(30.0, [-23.0, 12.0, 0.0], 0.55, 0.0), key(44.0, [-21.0, 16.0, 0.0], 0.6, 0.0), key(60.0, [-17.0, 17.0, -1.0], 0.5, 0.0)];
 const CALM_OUT: [Key; 2] = [key(80.0, [-3.0, 14.0, -4.0], 0.1, 3.0), key(100.0, [14.0, 7.0, -8.0], 0.0, 10.0)];
 // Metres from the loop's start and past its end where the camera leaves the rider's back and where it is there again
 const LEAVES: [f32; 2] = [-24.0, 4.0];
-const RETURNS: [f32; 2] = [-4.0, 14.0];
+const RETURNS: [f32; 2] = [2.0, 20.0];
+// On a narrow screen it stands this many metres further to the side and looks nearer to the middle, both more the more a
+// key looks there already, so that the whole ring fits
+const FURTHER: f32 = 10.0;
+const MIDDLE: f32 = 1.0;
 const TRIP: Tune = Tune::new(2.6, 1.0);
 // Slowest that time goes at the top, and metres either side of it
 const SLOW: f32 = 0.82;
@@ -69,7 +73,7 @@ fn curve(at: [f32; 4], points: [Vec3; 4], s: f32) -> Vec3 {
 }
 
 impl Round {
-    pub fn follow(&mut self, course: &Course, rider: &Rider, calm: bool, dt: f32) -> Option<Sight> {
+    pub fn follow(&mut self, course: &Course, rider: &Rider, narrow: f32, calm: bool, dt: f32) -> Option<Sight> {
         let (first, last) = (course.loops.first()?, course.loops.last()?);
         let s = rider.spot.s;
         if rider.spot.lane != first.lane || s < first.from + LEAVES[0] - 20.0 {
@@ -85,8 +89,9 @@ impl Round {
         let near = |i: usize| {
             let (l, k) = keys(&course.loops, calm).nth(i)?;
             let [ahead, aside, up] = k.at;
-            let to = rider.pos.lerp(l.middle, k.middle) + l.ahead * k.ahead;
-            Some((l.from + k.s, l.middle + l.ahead * ahead + l.aside * aside + Vec3::Y * up, to))
+            let out = aside + narrow * k.middle * FURTHER;
+            let to = rider.pos.lerp(l.middle, k.middle * (1.0 + narrow * MIDDLE * k.middle)) + l.ahead * k.ahead;
+            Some((l.from + k.s, l.middle + l.ahead * ahead + l.aside * out + Vec3::Y * up, to))
         };
         let next = keys(&course.loops, calm).position(|(l, k)| l.from + k.s > s).unwrap_or(usize::MAX);
         let end = 2 + 3 * course.loops.len() + 1;
