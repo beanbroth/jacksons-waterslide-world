@@ -4,7 +4,7 @@ use crate::course::{Course, Furniture, Hole, Spot, generate, mesh::{self, Skins}
 use crate::events::Event;
 use crate::fx::{Fx, dizzy};
 use crate::hud::Hud;
-use crate::intro::{Intro, SHOW};
+use crate::intro::{Intro, SHOW, Take};
 use crate::props::{Smash, Stars};
 use crate::render::{Library, Meshes, Queue, View};
 use crate::sim::{CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
