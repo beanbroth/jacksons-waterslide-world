@@ -22,7 +22,8 @@ Steps run in order:
 
 Options:
   --intro (stay on the loading screen as a player does, instead of going to the title)
-  --size=1280x720   --dpr=1   --touch   --throttle=4 (CPU slowdown)   --url=http://...`;
+  --size=1280x720   --dpr=1   --touch   --throttle=4 (CPU slowdown)   --url=http://...
+  --free (draw as fast as it can. Without it, frames come once a second while the PC's screen is off)`;
 
 const args = process.argv.slice(2);
 const options = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => a.slice(2).split(/=(.*)/s)));
@@ -51,7 +52,7 @@ const child = spawn(browser, [
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio',
   '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
   '--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding',
-  '--autoplay-policy=no-user-gesture-required', `--window-size=${width * dpr + 80},${height * dpr + 200}`, 'about:blank',
+  '--autoplay-policy=no-user-gesture-required', `--window-size=${width * dpr + 80},${height * dpr + 200}`, ...'free' in options ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [], 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 
 const endpoint = await new Promise((resolve, reject) => {
