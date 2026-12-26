@@ -4,10 +4,10 @@ use crate::core::{Spring, Tune, mix, ramp, wave};
 
 // Share of the slide's width under water on a straight, in a tight bend and round a loop
 const WIDE: f32 = 0.68;
-const TIGHT: f32 = 0.38;
+const TIGHT: f32 = 0.4;
 const FULL: f32 = 0.72;
 // How sharply a bend turns, in radians a metre, where the water starts to draw in and where it is thinnest
-const BENDS: [f32; 2] = [0.006, 0.028];
+const BENDS: [f32; 2] = [0.004, 0.02];
 const DRAW: Tune = Tune::new(0.6, 1.0);
 // How much the width comes and goes, and the metres between two breaths of each kind
 const BREATH: f32 = 0.05;
@@ -18,6 +18,8 @@ const PARTED: f32 = 0.6;
 const SPEED: f32 = 30.0;
 const GRAVITY: f32 = 22.0;
 const SWING: Tune = Tune::new(0.42, 0.35);
+// How little thin water is thrown further than wide water, as a share
+const HEAVY: f32 = 0.6;
 // Metres of dry wall always left under the rim
 const RIM: f32 = 0.3;
 // Metres from a fork or a join in which the water finds the middle again
@@ -69,7 +71,9 @@ fn run(lane: &Lane, fed: bool, round: impl Fn(f32) -> f32) -> Vec<Stream> {
                 }
             }
             let room = f.half_width() - RIM - half;
-            Stream { x: room * (middle.value / room).tanh() * calm, half }
+            // Thin water has further to go, and is thrown further to get up the wall all the same
+            let far = mix(f.half_width() * (1.0 - PARTED) - RIM, room, HEAVY);
+            Stream { x: room * (middle.value / far).tanh() * calm, half }
         })
         .collect()
 }

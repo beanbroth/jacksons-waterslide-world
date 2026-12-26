@@ -52,6 +52,8 @@ const LOOP_BOOST: f32 = 46.0;
 // Metres that a prop has to keep clear of a star, and in front of it
 const BESIDE: f32 = 1.2;
 const HIDING: f32 = 6.0;
+// Share of the way to the rim that the middle of a stack may stand
+const STACK_ROOM: f32 = 0.3;
 // Tilted further than this, a stack would topple
 const STEEPEST_STACK: f32 = 0.14;
 
@@ -261,7 +263,10 @@ impl Scatter<'_> {
         let calm = f.right.y.abs() < STEEPEST_STACK && turn(l, s).abs() < 0.008 && f.tangent.y.abs() < 0.32;
         let shape =
             if calm { Shape::STACKED[self.rng.below(Shape::STACKED.len())] } else { Shape::LOOSE[self.rng.below(Shape::LOOSE.len())] };
-        stack(&mut self.props, l, Spot { lane, s, x: l.stream(s).x }, side, shape, &self.cast, &mut self.rng);
+        // In the water, but short of where thin water climbs a bank
+        let most = f.half_width() * STACK_ROOM;
+        let x = l.stream(s).x.clamp(-most, most);
+        stack(&mut self.props, l, Spot { lane, s, x }, side, shape, &self.cast, &mut self.rng);
     }
 
     fn flight(&mut self, lane: usize) {

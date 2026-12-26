@@ -8,11 +8,11 @@ in highp vec4 vState;
 out vec4 color;
 
 // Three flat blues, in linear light as the other shaders' colours are once squared
-const vec3 DEEP = vec3(0.006, 0.21, 0.84);
-const vec3 BLUE = vec3(0.016, 0.34, 0.95);
+const vec3 DEEP = vec3(0.004, 0.25, 0.86);
+const vec3 BLUE = vec3(0.012, 0.39, 0.97);
 const vec3 PALE = vec3(0.13, 0.62, 1.0);
 // Metres between two rows of streaks and half the width of one, and metres from one streak to the next in its row
-const vec2 ROW = vec2(1.15, 0.13);
+const vec2 ROW = vec2(1.15, 0.11);
 const float EVERY = 34.0;
 
 // A hard edge one pixel soft, and never harder than `soft`
@@ -27,9 +27,9 @@ float streaks(highp vec2 at, float pixel) {
     highp float row = floor(at.x / ROW.x);
     vec2 odd = fract(row * vec2(0.618, 0.387) + 0.25);
     float along = fract(at.y / EVERY + odd.x - uRush.y) * mix(5.0, 2.6, odd.y);
-    float body = max(along * (1.0 - along), 0.0) * 4.0;
+    float body = max(along * (1.0 - along) * 4.0, 0.0);
     float aside = abs(at.x - (row + 0.35 + 0.3 * odd.y) * ROW.x);
-    return smoothstep(-pixel, pixel, ROW.y * sqrt(body) - aside) * step(0.001, body);
+    return smoothstep(-pixel, pixel, ROW.y * body - aside) * step(0.001, body);
 }
 
 void main() {
@@ -58,14 +58,14 @@ void main() {
 
     // Foam: one clean line along the bank with a soft scalloped inside, wider where a bend throws the water, and all
     // over where it lands or falls
-    float bank = 1.0 - cut(0.2 + crest * 0.45, shore + lump * 0.3, 0.02);
+    float bank = 1.0 - cut(0.2 + crest * 0.3, shore + lump * 0.3, 0.02);
     float splash = cut(0.6, froth * 0.95 + lump * 0.9, 0.03) + cut(0.62, fall * 0.8 + lump * 1.1, 0.03);
     float foam = clamp(bank + splash, 0.0, 1.0);
     vec3 white = uAmbientUp.rgb * 0.95 + uSunColor.rgb * (0.25 + 0.4 * shadow);
     white = mix(vec3(dot(white, vec3(0.2, 0.6, 0.2))), white, 0.4) * mix(vec3(0.62, 0.86, 1.1), vec3(1.0), shadow);
     c = mix(c, white, foam * 0.95);
 
-    // Sky on it at a glance, and one broad sheen where it faces the sun
+    // Sky on it at a glance, and one broad blue sheen where it faces the sun
     float edge = 1.0 - max(dot(n, toEye), 0.0);
     edge *= edge;
     vec3 bounce = reflect(-toEye, n);
@@ -75,7 +75,7 @@ void main() {
     glint *= glint;
     glint *= glint;
     glint *= glint;
-    c += uSunColor.rgb * (glint * 0.14 * shadow * (1.0 - foam));
+    c += PALE * (glint * 0.16 * shadow * (1.0 - foam));
 
     // Thin at the very edge, and torn to ribbons as it falls
     float seen = water * mix(0.85, 0.97, max(smoothstep(0.1, 0.6, shore), foam));
