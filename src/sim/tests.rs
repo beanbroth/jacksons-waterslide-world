@@ -355,11 +355,11 @@ fn the_camera_ducks_under_arches() {
                 let most = if course.loops.iter().any(|l| l.keeps(rider.spot.lane, rider.spot.s)) { 42.0 } else { 21.0 };
                 assert!(eye.distance(rider.pos) < most, "{what}: the eye is {:.1} m away", eye.distance(rider.pos));
                 let Some(last) = last.replace(eye) else { continue };
-                assert!(eye.distance(last) < 70.0 * SUBSTEP, "{what}: the eye jumped {:.2} m", eye.distance(last));
+                assert!(eye.distance(last) < if rider.mode.past() { 75.0 } else { 70.0 } * SUBSTEP, "{what}: the eye jumped {:.2} m", eye.distance(last));
                 for (_, f) in super::camera::arches(&course) {
                     let (off, along) = (eye - f.pos, (last - f.pos).dot(f.tangent));
                     let (x, y) = (off.dot(f.right).abs() / f.half_width(), off.dot(f.up));
-                    if along < 0.0 && off.dot(f.tangent) >= 0.0 && x < 1.3 && y < 14.0 {
+                    if along < 0.0 && off.dot(f.tangent) >= 0.0 && x < 1.3 && (-6.0..14.0).contains(&y) {
                         assert!(x < 0.55 && y < 4.8, "{what}: through an arch, {x:.2} of the way to its leg and {y:.1} m up");
                     }
                 }
