@@ -1,4 +1,4 @@
-use super::tests::{HANDS, Hand};
+use super::tests::HANDS;
 use super::{BALL, Camera, Input, Mode, Rider};
 use crate::core::Rng;
 use crate::course::loops::{LONG, RUN_IN, RUN_OUT};

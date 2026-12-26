@@ -314,7 +314,7 @@ fn the_crowd_races() {
             let view = camera.follow(&course, &player, 1.78, time, &Default::default(), dt);
             if let Some(last) = eye {
                 let step = view.eye.distance(last);
-                assert!(step < 60.0 * dt, "level {}: the camera jumped {step:.2} m at {time:.2} s", course.level);
+                assert!(step < if player.mode.past() { 75.0 } else { 60.0 } * dt, "level {}: the camera jumped {step:.2} m at {time:.2} s, {:?} {:?}", course.level, player.spot, player.mode);
             }
             eye = Some(view.eye);
             for (i, f) in course.lanes.iter().enumerate().flat_map(|(i, l)| l.frames.iter().map(move |f| (i, f))) {

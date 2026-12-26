@@ -15,6 +15,7 @@ const FLIGHT_BULGE: f32 = 0.18;
 const EYE_BACK: f32 = 6.5;
 const EYE_UP: f32 = 3.4;
 const ROAD: usize = 60;
+const UPRIGHT: f32 = 0.6;
 
 struct Mark {
     pos: Vec3,
@@ -101,7 +102,8 @@ fn fly(marks: &mut Vec<Mark>, end: &Frame, to: Vec3) {
 }
 
 fn look(sights: &mut Vec<Sight>, road: &[&Frame]) {
-    for (i, f) in road.iter().enumerate().step_by(6) {
+    // Round a loop the camera has a way of its own
+    for (i, f) in road.iter().enumerate().step_by(6).filter(|(_, f)| f.up.y > UPRIGHT) {
         let eye = f.pos - f.tangent * EYE_BACK + Vec3::Y * EYE_UP;
         for ahead in [20.0, 40.0, 60.0] {
             if let Some(seen) = road.get(i + (ahead / STEP) as usize) {

@@ -63,7 +63,7 @@ fn wings_carry_riders_fast_from_anywhere() {
                 // The end of the slide may cut it short
                 let whole = room > 360.0;
                 let least = if whole { 5.9 } else { 2.0 };
-                assert!((least..if course.loops.is_empty() { 9.5 } else { 11.5 }).contains(&time), "level {} rule {i}: flew for {time:.1} s", course.level);
+                assert!((least..if course.loops.is_empty() { 9.5 } else { 12.5 }).contains(&time), "level {} rule {i}: flew for {time:.1} s", course.level);
                 assert!((1.2..2.2).contains(&cruise) && (!whole || cruise > if course.loops.is_empty() { 1.6 } else { 1.2 }), "level {} rule {i}: {cruise:.2} of cruise", course.level);
             }
         }

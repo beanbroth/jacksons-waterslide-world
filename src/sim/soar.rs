@@ -196,7 +196,7 @@ impl Rider {
         self.wings = Some(wings);
         if wings.left <= 0.0 {
             self.fold();
-            self.land(course, self.spot, WEIGHT, fx);
+            self.land(course, Spot { x: self.spot.x.clamp(low.min(high), high.max(low)), ..self.spot }, WEIGHT, fx);
         }
     }
 
