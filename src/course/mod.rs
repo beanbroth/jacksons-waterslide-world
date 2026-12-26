@@ -3,6 +3,7 @@ mod fork;
 mod frame;
 mod furniture;
 pub mod generate;
+pub mod hole;
 pub mod mesh;
 mod pen;
 mod pillars;
@@ -16,6 +17,7 @@ mod water;
 
 pub use frame::Frame;
 pub use furniture::Furniture;
+pub use hole::{Bump, BumpKind, Hole, Restaurant};
 use glam::Vec3;
 pub use rim::Leap;
 #[cfg(test)]
@@ -138,6 +140,8 @@ pub struct Course {
     // The middle of what the last ramp throws riders at, at the height of the ground there
     pub pool: Vec3,
     pub ending: Ending,
+    // What `Ending::Hole` ends in
+    pub hole: Option<Hole>,
     // Stars that earn the wings, in a level that has them
     pub wings: Option<u32>,
     pub stars: Vec<StarSpot>,

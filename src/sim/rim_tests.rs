@@ -58,7 +58,7 @@ fn swinging_clears_the_rim() {
             let mut rider = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
             rider.player = true;
             let (mut fx, mut clock, mut top) = (Fx::default(), 0.0, 0.0_f32);
-            while rider.mode != Mode::Pool {
+            while !rider.mode.past() {
                 clock += 1.0 / 90.0;
                 let axis = [0.0, if clock % 1.1 < 0.55 { 1.0 } else { -1.0 }, 1.0][hand];
                 rider.step(&course, Input { axis, drag: 0.0 }, 1.0 / 90.0, &mut fx);

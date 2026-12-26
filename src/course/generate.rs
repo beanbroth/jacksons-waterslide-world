@@ -1,7 +1,7 @@
 use super::flight::{self, Flight};
 use super::fork;
 use super::pen::{Draft, Pen, RAMP, heading};
-use super::{Course, Ending, Exit, Flavor, Frame, Lane, STEP, scatter, stream};
+use super::{Course, Ending, Exit, Flavor, Frame, Hole, Lane, STEP, scatter, stream};
 use crate::core::Rng;
 use glam::Vec3;
 use std::f32::consts::{PI, TAU};
@@ -318,12 +318,15 @@ pub fn generate(level: u32) -> Course {
             break (layout, pool);
         }
     };
+    let ahead = layout.lanes.last().and_then(|l| l.frames.last()).map_or(Vec3::NEG_Z, |f| (pool - f.pos).with_y(0.0).normalize_or(Vec3::NEG_Z));
+    let hole = level.is_multiple_of(2).then(|| Hole::dig(level, pool, ahead));
     let mut course = Course {
         level,
         lanes: layout.lanes,
         length: layout.distance,
         pool,
-        ending: Ending::Pool,
+        ending: if hole.is_some() { Ending::Hole } else { Ending::Pool },
+        hole,
         wings: None,
         stars: Vec::new(),
         props: Vec::new(),
