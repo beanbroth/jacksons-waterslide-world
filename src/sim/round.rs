@@ -22,7 +22,7 @@ const fn key(s: f32, at: [f32; 3], middle: f32, ahead: f32) -> Key {
 
 // Low behind the rider on the way in, out to the side of every loop, then back in behind
 const IN: [Key; 2] = [key(-10.0, [-31.5, -5.3, -3.2], 0.2, 4.0), key(14.0, [-20.0, 7.0, -3.0], 0.4, 0.0)];
-const ROUND: [Key; 3] = [key(30.0, [-9.0, 19.0, -1.5], 0.5, 0.0), key(44.0, [-3.0, 23.5, -2.0], 0.6, 0.0), key(60.0, [-2.5, 22.5, -0.5], 0.45, 0.0)];
+const ROUND: [Key; 3] = [key(30.0, [-9.0, 17.0, -1.5], 0.5, 0.0), key(44.0, [-3.0, 20.5, -1.5], 0.6, 0.0), key(60.0, [-2.5, 20.0, -0.5], 0.45, 0.0)];
 const OUT: [Key; 2] = [key(78.0, [1.0, 15.0, -3.5], 0.1, 3.0), key(98.0, [15.5, 6.5, -8.0], 0.0, 10.0)];
 // For whoever wants less motion it stays behind, a little to the side
 const CALM_IN: [Key; 2] = [key(-10.0, [-32.0, -4.0, -2.5], 0.3, 4.0), key(14.0, [-29.0, 4.0, 0.0], 0.5, 0.0)];

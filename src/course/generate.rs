@@ -1,6 +1,6 @@
 use super::flight::{self, Flight};
 use super::fork;
-use super::loops::{LONG, Loop, RUN_OUT};
+use super::loops::{LONG, Loop, RUN_OUT, VIEW_HALF};
 use super::pen::{Draft, Pen, RAMP, heading};
 use super::{Course, Ending, Exit, Flavor, Frame, Hole, Lane, STEP, scatter, stream};
 use crate::core::Rng;
@@ -42,8 +42,6 @@ const BESIDE: f32 = 4.0;
 // Course metres nearer than this are neighbours, not another pass
 const NEIGHBOUR: f32 = 60.0;
 const POOL_REACH: f32 = 30.0;
-// Half the width kept free for the camera beside a loop
-const VIEW_HALF: f32 = 6.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Move {

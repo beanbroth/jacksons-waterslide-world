@@ -1,6 +1,6 @@
 use super::models::{Kind, shape};
 use super::footprint::Footprint;
-use crate::course::{Course, Frame, STEP, hole::RIM};
+use crate::course::{Course, Frame, STEP, hole::RIM, loops::VIEW_HALF};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres kept free beside the slide and over it, and round the path of a flight
@@ -11,7 +11,6 @@ const BELOW: f32 = 3.5;
 const FLIGHT_HALF: f32 = 9.0;
 const FLIGHT_ABOVE: f32 = 20.0;
 const FLIGHT_BULGE: f32 = 0.18;
-const VIEW_HALF: f32 = 14.0;
 // The rider's camera and how far down the road it has to see
 const EYE_BACK: f32 = 6.5;
 const EYE_UP: f32 = 3.4;
@@ -63,7 +62,7 @@ impl Keepout {
         }
         // The camera swings out beside a loop and looks back at it
         for l in &course.loops {
-            marks.extend(l.view().map(|pos| Mark { pos, half: VIEW_HALF, above: ABOVE }));
+            marks.extend(l.view().map(|pos| Mark { pos, half: VIEW_HALF, above: FLIGHT_ABOVE }));
         }
         if let Some(hole) = &course.hole {
             marks.push(Mark { pos: hole.mouth, half: RIM, above: FLIGHT_ABOVE });

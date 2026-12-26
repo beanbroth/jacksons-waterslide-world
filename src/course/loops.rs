@@ -14,8 +14,11 @@ const ASIDE: f32 = 10.6;
 const STEPS: [f32; 2] = [0.1, 0.9];
 // Metres at either end by which gravity turns from the ground to the slide's floor
 const TAKE: f32 = 12.0;
-// Metres to the side of its way out that are kept free for the camera, from its middle
-pub const VIEW: f32 = 30.0;
+// Kept free for the camera that swings out beside it: metres along the slide and to the side of its way out from its
+// middle, metres under that, and half the width
+const VIEW: [[f32; 2]; 7] = [[-26.0, 4.0], [-19.0, 12.0], [-11.0, 20.0], [-1.0, 25.0], [0.0, 12.0], [9.0, 18.0], [14.0, 9.0]];
+const VIEW_LOW: f32 = 6.0;
+pub const VIEW_HALF: f32 = 9.0;
 // Metres of the lane before and after it that belong to it
 pub const RUN_IN: f32 = 60.0;
 pub const RUN_OUT: f32 = 26.0;
@@ -75,8 +78,8 @@ impl Loop {
 
     // What the camera needs to see it from the side
     pub fn view(&self) -> impl Iterator<Item = Vec3> {
-        let Self { middle, aside, .. } = *self;
-        (1..=3).map(move |i| middle + aside * VIEW * i as f32 / 3.0)
+        let Self { middle, ahead, aside, .. } = *self;
+        VIEW.into_iter().map(move |[on, out]| middle + ahead * on + aside * out - Vec3::Y * VIEW_LOW)
     }
 }
 
