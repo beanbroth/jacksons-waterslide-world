@@ -61,15 +61,16 @@ impl Slide {
         gl.bind_vertex_array(self.vao.as_ref());
         let far = |p: &Piece| eye.is_some_and(|e| p.bounds.center.distance(e) - p.bounds.reach > FAR);
         let pieces = || self.pieces.iter().filter(|p| seen.sees(p.bounds));
-        runs(gl, pieces().filter(|p| !far(p)).map(|p| &p.full));
-        runs(gl, pieces().filter(|p| far(p)).map(|p| &p.thin));
+        runs(gl, pieces().filter(|p| !far(p)).map(|p| &p.full), 0);
+        runs(gl, pieces().filter(|p| far(p)).map(|p| &p.thin), 0);
     }
 }
 
-pub fn runs<'a>(gl: &Gl, ranges: impl Iterator<Item = &'a Range<i32>>) {
+// Draws ranges that follow one another as one, and those up to `gap` indices apart with what lies between them
+pub fn runs<'a>(gl: &Gl, ranges: impl Iterator<Item = &'a Range<i32>>, gap: i32) {
     let mut run = 0..0;
     for range in ranges {
-        if range.start != run.end {
+        if run.is_empty() || range.start - run.end > gap {
             draw(gl, &run);
             run.start = range.start;
         }

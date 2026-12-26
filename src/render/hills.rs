@@ -5,6 +5,9 @@ use bytemuck::{Pod, Zeroable};
 use std::ops::Range;
 use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
 
+// Indices out of view drawn along to save a draw, six tiles' worth
+const GAP: i32 = 6 * 384;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct HillVertex {
@@ -52,7 +55,7 @@ impl Hillside {
     pub fn draw(&self, gl: &Gl, seen: &Frustum) {
         if !self.tiles.is_empty() {
             gl.bind_vertex_array(self.vao.as_ref());
-            runs(gl, self.tiles.iter().filter(|(ball, _)| seen.sees(*ball)).map(|(_, range)| range));
+            runs(gl, self.tiles.iter().filter(|(ball, _)| seen.sees(*ball)).map(|(_, range)| range), GAP);
         }
     }
 }

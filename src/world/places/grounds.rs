@@ -31,13 +31,9 @@ pub const RAISE: f32 = 26.0;
 const LANDMARK_SIGHT: f32 = 700.0;
 // Metres the sagging middle of something strung over the slide stays above it
 const OVERHEAD: f32 = 15.0;
-// How thick the snow on a roof is, as a share of the house
-const CAP: f32 = 0.08;
-// A house's shaft as a share of its own size, and the metres past which only the shaft shows
-const INSIDE: f32 = 0.93;
-// Just wider than the house, so its windows show on the bare walls at either end
-const WINDOWS: f32 = 1.01;
-const HOUSE_SIGHT: f32 = 100.0;
+// Metres each way of the snowed_house model, and the metres past which it is all that shows of a house
+const SNOWED: f32 = 10.0;
+const HOUSE_SIGHT: f32 = 90.0;
 // The share of houses with a wreath, and how many times its own size that is
 const WREATHS: f32 = 0.6;
 const WREATH: f32 = 2.2;
@@ -317,35 +313,33 @@ impl Grounds {
     // Things going round and round a landmark, one behind the other, `up` metres above its foot
     pub fn orbit(&mut self, plot: &mut Plot, round: &Piece, up: f32, radius: f32, seconds: f32, train: &[Car]) {
         let middle = round.pos + Vec3::Y * up;
-        let half = Vec2::splat(radius + 2.0);
-        if plot.keepout.blocked(&Footprint { middle: middle.xz(), along: Vec2::X, half, low: middle.y, high: middle.y + 6.0 }) {
-            return;
-        }
+        let first = plot.pieces.len();
         for car in train {
             let piece = Piece::new(plot.library, car.name, middle + Vec3::Y * car.up, -car.back / radius).sized(car.scale);
             let (a, b) = car.paint;
             plot.pieces.push(piece.tint(Rgb::hex(a), Rgb::hex(b)).moving(Motion::Circle(radius, seconds)));
         }
+        if plot.pieces[first..].iter().any(|p| plot.keepout.blocked(&p.footprint())) {
+            plot.pieces.truncate(first);
+        }
     }
 
-    // Turns what was placed since `first` into snowed-in houses: a cap on the roof, here and there a wreath on the front,
-    // and a plain shaft inside that is all there is of them from far off
+    // Turns what was placed since `first` into snowed-in houses: a plain one round each, with snow on its roof, is all
+    // there is of them from far off. Here and there a wreath hangs on the front
     pub fn snow_in(&mut self, plot: &mut Plot, first: usize, walls: &[(&str, u32)]) {
-        let [cap, shaft] = ["snowcap", "shaft"].map(|name| plot.library.get(name));
         for i in first..plot.pieces.len() {
             let house = plot.pieces[i];
             let wall = walls.iter().find(|(name, _)| plot.library.get(name).mesh == house.model.mesh).map_or(WHITE, |(_, wall)| Rgb::hex(*wall));
             let size = (house.model.high - house.model.low) * house.scale;
             let turn = Quat::from_rotation_y(house.yaw);
             let middle = house.pos + turn * (house.model.low.midpoint(house.model.high) * house.scale).with_y(0.0);
-            let roof = Vec3::Y * house.model.high.y * house.scale.y;
-            let top = Piece { scale: Vec3::new(size.x, CAP * size.y, size.z) / (cap.high - cap.low), ..Piece::new(plot.library, "snowcap", middle + roof - Vec3::Y * 0.6 * CAP * size.y, house.yaw) };
-            let core = Piece { scale: size * Vec3::new(WINDOWS, INSIDE, INSIDE) / (shaft.high - shaft.low), sight: CITY_SIGHT, ..Piece::new(plot.library, "shaft", middle, house.yaw) };
+            let snowed = Piece { scale: size / SNOWED, sight: CITY_SIGHT, ..Piece::new(plot.library, "snowed_house", middle, house.yaw) };
             plot.pieces[i].sight = HOUSE_SIGHT;
-            plot.pieces.extend([Piece { sight: CITY_SIGHT, ..top }, core.tint(wall, WHITE)]);
+            plot.pieces.push(snowed.tint(wall, WHITE));
             if self.rng.chance(WREATHS) {
                 let front = house.pos + turn * Vec3::Z * (house.model.high.z * house.scale.z + 0.2) + Vec3::Y * size.y * 0.62;
-                plot.pieces.push(Piece { scale: Vec3::new(WREATH, WREATH, 1.0), ..Piece::new(plot.library, "wreath", front, house.yaw) });
+                let wreath = Piece { scale: Vec3::new(WREATH, WREATH, 1.0), ..Piece::new(plot.library, "wreath", front, house.yaw) };
+                plot.pieces.extend(Some(wreath).filter(|w| !plot.keepout.blocked(&w.footprint())));
             }
         }
     }

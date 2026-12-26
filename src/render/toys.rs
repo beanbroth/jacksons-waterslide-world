@@ -10,6 +10,9 @@ use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlVert
 const FINE: f32 = 0.004;
 const FINE_SHADOW: f32 = 0.02;
 
+// A model with no more triangles than this in view is drawn fine throughout, as a second draw would cost more
+const FEW: usize = 1500;
+
 // Vertices looked at in one frame for making rough copies
 const A_FRAME: usize = 3000;
 
@@ -105,22 +108,22 @@ impl Toys {
         self.staging.clear();
         for (toy, bucket) in self.toys.iter_mut().zip(&queue.buckets) {
             let (bounds, light) = (toy.bounds, light.filter(|_| !toy.shadeless));
-            let kept = |copy: Option<bool>, cell: f32| bucket.iter().map(move |instance| {
+            let cell = toy.rough.as_ref().map_or(0.0, |r| r.1);
+            let shown = |ball: Ball| camera.is_none_or(|c| c.sees(ball));
+            let casts = |ball: Ball| SHADES.contains(&ball.reach) && light.is_some_and(|l| l.sees(ball)) && camera.is_none_or(|c| c.shaded(ball));
+            let is_rough = |ball: Ball, fine: f32| camera.map_or(1.0, |c| c.size(ball)) * cell / bounds.reach < fine;
+            let balls = || bucket.iter().map(|i| i.ball(bounds));
+            let few = toy.rough.is_none() || balls().filter(|b| shown(*b)).count() * toy.fine.triangles() <= FEW;
+            // Every shadow of a model comes from the same copy, for one draw
+            let rough_shadows = !few && balls().filter(|b| casts(*b)).all(|b| is_rough(b, FINE_SHADOW));
+            let kept = |rough: bool| bucket.iter().map(move |instance| {
                 let ball = instance.ball(bounds);
-                let grain = camera.map_or(1.0, |c| c.size(ball)) * cell / bounds.reach;
-                let drawn = |fine: f32| copy.is_none_or(|rough| rough == (grain < fine));
-                Kept {
-                    instance,
-                    casts: drawn(FINE_SHADOW) && SHADES.contains(&ball.reach) && light.is_some_and(|l| l.sees(ball)),
-                    shown: drawn(FINE) && camera.is_none_or(|c| c.sees(ball)),
-                }
+                Kept { instance, casts: rough == rough_shadows && casts(ball), shown: rough == (!few && is_rough(ball, FINE)) && shown(ball) }
             });
-            if let Some((rough, cell)) = &mut toy.rough {
-                rough.stage(&mut self.staging, kept(Some(true), *cell));
-                toy.fine.stage(&mut self.staging, kept(Some(false), *cell));
-            } else {
-                toy.fine.stage(&mut self.staging, kept(None, 0.0));
+            if let Some((rough, _)) = &mut toy.rough {
+                rough.stage(&mut self.staging, kept(true));
             }
+            toy.fine.stage(&mut self.staging, kept(false));
         }
         gl.bind_buffer(Gl::ARRAY_BUFFER, self.instances.as_ref());
         // Not STREAM_DRAW: Chrome on Windows then copies the instances again for every draw
@@ -168,6 +171,10 @@ impl Model {
         }
         gl.bind_vertex_array(None);
         Self { vao, ends, casters: 0..0, shown: 0..0 }
+    }
+
+    fn triangles(&self) -> usize {
+        self.ends[Skin::ALL.len() - 1] as usize / 3
     }
 
     // Those only the shadow map sees go first and those only the camera sees last, so each pass draws one run

@@ -25,6 +25,8 @@ pub struct Sight {
 
 // Things that look smaller than this are left out. About two pixels of a small screen
 const SPECK: f32 = 0.003;
+// The same for things whose shadow is left out
+const SHADE_SPECK: f32 = 0.02;
 
 impl Sight {
     // How big a thing looks, as a share of its distance
@@ -34,6 +36,11 @@ impl Sight {
 
     pub fn sees(&self, ball: Ball) -> bool {
         self.size(ball) > SPECK && self.frustum.sees(ball)
+    }
+
+    // Whether the shadow it throws, up to three times as far as it is big, may be in view
+    pub fn shaded(&self, ball: Ball) -> bool {
+        self.size(ball) > SHADE_SPECK && self.frustum.sees(Ball { reach: ball.reach * 3.0 + 1.0, ..ball })
     }
 }
 

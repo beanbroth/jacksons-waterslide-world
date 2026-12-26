@@ -160,7 +160,7 @@ fn landmarks_find_a_place() {
     let mut meshes = Meshes::default();
     let library = Library::from_disk(&mut meshes);
     let sights: [(u32, &[&str]); 3] = [
-        (2, &["xmas_tree", "rink", "statue", "train", "sleigh", "skater"]),
+        (2, &["xmas_tree", "rink", "train", "sleigh", "skater"]),
         (3, &["wonder_wheel", "cyclone", "parachute_jump", "carousel"]),
         (5, &["belvedere", "carousel", "bow_bridge", "bear", "fountain"]),
     ];

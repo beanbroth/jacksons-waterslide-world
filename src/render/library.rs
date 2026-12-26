@@ -5,6 +5,11 @@ use glam::Vec3;
 const MAGIC: &[u8] = b"JWP1";
 const NAMELESS: &str = "a model pack ends too soon";
 
+// Too thin, or too far under the slide, for anyone to miss their shadows, which would cost a draw each
+const NO_SHADOW: &[&str] = &["steel_beam", "steel_brace", "steel_joint", "steel_leg", "board", "boost_chevron", "pennant", "lights", "wreath", "lamp_post", "bench"];
+// Always built round a plain shaft of the same size, whose one shadow does for all of them
+const HOUSES: &[&str] = &["brownstone", "redbrick", "bakery", "walkup", "corner", "rowhouses", "cafe", "market", "shops"];
+
 // A model from web/models, with its corners in its own space
 #[derive(Clone, Copy, Debug)]
 pub struct Model {
@@ -64,7 +69,8 @@ impl Library {
                 });
                 let verts = verts.collect();
                 let indices = (0..indices).map(|_| reader.u16()).collect();
-                models.push((name, Model { mesh: meshes.add(MeshData { verts, indices, shadeless: false }), low, high: low + size }));
+                let shadeless = NO_SHADOW.contains(&name.as_str()) || HOUSES.contains(&name.as_str());
+                models.push((name, Model { mesh: meshes.add(MeshData { verts, indices, shadeless }), low, high: low + size }));
             }
         }
         Self(models)
