@@ -31,10 +31,12 @@ const HASTE: f32 = 3.0;
 const ROUND_PACE: f32 = 0.9;
 // Metres before a loop when the page is told of it
 const LOOP_CALL: f32 = 14.0;
+// A booster gives at least the first of these, and each one after it so much more, up to the last
 const BOOST: f32 = 40.0;
+const BOOST_MORE: f32 = 7.0;
+const TOP: f32 = 58.0;
 // Half a booster pad's length and width, and a little grace across
 const PAD: [f32; 2] = [2.2, 1.8];
-const BOOST_REST: f32 = 0.6;
 // What a whole row of stars is worth, up to a booster's speed
 const SPUR: f32 = 7.0;
 // Across it
@@ -127,7 +129,6 @@ pub struct Rider {
     pub rim: Option<Rim>,
     pub fall: Fall,
     pub wings: Option<Soar>,
-    pub(super) swing: f32,
     pub(super) rim_rest: f32,
     lift: f32,
     rise: f32,
@@ -136,7 +137,8 @@ pub struct Rider {
     pub(super) seam: SpringVec3,
     pub(super) face: Swivel,
     lean: Spring,
-    boost_rest: f32,
+    // The booster pad it is on
+    pad: Option<usize>,
     bob: Spring,
     clock: f32,
     // The fork already told to the page
@@ -195,7 +197,6 @@ impl Rider {
             rim: None,
             fall: Fall::default(),
             wings: None,
-            swing: 0.0,
             rim_rest: 0.0,
             lift: 0.0,
             rise: 0.0,
@@ -204,7 +205,7 @@ impl Rider {
             seam: SpringVec3::default(),
             face: Swivel::at(Quat::IDENTITY),
             lean: Spring::default(),
-            boost_rest: 0.0,
+            pad: None,
             bob: Spring::default(),
             clock: 0.0,
             told: usize::MAX,
@@ -219,7 +220,6 @@ impl Rider {
             return;
         }
         self.clock += dt;
-        self.boost_rest -= dt;
         self.hold = (self.hold - dt).max(if input.drag != 0.0 { FINGER_HOLD } else { KEY_HOLD * input.axis.abs() });
         self.pull += input.drag;
         let most = if self.mode == Mode::Slide { FOLLOW_MOST } else { FOLLOW_AIR } * dt;
@@ -310,7 +310,7 @@ impl Rider {
                 side = f.right * self.drift * inner;
             }
         }
-        self.swing_by(held - self.spot.x, dt);
+        self.rim_rest -= dt;
         self.spot.x = held;
         let vel = track / dt * by + side;
 
@@ -340,37 +340,39 @@ impl Rider {
             Step::Off { lane: end } => {
                 self.spot = Spot { lane: end, s: course.lanes[end].len(), x: self.spot.x };
                 self.settle(course, vel, dt);
-                let sway = side.dot(self.across);
-                let twist = (self.steer + sway / STEER + self.twist).clamp(-1.0, 1.0);
-                let flight = Flight::launch(course, end, self.spot.x, self.pos, self.along * self.speed, sway * 0.5, twist);
-                self.flight = Some(flight);
-                self.mode = Mode::Fly;
-                // The flight starts from where the seam left the body
-                self.seam = SpringVec3::default();
-                (self.lift, self.rise) = (0.0, 0.0);
-                // Fx makes the player's own water from its moves
-                if self.player {
-                    fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
-                } else {
-                    fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
-                }
+                self.take_off(course, end, self.along * self.speed, side.dot(self.across), fx);
             }
         }
     }
 
-    fn boost(&mut self, course: &Course, fx: &mut Fx) {
-        if self.boost_rest > 0.0 {
-            return;
+    // Off the end of a lane. `sway` is its speed across and `vel` the rest of it
+    pub(super) fn take_off(&mut self, course: &Course, end: usize, vel: Vec3, sway: f32, fx: &mut Fx) {
+        let twist = (self.steer + sway / STEER + self.twist).clamp(-1.0, 1.0);
+        self.flight = Some(Flight::launch(course, end, self.spot.x, self.pos, vel, sway * 0.5, twist));
+        self.mode = Mode::Fly;
+        // The flight starts from where the seam left the body
+        self.seam = SpringVec3::default();
+        (self.lift, self.rise) = (0.0, 0.0);
+        // Fx makes the player's own water from its moves
+        if self.player {
+            fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
+        } else {
+            fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
         }
+    }
+
+    fn boost(&mut self, course: &Course, fx: &mut Fx) {
         let s = self.spot;
         let on = |b: &Spot| b.lane == s.lane && (b.s - s.s).abs() < PAD[0] && (b.x - s.x).abs() < PAD[1];
-        if course.boosts.iter().any(on) {
-            self.speed = self.speed.max(BOOST * self.pace.clamp(0.7, 1.0));
-            self.boost_rest = BOOST_REST;
+        let pad = course.boosts.iter().position(on);
+        if pad.is_some() && pad != self.pad {
+            let pace = self.pace.clamp(0.7, 1.0);
+            self.speed = (self.speed + BOOST_MORE).clamp(BOOST * pace, TOP * pace);
             if self.player {
                 fx.say(Event::Boost, self.pos, 0.0, 0.0, 0.0);
             }
         }
+        self.pad = pad;
     }
 
     // A little faster for a second or so. In the air it is felt from the landing on
@@ -457,7 +459,7 @@ impl Rider {
         let seat = seat(&f, spot.x);
         let fall = -self.vel.dot(seat.up) * weight;
         self.impact = (fall / 14.0).clamp(0.15, 1.0);
-        self.speed = self.vel.dot(f.tangent).max(self.speed * 0.95).clamp(SLOWEST * self.pace, BOOST);
+        self.speed = self.vel.dot(f.tangent).max(self.speed * 0.95).clamp(SLOWEST * self.pace, TOP);
         self.drift = self.vel.dot(seat.across) * 0.5;
         (self.lift, self.rise) = (0.0, (fall * BOUNCE).clamp(0.0, BOUNCE_MOST));
         self.spot = spot;

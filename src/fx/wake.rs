@@ -13,15 +13,13 @@ const SWELL: Tune = Tune::new(2.2, 0.8);
 const LEAN: Tune = Tune::new(1.6, 0.8);
 const FAR: f32 = 32.0;
 
-// The V behind: seconds it lasts, the share of the rider's speed its water keeps, half its width at the rider and the
-// metres a second it spreads at
-const LIFE: f32 = 0.7;
-const FLOW: f32 = 0.8;
+// The V behind stays where it was made: seconds it lasts, half its width at the rider, the metres a second it spreads at
+// and the metres between two places it is kept at
+const LIFE: f32 = 0.9;
 const NARROW: f32 = 0.5;
-const SPREAD: f32 = 2.2;
-const NODES: usize = 16;
-// How fast a sharp bend in it rounds off, as a share of the bend each second
-const SMOOTH: f32 = 14.0;
+const SPREAD: f32 = 2.6;
+const GAP: f32 = 1.4;
+const NODES: usize = 40;
 const ACROSS: usize = 9;
 const ACROSS_OTHERS: usize = 5;
 // Metres between two nodes that a jump or a fork has parted
@@ -44,7 +42,6 @@ const RING_STEPS: usize = 28;
 #[derive(Clone, Copy)]
 struct Node {
     spot: Spot,
-    along: f32,
     age: f32,
     strength: f32,
     mark: f32,
@@ -61,9 +58,9 @@ struct Ring {
 // One rider's wake: two sheets off its bow and a V that stays behind on the water
 struct Track {
     nodes: Vec<Node>,
-    since: f32,
-    // Metres of water it has gone through
+    // Metres of water it has gone through, and that at the last node
     mark: f32,
+    kept: f32,
     amount: Spring,
     lean: Spring,
     spot: Spot,
@@ -79,9 +76,9 @@ fn shore(water: &Stream, x: f32) -> f32 {
 impl Track {
     fn new() -> Self {
         Self {
-            nodes: Vec::with_capacity(NODES + 2),
-            since: 0.0,
+            nodes: Vec::with_capacity(NODES),
             mark: 0.0,
+            kept: 0.0,
             amount: Spring::default(),
             lean: Spring::default(),
             spot: Spot::default(),
@@ -99,17 +96,8 @@ impl Track {
         self.seen = true;
         self.nodes.retain_mut(|n| {
             n.age += dt / LIFE;
-            let Step::On(spot) = course.advance(n.spot, n.along * dt) else { return false };
-            n.spot = spot;
             n.age < 1.0
         });
-        for i in 1..self.nodes.len().saturating_sub(1) {
-            let (before, after) = (self.nodes[i - 1].spot, self.nodes[i + 1].spot);
-            let spot = &mut self.nodes[i].spot;
-            if before.lane == spot.lane && after.lane == spot.lane {
-                spot.x += ((before.x + after.x) * 0.5 - spot.x) * (SMOOTH * dt).min(1.0);
-            }
-        }
         self.ring = self.ring.and_then(|r| match course.advance(r.spot, r.along * dt) {
             Step::On(spot) if r.age < 1.0 => Some(Ring { spot, age: r.age + dt / RING_LIFE, ..r }),
             _ => None,
@@ -124,14 +112,10 @@ impl Track {
         };
         self.amount.step(rider.wet * ramp(SPEEDS.0, SPEEDS.1, rider.speed) * afloat, SWELL, dt);
         self.lean.step((rider.drift / 14.0).clamp(-1.0, 1.0), LEAN, dt);
-        self.mark += rider.speed * (1.0 - FLOW) * dt;
-        self.since += dt;
-        if self.since >= LIFE / NODES as f32 {
-            self.since = 0.0;
-            if self.nodes.len() < NODES + 2 && rider.mode == Mode::Slide {
-                let strength = self.amount.value.clamp(0.0, 1.0);
-                self.nodes.push(Node { spot: rider.spot, along: rider.speed * FLOW, age: 0.0, strength, mark: self.mark });
-            }
+        self.mark += rider.speed * dt;
+        if self.mark - self.kept >= GAP && self.nodes.len() < NODES && rider.mode == Mode::Slide {
+            self.kept = self.mark;
+            self.nodes.push(Node { spot: rider.spot, age: 0.0, strength: self.amount.value.clamp(0.0, 1.0), mark: self.mark });
         }
     }
 
@@ -149,7 +133,7 @@ impl Track {
     }
 
     fn trail(&self, course: &Course, amount: f32, seed: f32, wide: usize, foam: &mut Foam) {
-        let head = Node { spot: self.spot, along: 0.0, age: 0.0, strength: amount, mark: self.mark };
+        let head = Node { spot: self.spot, age: 0.0, strength: amount, mark: self.mark };
         let mut last: Option<Vec3> = None;
         for n in self.nodes.iter().chain((amount > 0.0).then_some(&head)) {
             let lane = &course.lanes[n.spot.lane];

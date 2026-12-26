@@ -7,9 +7,9 @@ use crate::render::Meshes;
 use glam::Vec3;
 
 // Seconds from the mouth to the ground, for the player and for the last of the others
-const QUICKEST: f32 = 4.0;
-const SLOWEST: f32 = 9.0;
-const LAST: f32 = 14.0;
+const QUICKEST: f32 = 9.0;
+const SLOWEST: f32 = 16.0;
+const LAST: f32 = 22.0;
 
 fn check(rider: &Rider, hole: &Hole, note: &str) {
     assert!(rider.pos.is_finite() && rider.vel.is_finite() && rider.face.turn.is_finite(), "{note}: {:?}", rider.pos);

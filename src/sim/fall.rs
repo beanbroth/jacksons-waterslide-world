@@ -13,7 +13,7 @@ const GRAVITY: f32 = 22.0;
 // Metres a second it settles at with nothing in the way, and how it slows sideways
 pub const FALL: f32 = 15.0;
 // It should all take about this many seconds. Metres behind that make for a faster fall
-const PLAN: f32 = 5.6;
+const PLAN: f32 = 11.0;
 const HURRY: f32 = 0.5;
 const MOST: f32 = 32.0;
 const AIR: f32 = 0.35;
@@ -28,7 +28,7 @@ const FASTEST: f32 = 28.0;
 const HIGHEST: f32 = 11.0;
 // Seconds after which a bumped thing is springy again, and into the fall after which nothing holds anyone up
 const SPENT: f32 = 1.2;
-const TIRED: f32 = 7.5;
+const TIRED: f32 = 14.0;
 // Slower down than this for so long and it is pushed to the middle
 const STUCK: f32 = 3.0;
 const PATIENCE: f32 = 0.5;

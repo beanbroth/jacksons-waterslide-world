@@ -5,28 +5,37 @@ use std::f32::consts::{PI, TAU};
 // Metres from the middle to where the rock round the mouth meets the ground
 pub const RIM: f32 = 22.0;
 // Metres down to the end of the neck, where the cave opens, and to the floor
-pub const NECK: f32 = 72.0;
-pub const DEPTH: f32 = 86.0;
+pub const NECK: f32 = 144.0;
+pub const DEPTH: f32 = 158.0;
 // Metres down and from the middle to the wall there
-const WALL: [(f32, f32); 19] = [
+const WALL: [(f32, f32); 28] = [
     (-1.4, 13.6),
     (2.0, 13.0),
-    (8.0, 12.2),
-    (9.0, 10.6),
-    (17.0, 10.0),
-    (23.0, 9.6),
-    (24.0, 8.2),
-    (32.0, 7.9),
-    (39.0, 7.5),
-    (40.0, 6.4),
-    (49.0, 6.2),
-    (56.0, 5.9),
-    (57.0, 5.2),
-    (66.0, 5.0),
+    (9.0, 12.4),
+    (10.0, 11.4),
+    (19.0, 11.0),
+    (28.0, 10.6),
+    (29.0, 9.8),
+    (38.0, 9.5),
+    (47.0, 9.2),
+    (48.0, 8.4),
+    (58.0, 8.2),
+    (67.0, 7.9),
+    (68.0, 7.2),
+    (78.0, 7.0),
+    (87.0, 6.8),
+    (88.0, 6.2),
+    (98.0, 6.1),
+    (108.0, 5.9),
+    (109.0, 5.4),
+    (119.0, 5.3),
+    (128.0, 5.2),
+    (129.0, 4.9),
+    (138.0, 4.9),
     (NECK, 4.8),
-    (73.2, 7.0),
-    (75.0, 11.0),
-    (78.0, 13.6),
+    (145.2, 7.0),
+    (147.0, 11.0),
+    (150.0, 13.6),
     (DEPTH, 14.8),
 ];
 // How much the wall bulges as a share of its reach, and metres the ledges wander up and down
@@ -40,7 +49,7 @@ const FLARE: f32 = 1.6;
 // Metres down to the first thing that sticks out, between one and the next, and to the last
 const FIRST: f32 = 12.0;
 const EVERY: f32 = 5.0;
-const LAST: f32 = 67.0;
+const LAST: f32 = 139.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Restaurant {
@@ -188,17 +197,16 @@ impl Hole {
         let mut hole = Self { mouth, turn, restaurant, bumps: Vec::new() };
         let mut rng = Rng::new(level as u64 + 6000);
         let mut deck = DECK;
-        for i in (1..deck.len()).rev() {
-            deck.swap(i, rng.below(i + 1));
-        }
         // The first is under where riders fly into the far wall
         let mut turn = PI;
-        for (i, kind) in deck.into_iter().enumerate() {
-            let depth = FIRST + i as f32 * EVERY;
-            if depth > LAST {
-                break;
+        for i in 0..=((LAST - FIRST) / EVERY) as usize {
+            let card = i % deck.len();
+            if card == 0 {
+                for i in (1..deck.len()).rev() {
+                    deck.swap(i, rng.below(i + 1));
+                }
             }
-            hole.bumps.push(hole.bump(kind, turn, depth, &mut rng));
+            hole.bumps.push(hole.bump(deck[card], turn, FIRST + i as f32 * EVERY, &mut rng));
             turn += PI + rng.signed() * 0.9;
         }
         hole
@@ -258,7 +266,7 @@ mod tests {
         for i in 0..24 {
             let turn = i as f32 / 24.0 * TAU;
             assert!(reach(turn, 0.0) > 11.5 && (4.2..5.6).contains(&reach(turn, NECK)), "{} {}", reach(turn, 0.0), reach(turn, NECK));
-            for depth in 0..72 {
+            for depth in 0..NECK as i32 {
                 let depth = depth as f32;
                 let far = reach(turn, depth);
                 let way = Vec3::new(turn.sin(), 0.0, turn.cos());
@@ -274,7 +282,7 @@ mod tests {
     fn nothing_blocks_the_way_down() {
         for level in (2..=40).step_by(2) {
             let hole = Hole::dig(level, Vec3::ZERO, Vec3::NEG_Z);
-            assert!(hole.bumps.len() >= 10);
+            assert!(hole.bumps.len() >= 24);
             for depth in 0..NECK as i32 {
                 let free = (0..200).any(|i| {
                     let turn = i as f32 * 2.4;
