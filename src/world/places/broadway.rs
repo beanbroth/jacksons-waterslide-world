@@ -24,9 +24,11 @@ const FAR: &[House] = &[
     House { name: "tower_crown", odds: 2, rise: TOWER, paints: DUSK },
 ];
 
-// Shares of the way down at which the landmarks come into view, in either order
-const SPOTS: [f32; 5] = [0.14, 0.34, 0.52, 0.72, 0.97];
-const LANDMARKS: [(&str, f32); 5] = [("ball", 1.8), ("chrysler", 0.9), ("empire", 0.9), ("ball", 1.1), ("wtc", 0.5)];
+// Shares of the way down at which the landmarks come into view. Each level starts further into the list, and the New
+// Year's ball always stands over the finish. The number is how far a sunk one's top is over the slide
+const SPOTS: [f32; 4] = [0.12, 0.34, 0.52, 0.72];
+const LANDMARKS: [(&str, f32, Option<f32>); 5] =
+    [("broadway", 1.0, Some(34.0)), ("ball", 1.4, None), ("square", 1.0, Some(12.0)), ("chrysler", 0.7, None), ("empire", 0.7, None)];
 const LAMPS: [Rgb; 4] = [Rgb::hex(0xfff2c0), Rgb::hex(0x9fd4ff), Rgb::hex(0xffb0e0), Rgb::hex(0xc8b4ff)];
 const LAMP_EVERY: usize = 110;
 const LAMP_OFF: f32 = 70.0;
@@ -68,27 +70,36 @@ pub fn furnish(plot: &mut Plot) {
     }
     street.start(plot, Rgb::hex(0x9c5a8c), Rgb::hex(0xf0c0d8));
     for (i, share) in SPOTS.into_iter().enumerate() {
-        let (name, scale) = LANDMARKS[(i + plot.course.level as usize / 5 * 2) % LANDMARKS.len()];
-        street.frame(plot, name, share, scale, 0.0);
+        let (name, scale, above) = LANDMARKS[(i + plot.course.level as usize / 5) % LANDMARKS.len()];
+        street.frame(plot, name, share, scale, above);
     }
+    street.frame(plot, "ball", 0.97, 1.8, None);
+    // The red steps, with theatres either side
+    street.beyond(plot, "steps", 0.0, POOL + 8.0, 1.8);
+    street.beyond(plot, "marquee", 0.5, POOL + 8.0, 1.2);
+    street.beyond(plot, "marquee", -0.5, POOL + 8.0, 1.2);
     let theatres = Block {
         from: 0.02,
         to: 0.5,
         houses: SQUARE,
         roof: (14.0, 60.0),
+        low: 0.28,
         gaps: 0.1,
-        fronts: &[("screen", 0.8), ("blade_theatre", 0.5), ("screen", 0.5), ("blade_hotel", 0.4)],
-        tops: &[],
-        strung: &[],
+        fronts: &[("screen", 0.8), ("blade_theatre", 0.4), ("zipper", 0.35), ("screen", 0.4), ("blade_hotel", 0.3)],
+        tops: &["show_king", "show_splash", "show_cats"],
+        strung: &["street_sign"],
     };
     street.line(plot, &theatres);
     street.line(plot, &Block {
         from: 0.5,
         to: 0.985,
-        fronts: &[("screen", 0.9), ("blade_pizza", 0.4), ("screen", 0.7), ("blade_theatre", 0.4), ("blade_noodle", 0.3)],
+        fronts: &[("screen", 0.9), ("zipper", 0.35), ("blade_pizza", 0.4), ("screen", 0.5), ("blade_theatre", 0.4)],
         ..theatres
     });
-    street.fill(plot, FAR, 0.17, 240.0, (24.0, 120.0));
+    if plot.course.ending == Ending::Pool {
+        street.round(plot, &Block { roof: (40.0, 90.0), ..theatres }, POOL + 38.0);
+    }
+    street.fill(plot, FAR, 0.0, 0.17, 240.0, (24.0, 120.0));
     street.kerb(plot, 0.72, 0.96, 14.0, &["marquee", "lamp", "steps", "hotdog"]);
     street.steam(plot, 0.5, 0.97);
     street.hang(plot, "blimp", 0.3, Vec3::new(-40.0, 24.0, 90.0), 2.0, Motion::Bob);

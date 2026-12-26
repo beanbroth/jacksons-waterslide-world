@@ -11,7 +11,7 @@ from mathutils import Matrix, Vector
 ROOT = Path(__file__).resolve().parents[2]
 SLOTS = {"fixed": 0, "A": 1, "B": 2}
 # Patterns the shaders draw on a face, mirrored by the facades in src/render/shaders/toy.frag
-FACADES = {"plain": 0, "windows": 1, "glass": 2, "piers": 3, "screen": 4, "bulbs": 5, "brick": 6}
+FACADES = {"plain": 0, "windows": 1, "glass": 2, "piers": 3, "screen": 4, "bulbs": 5, "brick": 6, "news": 7}
 GLOSS = 0.2
 
 

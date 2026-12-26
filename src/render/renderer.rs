@@ -229,7 +229,7 @@ impl Renderer {
 fn programs(gl: &Gl) -> Result<Programs, JsValue> {
     let speck = include_str!("shaders/speck.frag");
     let nothing = "void main() {}";
-    let toy = compile(gl, "toy", include_str!("shaders/toy.vert"), include_str!("shaders/toy.frag"))?;
+    let toy = compile(gl, "toy", include_str!("shaders/toy.vert"), concat!(include_str!("shaders/signs.glsl"), include_str!("shaders/toy.frag")))?;
     let toy_depth = compile(gl, "toy depth", include_str!("shaders/toy_depth.vert"), nothing)?;
     let slide = compile(gl, "slide", include_str!("shaders/slide.vert"), include_str!("shaders/slide.frag"))?;
     let slide_depth = compile(gl, "slide depth", include_str!("shaders/slide_depth.vert"), nothing)?;

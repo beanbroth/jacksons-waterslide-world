@@ -2,7 +2,7 @@
 # it is wanted, to stand sunk in the ground with its roof at any height. The recipe says which paints take a tint
 import math
 import parts
-from parts import box, loft, paint, parapet, post, ring, tank
+from parts import box, loft, paint, parapet, post, ring, tank, words
 
 parts.fresh()
 wall, trim, roof = paint("wall"), paint("trim"), paint("roof")
@@ -95,4 +95,26 @@ def rooftop():
         post(x, -5, TOP + 1.6, 0.9, 0.2, 0.5, steel, 6)
 
 
-{f.__name__: f for f in (brick, loft_house, step, crown, deco, slab, slant, shaft, rooftop)}[entry["shape"]]()
+# A theatre district tower with the street's name down its front in lights
+def broadway():
+    box(0, 0, 0, 26, 24, TOP, wall, roof)
+    parapet(26.4, 24.4, TOP - 0.8, 2, 0.6, trim)
+    tank(6, 4, TOP, 2.4, paint("wood"), steel, paint("cap"))
+    box(0, -12.6, TOP - 76, 12.4, 1.6, 84, paint("bulbs"))
+    box(0, -13.3, TOP - 75, 10.4, 0.6, 82, paint("board"))
+    for i, letter in enumerate("BROADWAY"):
+        words(letter, 0, TOP + 1.6 - i * 10.1, 11.5, -13.75, paint("letters"), 8.4)
+
+
+# The red steps on a roof of their own, under a wall of screens
+def square():
+    box(0, 0, 0, 40, 36, TOP - 14, wall, roof)
+    parapet(40.4, 36.4, TOP - 14.6, 1.6, 0.6, trim)
+    for i in range(10):
+        box(0, -12 + i * 1.9, TOP - 14, 26, 1.9, 1 + i * 0.95, paint("red"), paint("glass"))
+    box(0, 12, TOP - 14, 34, 9, 26, paint("dark"))
+    box(0, 7.3, TOP + 8, 32, 0.6, 3.2, paint("bulbs"))
+    words("TIMES SQUARE", 0, TOP + 9.6, 3.4, 6.85, paint("letters"), 29)
+
+
+{f.__name__: f for f in (brick, loft_house, step, crown, deco, slab, slant, shaft, rooftop, broadway, square)}[entry["shape"]]()
