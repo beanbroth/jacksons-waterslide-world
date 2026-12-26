@@ -67,6 +67,9 @@
 @media (max-aspect-ratio: 1/1) {
   .closet { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: 60rem; height: 47vh; margin: 0 auto; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-bottom: max(0.8rem, env(safe-area-inset-bottom)); }
   .tabs { padding: 0; }
+  /* What the tabs and the name leave of the closet, and names that fit a narrow phone */
+  .btn.person { max-height: calc(47vh - 14rem); }
+  .person > .who { font-size: min(1.6rem, 3.7vw); }
   #wardrobe .purse { right: auto; left: var(--left); }
   .btn.done { top: var(--top); bottom: auto; min-height: 4.4rem; padding: 0 1.6rem; font-size: 2rem; }
   /* Beside the feet, so nothing hides the shoes on trial */

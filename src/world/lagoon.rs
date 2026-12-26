@@ -30,7 +30,7 @@ const DANCERS: [f32; 4] = [-6.0, -2.6, 2.4, 6.2];
 const FLOATS: [(f32, f32); 8] =
     [(-1.9, 21.2), (-1.4, 21.4), (-0.9, 21.4), (-0.42, 22.4), (0.42, 22.4), (0.9, 21.4), (1.4, 21.4), (1.9, 21.2)];
 const CHAIRS: [f32; 2] = [-1.5, 1.5];
-const LOUNGERS: [(f32, f32); 6] = [(-1.42, 34.0), (-1.62, 34.5), (1.42, 34.0), (1.62, 34.5), (-0.8, 40.0), (0.8, 40.0)];
+const CORNERS: [(f32, f32); 6] = [(-1.4, 33.6), (-1.62, 32.5), (1.4, 33.6), (1.62, 32.5), (-0.12, 36.0), (0.12, 36.0)];
 const POLES: usize = 14;
 const POLE_RING: f32 = 42.5;
 const PARADE: [(f32, f32, f32); 3] = [(-0.42, 62.0, 25.0), (0.36, 74.0, 34.0), (0.85, 58.0, 23.0)];
@@ -73,6 +73,8 @@ struct Look {
     arch: [Rgb; 2],
     cloth: [Rgb; 3],
     floats: &'static [Float],
+    // What stands in the plaza's corners, and its size
+    corners: [(&'static str, f32); 3],
     // Giant balloons, like those of a New York parade
     parade: [(&'static str, f32, Rgb, Rgb); 3],
 }
@@ -86,6 +88,7 @@ fn look(scene: Scene) -> Look {
             arch: [Rgb::hex(0x14724a), Rgb::hex(0x2fd06c)],
             cloth: [RED, BLUE, YELLOW],
             floats: &[Model("float_taxi", 1.0, 0.0), Model("prop_slice", 8.5, 0.15), Thing(Kind::Duck, 1.1), Thing(Kind::Flamingo, 1.1), Thing(Kind::Donut, 1.2)],
+            corners: [("pool_lounger", 1.0), ("prop_hotdog_cart", 1.9), ("prop_hydrant", 2.2)],
             parade: [("prop_duck", 11.0, YELLOW, WHITE), ("mark_star", 4.6, WHITE, WHITE), ("prop_pretzel", 9.0, WHITE, WHITE)],
         },
         Scene::Christmas => Look {
@@ -94,6 +97,7 @@ fn look(scene: Scene) -> Look {
             arch: [Rgb::hex(0xd8242f), Rgb::hex(0x2fd06c)],
             cloth: [RED, GREEN, RED],
             floats: &[Model("prop_present", 2.6, 0.7), Model("prop_bauble", 2.8, 0.8), Thing(Kind::Duck, 1.1), Model("prop_swim", 3.0, 0.2)],
+            corners: [("prop_snowman", 2.0), ("prop_cane", 3.6), ("prop_present", 2.4)],
             parade: [("prop_ginger", 9.5, WHITE, WHITE), ("prop_snowman", 7.5, RED, WHITE), ("mark_star", 4.6, WHITE, WHITE)],
         },
         Scene::Coney => Look {
@@ -102,6 +106,7 @@ fn look(scene: Scene) -> Look {
             arch: [Rgb::hex(0x1f7bff), Rgb::hex(0xffd22e)],
             cloth: [TEAL, ORANGE, PINK],
             floats: &[Thing(Kind::Crocodile, 1.1), Thing(Kind::Flamingo, 1.1), Model("prop_hotdog", 5.0, 0.1), Thing(Kind::BeachBall, 0.8), Thing(Kind::Donut, 1.2)],
+            corners: [("pool_lounger", 1.0), ("prop_icecream", 3.4), ("prop_popcorn", 2.2)],
             parade: [("prop_icecream", 9.0, PINK, WHITE), ("prop_duck", 11.0, YELLOW, WHITE), ("prop_ball", 9.0, RED, BLUE)],
         },
         Scene::Broadway => Look {
@@ -110,6 +115,7 @@ fn look(scene: Scene) -> Look {
             arch: [Rgb::hex(0x6a35e0), Rgb::hex(0xffb52e)],
             cloth: [PURPLE, PINK, BLUE],
             floats: &[Thing(Kind::Unicorn, 1.1), Model("prop_hat", 3.6, 0.6), Thing(Kind::Donut, 1.2), Model("prop_swim", 3.0, 0.2)],
+            corners: [("prop_spotlight", 2.8), ("prop_drum", 2.2), ("prop_popcorn", 2.4)],
             parade: [("prop_hat", 10.0, PINK, WHITE), ("mark_star", 4.8, WHITE, WHITE), ("prop_drum", 8.0, RED, WHITE)],
         },
         Scene::Park => Look {
@@ -118,6 +124,7 @@ fn look(scene: Scene) -> Look {
             arch: [Rgb::hex(0x2c7a3f), Rgb::hex(0xff9a2e)],
             cloth: [ORANGE, GREEN, YELLOW],
             floats: &[Thing(Kind::Duck, 1.1), Model("prop_pumpkin", 3.0, 0.6), Thing(Kind::Unicorn, 1.1), Thing(Kind::BeachBall, 0.8)],
+            corners: [("pool_lounger", 1.0), ("prop_basket", 2.2), ("prop_leaves", 3.2)],
             parade: [("prop_pumpkin", 10.0, WHITE, WHITE), ("prop_duck", 11.0, YELLOW, WHITE), ("prop_leaf", 24.0, RED, WHITE)],
         },
     }
@@ -201,12 +208,18 @@ impl Lagoon {
             self.audience.join(around(0.0, 28.6, FLOOR) + forward * Vec3::X * x, forward, course.level, wardrobe);
         }
         pieces.extend(CHAIRS.map(|turn| piece("pool_chair", turn, 28.6, FLOOR)).into_iter().filter(clear));
-        for (i, (turn, r)) in LOUNGERS.into_iter().enumerate() {
-            pieces.extend(Some(piece("pool_lounger", turn, r, FLOOR).tint(look.cloth[i % 3], WHITE)).filter(clear));
+        for (i, (turn, r)) in CORNERS.into_iter().enumerate() {
+            let (name, scale) = look.corners[i % 3];
+            let mut prop = piece(name, turn, r, FLOOR).sized(scale).tint(look.cloth[i % 3], WHITE);
+            // Most have their origin in the middle
+            prop.pos.y += pool.y + FLOOR - prop.footprint().low;
+            pieces.extend(Some(prop).filter(clear));
         }
         for i in 0..POLES {
             let turn = (i as f32 + 0.5) / POLES as f32 * TAU;
             self.flags.extend(Some(piece("pool_flag", turn, POLE_RING, FLOOR).tint(look.cloth[i % 3], WHITE)).filter(clear));
+            let (between, sagitta) = (turn + 0.5 / POLES as f32 * TAU, (0.5 / POLES as f32 * TAU).cos());
+            pieces.extend(Some(piece("pool_lights", between, POLE_RING * sagitta, FLOOR).tint(look.trim, look.cloth[0])).filter(clear));
         }
 
         for (i, (turn, r)) in FLOATS.into_iter().enumerate() {
