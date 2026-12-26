@@ -315,7 +315,11 @@ impl Game {
             self.player.step(&self.course, input, dt, &mut self.fx);
             self.crowd.step(&self.course, &mut self.player, dt, &mut self.fx);
         }
-        self.stars.step(self.player.pos, self.player.mode == Mode::Soar, dt, &mut self.fx);
+        if self.stars.step(self.player.pos, self.player.mode == Mode::Soar, dt, &mut self.fx) {
+            self.player.spur();
+            self.fx.say(Event::Row, self.player.pos, 0.0, 0.0, 0.0);
+            self.fx.halo(&self.player);
+        }
         self.earn(dt);
         self.bodies.clear();
         self.bodies.push((self.player.pos, self.player.vel));

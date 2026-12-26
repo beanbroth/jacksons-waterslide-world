@@ -14,6 +14,8 @@ const NEAR_END = 0.85;
 const BEAT = 1000 / 2.7;
 // Steps up a major pentatonic scale, in semitones
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21].map(step => 2 ** (step / 12));
+// The steps of it that run up when a whole row of stars is caught
+const CHIME = [3, 5, 7, 9];
 // What each PropKind in src/course/mod.rs sounds like, as sound and pitch
 const SMASHES = [
   [['wood', 1]],
@@ -95,6 +97,10 @@ on(EVENT.Soar, ({ x }) => {
   play('boost', { pitch: 0.85, x });
   play('woah', { wait: 0.15 });
   play('cheer', { volume: 0.5, wait: 0.3 });
+});
+on(EVENT.Row, ({ x }) => {
+  CHIME.forEach((step, i) => play('star', { pitch: SCALE[step], volume: 0.9, wait: 0.06 + i * 0.07, x }));
+  play('boost', { volume: 0.35, pitch: 1.3, x });
 });
 on(EVENT.Land, ({ a, x }) => play(a < 0.3 ? 'splash' : 'land', { volume: 0.5 + a * 0.5, x }));
 on(EVENT.Smash, ({ a, b, x }) => {

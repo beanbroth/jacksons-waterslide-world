@@ -1,14 +1,13 @@
 use super::BALL;
 use crate::core::ramp;
 use crate::course::Course;
+use crate::course::flight::{GRAVITY, LEAST_RISE, POP};
 use glam::{Quat, Vec3, Vec3Swizzles};
 use std::f32::consts::TAU;
 
-const POP: f32 = 2.5;
 const HANG: f32 = 1.6;
 const SHORTEST: f32 = 1.3;
 const LONGEST: f32 = 1.8;
-const GRAVITY: f32 = 16.0;
 const LIGHTEST: f32 = 11.0;
 const HEAVIEST: f32 = 24.0;
 // How far down the next lane riders may come down
@@ -96,7 +95,7 @@ impl Flight {
     fn to_lane(course: &Course, lane: usize, x: f32, pos: Vec3, vel: Vec3) -> Plan {
         let next = &course.lanes[lane];
         let speed = vel.xz().length().max(8.0);
-        let rise = (vel.y + POP).max(6.0);
+        let rise = (vel.y + POP).max(LEAST_RISE);
         let mut best = Plan { to: pos, arrive: vel, length: HANG, rise, gravity: GRAVITY, s: 0.0, x: 0.0, safe: 1.0 };
         // Riders come in over the rim of the next lane, never through its side
         let start = next.frame(0.0);
@@ -137,7 +136,7 @@ impl Flight {
     }
 
     fn to_pool(course: &Course, pos: Vec3, vel: Vec3) -> Plan {
-        let rise = (vel.y + POP).max(6.0);
+        let rise = (vel.y + POP).max(LEAST_RISE);
         let drop = (pos.y - course.pool.y).max(0.0);
         let length = (rise + (rise * rise + 2.0 * GRAVITY * drop).sqrt()) / GRAVITY;
         let off = flat(pos + vel * length - course.pool).clamp_length_max(POOL_SPREAD);
