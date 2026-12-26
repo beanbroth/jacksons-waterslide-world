@@ -42,9 +42,9 @@ const FALL_LOOK: f32 = 3.0;
 const FALL_CLEAR: f32 = 1.1;
 // At the bottom, metres back from the middle of the cave and up off its floor, on a wide screen and on a narrow one. It
 // looks at a spot in front of the restaurant and drifts from side to side
-const CAVE_BACK: [f32; 2] = [10.5, 12.8];
-const CAVE_HIGH: [f32; 2] = [3.0, 4.2];
-const CAVE_LOOK: Vec3 = Vec3::new(0.0, 2.6, -5.0);
+const CAVE_BACK: [f32; 2] = [8.6, 12.8];
+const CAVE_HIGH: [f32; 2] = [2.8, 3.6];
+const CAVE_LOOK: Vec3 = Vec3::new(0.0, 3.1, -5.0);
 const CAVE_DRIFT: f32 = 1.4;
 // From this far off the eye eases into an arch's opening: metres above the slide's floor, and a share of half its width
 const DUCK: f32 = 18.0;

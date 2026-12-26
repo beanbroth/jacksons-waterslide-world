@@ -167,7 +167,8 @@ impl Pitfall {
             self.put(true, self.models.lights, at, WHITE, WHITE);
         }
         for i in 0..7 {
-            let turn = i as f32 / 7.0 * TAU + 0.3;
+            // None hang in front of the restaurant's sign
+            let turn = PI + mix(0.9, TAU - 0.9, i as f32 / 6.0);
             let at = sized(round(turn, rng.range(7.2, 9.6), 10.6 - DEPTH), Quat::from_rotation_y(turn), Vec3::splat(rng.range(0.7, 1.2)));
             self.put(true, self.models.icicle, at, Rgb::hex(0xd1766a), WHITE);
         }

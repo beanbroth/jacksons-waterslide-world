@@ -71,7 +71,7 @@ pub fn wendys(b: &mut Kit) {
         b.paint(STEEL);
         rod(b, HERE, [x, 4.2, 0.1], [x, 5.0, 0.45], (0.1, 0.1), 6);
     }
-    neon(b, spot(-3.1, 3.55, 0.12), "OPEN", 0xff4f6a);
+    neon(b, spot(-3.1, 2.5, 0.14), "OPEN", 0xff3f6a);
 }
 
 // Red seats, a table and lamps behind the glass

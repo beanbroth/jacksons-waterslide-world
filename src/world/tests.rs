@@ -7,7 +7,7 @@ use super::piece::Piece;
 use super::places::{Plot, furnish};
 use super::{LandMap, Theme, World};
 use crate::character::Wardrobe;
-use crate::course::{Course, Frame, generate::generate};
+use crate::course::{Course, Frame, generate::generate, hole::DEPTH};
 use crate::render::{Instance, HillMesh, Library, MeshData, Meshes, Queue, View};
 use glam::{Vec3, Vec3Swizzles, Vec4};
 use std::f32::consts::TAU;
@@ -154,5 +154,31 @@ fn the_view_stays_in_budget() {
         let mean = (sums.0 / views, sums.1 / views);
         println!("level {level}: {} triangles in {} models, at most {} in {}", mean.0, mean.1, most.0, most.1);
         assert!(mean.0 < TRIANGLES && mean.1 <= MODELS, "level {level} has {} triangles in {} models on average", mean.0, mean.1);
+    }
+}
+
+// All the way down the middle looking at the floor, and round the cave at the restaurant. The staff counts too
+#[test]
+fn the_hole_stays_in_budget() {
+    let mut meshes = Meshes::default();
+    let (wardrobe, library) = (Wardrobe::new(&mut meshes), Library::from_disk(&mut meshes));
+    let mut world = World::new(&mut meshes, &library);
+    let mut queue = Queue::new(meshes.0.len());
+    for level in [2, 4, 6, 8, 10] {
+        let course = generate(level);
+        let hole = course.hole.as_ref().expect("even levels end in a hole");
+        world.build(&course, &Theme::of(level), &wardrobe, &library);
+        let down = (0..12).map(|i| Vec3::new(0.0, 6.0 - 7.0 * i as f32, 3.0)).map(|at| look(hole.world(at), hole.world(at - Vec3::Y * 9.0 + Vec3::NEG_Z * 3.8)));
+        let cave = [-1.4, 0.0, 1.4].map(|x| look(hole.world(Vec3::new(x, 3.0 - DEPTH, 12.8)), hole.world(Vec3::new(0.0, 3.0 - DEPTH, -5.0))));
+        let mut most = (0, 0);
+        for view in down.chain(cave) {
+            queue.clear();
+            world.draw(&view, &wardrobe, &mut queue);
+            let models = drawn(&queue, &meshes, &view);
+            let triangles: usize = models.iter().map(|(_, count, size)| count * size).sum();
+            most = (most.0.max(triangles), most.1.max(models.len()));
+        }
+        println!("level {level}: the hole is at most {} triangles in {} models", most.0, most.1);
+        assert!(most.0 < MOST_TRIANGLES && most.1 <= MOST_MODELS, "level {level}: {} triangles in {} models", most.0, most.1);
     }
 }
