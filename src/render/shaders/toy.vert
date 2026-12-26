@@ -30,7 +30,7 @@ const float GRAIN = 0.0, STUDS = 1.0, BRICK = 2.0, CONCRETE = 3.0, WOOD = 4.0, S
 // Mirrors Stuff in ../stuff.rs, sides and top of each
 const vec3 STUFFS[20] = vec3[20](
     vec3(GRAIN, 1.6, 0.3), vec3(GRAIN, 1.6, 0.3),
-    vec3(GRAIN, 0.9, 0.45), vec3(STUDS, 1.4, 0.8),
+    vec3(GRAIN, 0.9, 0.3), vec3(STUDS, 1.4, 0.8),
     vec3(BRICK, 0.23, 1.0), vec3(STUDS, 0.4, 1.0),
     vec3(CONCRETE, 0.26, 1.0), vec3(STUDS, 0.4, 1.0),
     vec3(WOOD, 0.9, 1.0), vec3(WOOD, 0.9, 1.0),
