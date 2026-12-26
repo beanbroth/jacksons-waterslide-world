@@ -29,6 +29,7 @@ const RIM = ['BIG AIR!', 'RADICAL!', 'AIR TIME!'];
 const SOAR = 'SUPER WINGS!';
 const ROW = 'ALL STARS!';
 const LOOP = 'LOOP!';
+const BOUNCE = 'BOING!';
 const PICK = 'PICK A PATH!';
 const FIRST = 'FIRST PLACE!';
 
@@ -57,6 +58,7 @@ export function calls(slot, open, busy) {
   on(EVENT.Soar, () => news(SOAR, YELLOW));
   on(EVENT.Row, () => news(ROW, YELLOW));
   on(EVENT.Loop, ({ a }) => { if (!a) news(LOOP, ORANGE); });
+  on(EVENT.Bounce, ({ a, c }) => { if (a === 2 && !c) news(BOUNCE, ORANGE); });
   on(EVENT.Fork, () => news(PICK, YELLOW));
   on(EVENT.Path, ({ a }) => { if (PATHS[a]) news(...PATHS[a]); });
   on(EVENT.Place, ({ a }) => { if (a === 1 && clock > 4) news(FIRST, YELLOW); });
@@ -64,7 +66,7 @@ export function calls(slot, open, busy) {
   const all = (list, paint) => list.map(text => [text, SIZE, paint]);
   return {
     words: [
-      ...all(BONK, RED), ...all(DODGE, GREEN), ...all(RIM, BLUE), ...all([...SMASHED, LAND, PICK, FIRST, SOAR, ROW], YELLOW), ...all([...TUMBLED.flat(), LOOP], ORANGE), ...all(Object.values(COMBOS), PINK),
+      ...all(BONK, RED), ...all(DODGE, GREEN), ...all(RIM, BLUE), ...all([...SMASHED, LAND, PICK, FIRST, SOAR, ROW], YELLOW), ...all([...TUMBLED.flat(), LOOP, BOUNCE], ORANGE), ...all(Object.values(COMBOS), PINK),
       ...PATHS.filter(Boolean).map(([text, paint]) => [text, SIZE, paint]),
     ],
     combo(stars) {

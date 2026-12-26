@@ -20,6 +20,9 @@ const CHIME = [3, 5, 7, 9];
 const SWISHES = 6;
 const SWISH_APART = 0.22;
 const SWISH_RISE = 0.9;
+// Two landings on the giant trampoline and the throw off it: pitch and volume of the spring
+const SPRINGS = [[1, 0.8], [0.6, 1], [1.35, 1]];
+const OTHERS = 0.3;
 // What each PropKind in src/course/mod.rs sounds like, as sound and pitch
 const SMASHES = [
   [['wood', 1]],
@@ -114,6 +117,14 @@ on(EVENT.Loop, ({ x }) => {
   }
   play('woah', { pitch: 1.1, wait: 1.5 });
   play('fly', { volume: 0.8, pitch: 1.15, wait: 2.1 });
+});
+on(EVENT.Bounce, ({ a, c, x }) => {
+  const [pitch, volume] = SPRINGS[a] ?? SPRINGS[0];
+  play('boing', { pitch, volume: c ? volume * OTHERS : volume, x });
+  if (c) return;
+  if (a < 2) return play('ball', { pitch: 0.7, volume: 0.7, x });
+  play('fly', { pitch: 0.85, x });
+  play('woah', { wait: 0.15 });
 });
 on(EVENT.Land, ({ a, x }) => play(a < 0.3 ? 'splash' : 'land', { volume: 0.5 + a * 0.5, x }));
 on(EVENT.Smash, ({ a, b, x }) => {

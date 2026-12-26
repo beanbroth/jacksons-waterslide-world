@@ -31,6 +31,8 @@ const NEAR: f32 = 10.0;
 const END_ROOM: f32 = 1.5;
 // Metres before a loop by which a jump is back, and past it where one may start
 const LOOP_ROOM: (f32, f32) = (16.0, 4.0);
+// Metres of the ramp to a trampoline that stay free of jumps, and of the slide after it while the camera swings back
+const BOUNCE_ROOM: (f32, f32) = (16.0, 40.0);
 // How far the rims of two lanes may be apart where a jump goes from one lane to the next
 const JOINT: f32 = 1.0;
 const STEER: f32 = 1.2;
@@ -64,9 +66,12 @@ impl Rider {
         (self.room(course, side) > self.speed * QUICKEST).then_some(side)
     }
 
-    // Metres of this rim ahead that a jump may use: up to a loop, a ramp or where the rim ends as two lanes join
+    // Metres of this rim ahead that a jump may use: up to a loop, a ramp, a trampoline or where the rim ends as two lanes join
     fn room(&self, course: &Course, side: f32) -> f32 {
         let (Spot { lane, s, .. }, l) = (self.spot, &course.lanes[self.spot.lane]);
+        if course.bounce.is_some_and(|b| b.lane + 1 == lane) && s < BOUNCE_ROOM.1 {
+            return 0.0;
+        }
         let loops = course.loops.iter().filter(|l| l.lane == lane && s < l.to() + LOOP_ROOM.1);
         let before = loops.map(|l| l.from - LOOP_ROOM.0 - s).fold(f32::MAX, f32::min);
         let end = l.len() - s;
@@ -74,7 +79,8 @@ impl Rider {
             Step::On(there) => edge(&course.lanes[there.lane].frame(0.0)) - there.x * side < JOINT,
             Step::Off { .. } => false,
         };
-        if goes_on { before } else { before.min(end - END_ROOM) }
+        let short = if course.bounce_after(lane).is_some() { BOUNCE_ROOM.0 } else { END_ROOM };
+        if goes_on { before } else { before.min(end - short) }
     }
 
     // Up off the edge, once it is `there` or near enough to a row of stars. `climb` is its speed up the wall

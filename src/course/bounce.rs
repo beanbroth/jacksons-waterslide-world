@@ -129,6 +129,10 @@ mod tests {
                 assert!(l.lane != b.lane + 1 || l.from > 120.0, "level {level}: a loop right after it");
                 assert!(l.lane != b.lane || l.to() < before.len() - 120.0, "level {level}: a loop right before it");
             }
+            for l in &course.leaps {
+                assert!(l.spot.lane != b.lane || l.spot.s + l.arc.reach < before.len() - 16.0, "level {level}: a row over the rim by the ramp");
+                assert!(l.spot.lane != b.lane + 1 || l.spot.s > 40.0, "level {level}: a row over the rim where they come down");
+            }
             let at = (before.start + before.len()) / course.length;
             println!("level {level}: at {at:.2}, {:.0} m up, {} loops, forks {:?}", b.middle.y, course.loops.len(), [before, after].map(|l| l.exits.len()));
             // Clear of every other pass of the slide, and high enough for its legs
