@@ -7,8 +7,8 @@ use crate::props::Stars;
 use crate::render::Meshes;
 
 // Rides to the first moment `now` says to put the wings on, then watches the flight through the camera. Says how long it
-// took, how fast it went on the whole and which mode it left
-fn flight(course: &Course, axis: f32, aspect: f32, now: impl Fn(&Rider) -> bool) -> Option<(f32, f32, Mode)> {
+// took, how fast it went on the whole, which mode it left and how much slide was left to it
+fn flight(course: &Course, axis: f32, aspect: f32, now: impl Fn(&Rider) -> bool) -> Option<(f32, f32, Mode, f32)> {
     let mut rider = Rider::new(course, Spot { lane: 0, s: 4.0, x: 0.0 });
     rider.player = true;
     let (mut fx, mut camera) = (Fx::default(), Camera::default());
@@ -20,7 +20,7 @@ fn flight(course: &Course, axis: f32, aspect: f32, now: impl Fn(&Rider) -> bool)
             return None;
         }
     }
-    let from = rider.mode;
+    let (from, room) = (rider.mode, course.length - rider.distance(course));
     rider.soar(course, &mut fx);
     let (mut time, mut gone, mut eye) = (0.0, 0.0, None);
     while rider.mode == Mode::Soar {
@@ -35,13 +35,13 @@ fn flight(course: &Course, axis: f32, aspect: f32, now: impl Fn(&Rider) -> bool)
         eye = Some(at);
     }
     assert!(rider.soar == 0.0 && rider.wings.is_none());
-    Some((time, gone / time, from))
+    Some((time, gone / time, from, room))
 }
 
 #[test]
 fn wings_carry_riders_fast_from_anywhere() {
     let mut left = [0; 4];
-    for course in (1..=10).chain([20, 40]).map(generate::generate) {
+    for course in (1..=30).map(generate::generate) {
         for (axis, aspect) in [(0.0, 1.78), (1.0, 0.46), (-1.0, 0.46)] {
             let fork = |r: &Rider| course.lanes[r.spot.lane].exits.len() > 1 && course.lanes[r.spot.lane].len() - r.spot.s < 60.0;
             let ramp = |r: &Rider| course.lanes[r.spot.lane].jump && course.lanes[r.spot.lane].len() - r.spot.s < 12.0;
@@ -56,12 +56,14 @@ fn wings_carry_riders_fast_from_anywhere() {
                 &late,
             ];
             for (i, now) in rules.iter().enumerate() {
-                let Some((time, pace, from)) = flight(&course, axis, aspect, now) else { continue };
+                let Some((time, pace, from, room)) = flight(&course, axis, aspect, now) else { continue };
                 left[from as usize] += 1;
                 let cruise = pace / super::rider::CRUISE;
-                let least = if i == 6 { 2.0 } else { 5.9 };
+                // The end of the slide may cut it short
+                let whole = room > 360.0;
+                let least = if whole { 5.9 } else { 2.0 };
                 assert!((least..9.5).contains(&time), "level {} rule {i}: flew for {time:.1} s", course.level);
-                assert!((1.2..2.2).contains(&cruise) && (i == 6 || cruise > 1.6), "level {} rule {i}: {cruise:.2} of cruise", course.level);
+                assert!((1.2..2.2).contains(&cruise) && (!whole || cruise > 1.6), "level {} rule {i}: {cruise:.2} of cruise", course.level);
             }
         }
     }

@@ -309,6 +309,8 @@ impl Rider {
                 let flight = Flight::launch(course, end, self.spot.x, self.pos, self.along * self.speed, sway * 0.5, twist);
                 self.flight = Some(flight);
                 self.mode = Mode::Fly;
+                // The flight starts from where the seam left the body
+                self.seam = SpringVec3::default();
                 (self.lift, self.rise) = (0.0, 0.0);
                 // Fx makes the player's own water from its moves
                 if self.player {
