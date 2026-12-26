@@ -2,7 +2,7 @@ import { Spring, wake } from './feel.js';
 
 const FILL = [1.6, 1];
 // Roughly the wasm's size, only to pace the bar
-const EXPECTED = 1_100_000;
+const EXPECTED = 1_350_000;
 
 const root = document.querySelector('#intro .loading-bar');
 const fill = root.firstElementChild;

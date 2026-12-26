@@ -224,18 +224,18 @@ def deck():
         box((half * 2, long / count - 0.04, 0.1), woods[i * 2 % 3], place((0, -(i + 0.5) * long / count, -0.05)), 0)
     red = paint("#e8262b", gloss=0.7)
     for y in (-0.15, -long + 0.15):
-        box((half * 2 + 0.15, 0.3, 0.7), red, place((0, y, -0.52)), 0.05)
+        box((half * 2 + 0.15, 0.3, 0.7), red, place((0, y, -0.52)), 0)
     for x in (-half + 0.1, half - 0.1):
-        box((0.3, long, 0.7), red, place((x, -long / 2, -0.52)), 0.05)
+        box((0.3, long, 0.7), red, place((x, -long / 2, -0.52)), 0)
     box((half * 2 - 0.6, long - 0.6, 0.12), dark, place((0, -long / 2, -0.7)), 0)
     corners = [(-half, -0.3), (-half, -long / 2), (-half, -long), (-half / 3, -long), (half / 3, -long), (half, -long), (half, -long / 2), (half, -0.3)]
     corners = [(x * 0.975, max(y, -long + 0.2)) for x, y in corners]
     for x, y in corners:
         pull(around(0.11, 4, 0.5), 1.25, steel, place((x, y, 0)))
-        ball(0.17, paint(WHITE, "A", 0.85, 0.2), place((x, y, 1.33)), 6, 4)
+        ball(0.17, paint(WHITE, "A", 0.85, 0.2), place((x, y, 1.33)), 6, 3)
     for (x, y), (u, v) in zip(corners, corners[1:]):
         for z, r in ((1.12, 0.075), (0.6, 0.045)):
-            rod((x, y, z), (u, v, z), r, B if z > 1 else steel, 5 if z > 1 else 3)
+            rod((x, y, z), (u, v, z), r, B if z > 1 else steel, 4 if z > 1 else 3)
 
 
 # Pillars are of rolled steel. One metre long up from the origin and one in radius, stretched to fit

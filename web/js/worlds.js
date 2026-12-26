@@ -10,3 +10,5 @@ const WORLDS = [
 // Levels in one trip round the worlds
 export const ROUND = WORLDS.length;
 export const worldOf = level => WORLDS[(level - 1) % ROUND];
+// Which levels end in the hole, as src/course/generate.rs has it
+export const drops = level => level % 2 === 0;

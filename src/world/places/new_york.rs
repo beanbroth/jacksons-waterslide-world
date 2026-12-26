@@ -18,7 +18,7 @@ const BROWN: &[(u32, u32)] = &[(0x8a5f49, 0xffffff)];
 const RED: &[(u32, u32)] = &[(0xb9533f, 0xffffff)];
 const SAND: &[(u32, u32)] = &[(0xd3b88c, 0xffffff)];
 const RUST: &[(u32, u32)] = &[(0xb0643c, 0xffffff)];
-const NAVY: &[(u32, u32)] = &[(0x456275, 0xffffff)];
+const NAVY: &[(u32, u32)] = &[(0x6c9dba, 0xffffff)];
 
 const MIDTOWN: &[House] = &[
     House { name: "tower_deco", odds: 4, rise: TOWER, paints: LIMESTONE },
@@ -113,14 +113,15 @@ pub fn furnish(plot: &mut Plot) {
     }
     street.start(plot, Rgb::hex(0xe9d3ac), Rgb::hex(0xf7ead0));
     for ((name, scale), share) in tour.landmarks.into_iter().zip(SPOTS) {
-        street.frame(plot, name, share, scale, 0.0);
+        street.frame(plot, name, share, scale, None);
     }
-    street.line(plot, &Block { from: 0.02, to: 0.24, houses: MIDTOWN, roof: (6.0, 50.0), gaps: 0.12, fronts: &[("flag", 0.4)], tops: &[], strung: &[] });
+    street.line(plot, &Block { from: 0.02, to: 0.24, houses: MIDTOWN, roof: (6.0, 50.0), low: 0.0, gaps: 0.12, fronts: &[("flag", 0.4)], tops: &[], strung: &[] });
     street.line(plot, &Block {
         from: 0.24,
         to: 0.47,
         houses: DOWNTOWN,
         roof: (6.0, 60.0),
+low: 0.0,
         gaps: 0.12,
         fronts: &[("flag", 0.25), ("blade_hotel", 0.3)],
         tops: &[],
@@ -133,6 +134,7 @@ pub fn furnish(plot: &mut Plot) {
         to: lofts.1,
         houses: brick,
         roof: (8.0, 24.0),
+low: 0.15,
         gaps: 0.1,
         fronts: &[("escape", 0.75), ("flag", 0.3)],
         tops: &["tank", "tank", "sign_ducks", "sign_open"],
@@ -143,12 +145,17 @@ pub fn furnish(plot: &mut Plot) {
         to: shops.1,
         houses: SHOPS,
         roof: (6.0, 24.0),
+low: 0.15,
         gaps: 0.1,
         fronts: &[("blade_noodle", 0.5), ("blade_pizza", 0.5), ("flag", 0.2)],
         tops: &["sign_pizza", "tank", "sign_splash"],
         strung: &["lanterns"],
     });
-    street.fill(plot, FAR, 0.17, 260.0, (24.0, 130.0));
+    if plot.course.ending == Ending::Pool {
+        street.round(plot, &Block { from: 0.0, to: 1.0, houses: SHOPS, roof: (16.0, 26.0), low: 0.0, gaps: 0.0, fronts: &[("flag", 0.5)], tops: &[], strung: &[] }, POOL + 8.0);
+    }
+    street.fill(plot, SHOPS, 0.7, 0.6, (22.0, 110.0), (16.0, 24.0));
+    street.fill(plot, FAR, 0.0, 0.17, (40.0, 260.0), (24.0, 130.0));
     street.hang(plot, "helicopter", 0.3, Vec3::new(26.0, 12.0, 40.0), 1.0, Motion::Bob);
     street.hang(plot, "blimp", 0.5, Vec3::new(-40.0, 22.0, 90.0), 2.0, Motion::Bob);
     street.kerb(plot, 0.7, 0.96, 14.0, &["lamp", "hotdog", "lamp", "light"]);

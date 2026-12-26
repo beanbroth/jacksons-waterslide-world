@@ -12,6 +12,8 @@ mod fall_tests;
 #[cfg(test)]
 mod rim_tests;
 #[cfg(test)]
+mod row_tests;
+#[cfg(test)]
 mod soar_tests;
 #[cfg(test)]
 mod tests;
