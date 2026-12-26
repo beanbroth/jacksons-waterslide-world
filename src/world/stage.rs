@@ -4,8 +4,9 @@ use crate::core::{Rgb, wave};
 use crate::render::{Library, Queue, Sprite, SpriteShape, View};
 use glam::Vec3;
 
-// Where the character stands on the title and wardrobe screens, facing +z, out of sight of any slide
-pub const STAGE: Vec3 = Vec3::new(0.0, 48.0, 4000.0);
+// Where the character stands on the title and wardrobe screens, facing +z. Far from the origin, edges would shimmer as positions
+// lose their last digits
+pub const STAGE: Vec3 = Vec3::new(0.0, 48.0, 0.0);
 
 // Where the camera stands and what it looks at, from the stage, and where the tree goes and how big it is. The menu's column takes the left
 // of a wide screen and the bottom of a tall one. HELLO's are mirrored in web/css/intro.css
