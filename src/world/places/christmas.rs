@@ -1,5 +1,5 @@
 use super::Plot;
-use super::grounds::{Car, Face, Grounds, JOLLY, PLAIN, Paints, Row, part};
+use super::grounds::{Car, Face, Grounds, JOLLY, PLAIN, Paints, RAISE, Row, part};
 use crate::core::Rgb;
 use crate::course::Ending;
 use crate::world::hills::{BAY, Site, Soil};
@@ -92,7 +92,7 @@ fn snow(site: &Site) -> Soil {
 }
 
 fn big_tree(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(tree) = grounds.landmark(plot, &[part("xmas_tree", Vec3::ZERO, scale)], share, 12.0) else { return };
+    let Some(tree) = grounds.landmark(plot, &[part("xmas_tree", Vec3::ZERO, scale)], share, 12.0, RAISE) else { return };
     trim(plot, grounds, &tree);
     grounds.orbit(plot, &tree, 0.0, tree.footprint().half.x + 6.0, 14.0, TRAIN);
 }
@@ -107,7 +107,7 @@ fn trim(plot: &mut Plot, grounds: &mut Grounds, tree: &Piece) {
 // The tree over the ice, with the golden statue between them and skaters going round below the flags
 fn rockefeller(plot: &mut Plot, grounds: &mut Grounds, share: f32) {
     let parts = [part("xmas_tree", Vec3::Z * -22.0, 2.4), part("rink", Vec3::Z * 21.0, 1.25), part("statue", Vec3::new(0.0, 0.5, 0.5), 2.2)];
-    let Some(tree) = grounds.landmark(plot, &parts, share, 3.0) else { return };
+    let Some(tree) = grounds.landmark(plot, &parts, share, 3.0, RAISE) else { return };
     trim(plot, grounds, &tree);
     let ice = Piece { pos: tree.pos + Quat::from_rotation_y(tree.yaw) * Vec3::Z * 43.0, ..tree };
     grounds.orbit(plot, &ice, 0.6, 11.0, 11.0, SKATERS);

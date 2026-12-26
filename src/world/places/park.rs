@@ -1,5 +1,5 @@
 use super::Plot;
-use super::grounds::{Face, Grounds, JOLLY, PLAIN, Paints, Row, part};
+use super::grounds::{Face, Grounds, JOLLY, PLAIN, Paints, RAISE, Row, part};
 use crate::core::Rgb;
 use crate::course::Ending;
 use crate::world::hills::{BAY, Site, Soil};
@@ -76,7 +76,7 @@ fn lawn(site: &Site, ponds: &[Vec2]) -> Soil {
 // A pond with its own landmark: the bridge or the zoo's animals. The water is painted on level ground
 fn pond(plot: &mut Plot, grounds: &mut Grounds, ponds: &mut Vec<Vec2>, share: f32, zoo: bool) {
     let (name, scale, room) = if zoo { ("bear", 3.0, POND - 6.0) } else { ("bow_bridge", 1.9, 4.0) };
-    let Some(middle) = grounds.landmark(plot, &[part(name, Vec3::ZERO, scale)], share, room) else { return };
+    let Some(middle) = grounds.landmark(plot, &[part(name, Vec3::ZERO, scale)], share, room, 0.0) else { return };
     ponds.push(middle.pos.xz());
     let spot = |turn: f32, out: f32| middle.pos + Quat::from_rotation_y(middle.yaw + turn) * Vec3::Z * out;
     if zoo {
@@ -103,14 +103,14 @@ pub fn furnish(plot: &mut Plot) {
     let mut ponds = Vec::new();
     let flip = (plot.course.level / 5) % 2 == 1;
     let (first, second) = if flip { (0.18, 0.45) } else { (0.45, 0.18) };
-    g.landmark(plot, &[part("belvedere", Vec3::ZERO, 2.0)], first, 2.0);
-    if let Some(carousel) = g.landmark(plot, &[part("carousel", Vec3::ZERO, 2.4)], second, 6.0) {
+    g.landmark(plot, &[part("belvedere", Vec3::ZERO, 2.0)], first, 2.0, RAISE);
+    if let Some(carousel) = g.landmark(plot, &[part("carousel", Vec3::ZERO, 2.4)], second, 6.0, RAISE) {
         plot.pieces.last_mut().expect("the carousel").motion = Motion::Turn(0.05);
         g.ring(plot, &carousel, &row(&["bench"], 0.0, 1.0, 1.0), 8, 26.0);
     }
     pond(plot, g, &mut ponds, 0.32, true);
     pond(plot, g, &mut ponds, 0.66, false);
-    g.landmark(plot, &[part("fountain", Vec3::ZERO, 3.4)], 0.8, 3.0);
+    g.landmark(plot, &[part("fountain", Vec3::ZERO, 3.4)], 0.8, 3.0, 0.0);
     pond(plot, g, &mut ponds, 0.95, false);
 
     g.row(plot, &Row { out: (3.5, 9.0), scale: (1.1, 1.8), paints: LEAVES, face: Face::Any, ..row(TREES, 0.0, 1.0, 9.0) });

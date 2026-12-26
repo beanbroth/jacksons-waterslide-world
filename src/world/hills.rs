@@ -4,6 +4,8 @@ use crate::render::{Ball, HillMesh, HillVertex, mesh::pack};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres between corners, and corners along a tile
+// Built up ground starts this far from the middle of the slide
+const CLEAR: f32 = 15.0;
 const CELL: f32 = 9.0;
 const TILE: usize = 8;
 // Metres past the outermost slide that the land reaches, and from the slide where it starts to fall away
@@ -85,17 +87,24 @@ impl Hills {
         if f.x > f.y { a + (b - a) * f.x + (d - b) * f.y } else { a + (d - c) * f.x + (c - a) * f.y }
     }
 
-    // Levels a round place, never higher than the lowest ground there, and says how high it is now
-    pub fn terrace(&mut self, at: Vec2, radius: f32) -> f32 {
-        let y = self.footing(at, radius);
+    // Levels a round place at a height between those `span` gives
+    pub fn terrace(&mut self, at: Vec2, radius: f32, y: f32) {
         for i in 0..self.spots.len() {
             let corner = self.low + Vec2::new((i % self.cols) as f32, (i / self.cols) as f32) * CELL;
             let out = corner.distance(at) - radius - CELL;
             if out < radius {
-                self.spots[i].0 = mix(y, self.spots[i].0, ramp(0.0, radius, out));
+                let (own, near) = self.spots[i];
+                self.spots[i].0 = mix(y, own, ramp(0.0, radius, out)).min(own + banked(near));
             }
         }
-        y
+    }
+
+    // The lowest and highest a round place could be levelled at: down to its lowest ground, or up on a bank that stays
+    // clear of the slide
+    pub fn span(&self, at: Vec2, radius: f32) -> (f32, f32) {
+        let low = self.footing(at, radius);
+        let edge = (0..12).map(|i| at + Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_6) * (radius + CELL));
+        (low, edge.map(|p| self.height(p) + banked(self.spots[self.cell(p).0].1 - CELL)).fold(f32::MAX, f32::min).max(low))
     }
 
     // Whether a round thing there would stand in the water or over the hole
@@ -155,6 +164,11 @@ impl Hills {
         }
         mesh
     }
+}
+
+// How far ground may be built up at a distance from the slide's middle
+fn banked(near: f32) -> f32 {
+    (near - CLEAR).max(0.0)
 }
 
 fn marks(course: &Course) -> Vec<Mark> {
