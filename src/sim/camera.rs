@@ -46,9 +46,10 @@ const CAVE_BACK: [f32; 2] = [9.4, 12.8];
 const CAVE_HIGH: [f32; 2] = [2.8, 3.6];
 const CAVE_LOOK: Vec3 = Vec3::new(0.0, 2.9, -5.0);
 const CAVE_DRIFT: f32 = 1.4;
-// It starts its swing there this many metres above the floor and has it done by the second, and hurries
+// It starts its swing there this many metres above the floor and has it done by the second. The eye hurries, and the look
+// more, or it would stare at bare floor
 const SWING: [f32; 2] = [26.0, 6.0];
-const HURRY: f32 = 1.2;
+const HURRY: [f32; 2] = [1.2, 2.4];
 // Down there the rider is never further from the middle of the view than this share of the way to its edge
 const SIGHT: f32 = 0.72;
 // From this far off the eye eases into an arch's opening: metres above the slide's floor, and a share of half its width
@@ -254,9 +255,9 @@ impl Camera {
         }
         self.anchor.value += carried;
         self.anchor.step(target, ANCHOR, dt);
-        let hurry = mix(1.0, HURRY, swing);
-        self.offset.step(offset, OFFSET, dt * hurry);
-        self.look.step(look, LOOK, dt * hurry);
+        let hurry = HURRY.map(|h| mix(1.0, h, swing) * dt);
+        self.offset.step(offset, OFFSET, hurry[0]);
+        self.look.step(look, LOOK, hurry[1]);
         if self.was == Mode::Fly && rider.mode == Mode::Slide {
             self.thump.kick(-0.3 - 0.4 * rider.impact, THUMP);
         }
