@@ -1,4 +1,4 @@
-use super::kit::{Kit, ball, cloth, rod, slab, spot, tube};
+use super::kit::{Kit, ball, rod, slab, spot, tube};
 use super::look::{glowing, shiny};
 use super::nature::{bead, present};
 use crate::render::Paint;
@@ -60,16 +60,4 @@ fn reindeer(b: &mut Kit, at: Affine3A, lead: bool) {
     ball(b, at, [0.0, 0.75, -0.9], [0.14; 3], 5);
     b.paint(if lead { glowing(0xff3b3b, 1.0) } else { shiny(0x3a2a24) });
     bead(b, at, [0.0, 1.62, 1.66], if lead { 0.15 } else { 0.09 });
-}
-
-// A flag flying along +x from the top of a six unit pole, with a standing ripple in it
-pub fn pennant(b: &mut Kit) {
-    b.paint(WHITE);
-    rod(b, Affine3A::IDENTITY, [0.0, -6.0, 0.0], [0.0, 0.2, 0.0], (0.13, 0.1), 5);
-    bead(b, Affine3A::IDENTITY, [0.0, 0.3, 0.0], 0.24);
-    let wave = |u: f32| 0.28 * (u * 5.4).sin() * u;
-    for (paint, low, high) in [(Paint::A.gloss(0.2), -0.62, 0.0), (Paint::B.gloss(0.2), -1.0, -0.62)] {
-        b.paint(paint);
-        cloth(b, Affine3A::IDENTITY, 8, 1, |u, v| Vec3::new(3.4 * u, (low + (high - low) * v) * 1.7 * (1.0 - 0.15 * u), wave(u)));
-    }
 }
