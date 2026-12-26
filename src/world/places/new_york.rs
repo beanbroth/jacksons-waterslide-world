@@ -18,7 +18,7 @@ const BROWN: &[(u32, u32)] = &[(0x8a5f49, 0xffffff)];
 const RED: &[(u32, u32)] = &[(0xb9533f, 0xffffff)];
 const SAND: &[(u32, u32)] = &[(0xd3b88c, 0xffffff)];
 const RUST: &[(u32, u32)] = &[(0xb0643c, 0xffffff)];
-const NAVY: &[(u32, u32)] = &[(0x456275, 0xffffff)];
+const NAVY: &[(u32, u32)] = &[(0x6c9dba, 0xffffff)];
 
 const MIDTOWN: &[House] = &[
     House { name: "tower_deco", odds: 4, rise: TOWER, paints: LIMESTONE },

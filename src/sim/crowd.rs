@@ -2,12 +2,12 @@ use super::fall::{FALL, clash};
 use super::pilot::Near;
 use super::rider::CRUISE;
 use super::{Input, Mode, Pilot, Rider};
-use crate::character::{Act, Cast, Drive, Outfit, Puppet, Wardrobe};
+use crate::character::{Act, Cast, Drive, Outfit, Part, Puppet, Wardrobe};
 use crate::core::{Rgb, Rng, SpringVec3, Tune, mix, wave};
 use crate::course::{Course, Lane, Spot};
 use crate::events::Event;
 use crate::fx::{Fx, dizzy};
-use crate::render::{Builder, MeshId, Meshes, Paint, Queue};
+use crate::render::{Builder, MeshId, Meshes, Paint, Queue, View};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::TAU;
 
@@ -71,6 +71,8 @@ const HEARD: f32 = 16.0;
 
 const PUPPETS_FAR: f32 = 120.0;
 const FAR: f32 = 160.0;
+// Metres from the middle of a body to its skin
+const GIRTH: f32 = 0.7;
 const PROPS_NEAR: f32 = 60.0;
 
 const RING_MAJOR: f32 = 0.75;
@@ -446,14 +448,22 @@ impl Crowd {
         }
     }
 
-    pub fn draw(&self, wardrobe: &Wardrobe, eye: Vec3, queue: &mut Queue) {
-        for o in self.others.iter().filter(|o| !o.parked && !o.far && o.rider.pos.distance_squared(eye) < FAR * FAR) {
-            wardrobe.draw(&o.outfit, o.puppet.parts(), queue);
+    pub fn draw(&self, wardrobe: &Wardrobe, view: &View, queue: &mut Queue) {
+        for o in self.others.iter().filter(|o| !o.parked && !o.far && o.rider.pos.distance_squared(view.eye) < FAR * FAR) {
+            let mut parts = *o.puppet.parts();
+            let mut ring = o.ring(self.clock);
+            if matches!(o.rider.mode, Mode::Fall | Mode::Floor) {
+                let middle = Vec3::from(parts[Part::Torso as usize].translation);
+                let Some(shy) = view.shy(middle, middle.distance(view.eye) - GIRTH) else { continue };
+                parts.iter_mut().for_each(|p| *p = shy * *p);
+                ring = shy * ring;
+            }
+            wardrobe.draw(&o.outfit, &parts, queue);
             if o.role == Role::Ring {
-                queue.push(self.ring, o.ring(self.clock), o.tube[0], o.tube[1]);
+                queue.push(self.ring, ring, o.tube[0], o.tube[1]);
             }
             if o.rider.mode == Mode::Floor {
-                dizzy(o.puppet.parts(), self.clock + o.place as f32, o.rider.fall.daze(), queue);
+                dizzy(&parts, self.clock + o.place as f32, o.rider.fall.daze(), queue);
             }
         }
     }

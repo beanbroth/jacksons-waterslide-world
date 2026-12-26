@@ -67,12 +67,12 @@ def shade(material, uv, cache):
 
 
 def look(entry, material, color):
+    blend = entry.get("blend", 1)
+    color = tuple(min(255, round(c / blend) * blend) for c in color)
     name, hexed = material.name if material else "", "#%02x%02x%02x" % color
     # A script can set these on its materials
     own = {key: material[key] for key in ("slot", "gloss", "glow", "facade") if material and key in material}
     paint = {**own, **entry.get("paint", {}).get("*", {}), **entry.get("paint", {}).get(name, {}), **entry.get("paint", {}).get(hexed, {})}
-    blend = entry.get("blend", 1)
-    color = tuple(min(255, round(c / blend) * blend) for c in color)
     if "color" in paint:
         color = tuple(int(paint["color"][i:i + 2], 16) for i in (1, 3, 5))
     kind = SLOTS[paint.get("slot", "fixed")] + 4 * FACADES[paint.get("facade", "plain")]
