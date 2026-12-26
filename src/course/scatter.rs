@@ -43,6 +43,9 @@ const AFTER_STARS: usize = 2;
 const WINGS_EVERY: u32 = 3;
 const WINGS_BY: f32 = 0.42;
 const WINGS_COST: f32 = 0.6;
+// Metres that a prop has to keep clear of a star, and in front of it
+const BESIDE: f32 = 1.2;
+const HIDING: f32 = 6.0;
 // Tilted further than this, a stack would topple
 const STEEPEST_STACK: f32 = 0.14;
 
@@ -52,6 +55,7 @@ pub fn fill(course: &mut Course, rng: Rng) {
         rng,
         lanes: &course.lanes,
         stars: Vec::new(),
+        rows: 0,
         props: Vec::new(),
         cast: Cast::of(course.level),
         boosts: Vec::new(),
@@ -67,10 +71,19 @@ pub fn fill(course: &mut Course, rng: Rng) {
     scatter.trunks((135.0 + level * 1.2) as usize, (106.0 + level * 1.2) as usize);
     let (mut stars, mut props, boosts, leaps) = (scatter.stars, scatter.props, scatter.boosts, scatter.leaps);
     props.truncate(MOST_PROPS);
-    stars.retain(|s| props.iter().all(|p| p.pos.distance_squared(s.pos) > 1.4));
-    stars.truncate(MOST_WITH_FORKS);
+    // Rows are whole or not there at all, so that all their stars can be caught
+    let mut lost: Vec<usize> = stars.iter().skip(MOST_WITH_FORKS).map(|s| s.row).collect();
+    lost.extend(stars.iter().filter(|s| props.iter().any(|p| hides(p, s))).map(|s| s.row));
+    stars.retain(|s| !lost.contains(&s.row));
     (course.stars, course.props, course.boosts, course.leaps) = (stars, props, boosts, leaps);
     course.wings = wings(course);
+}
+
+// Whether riders on their way to a star run into a prop first
+fn hides(prop: &PropSpot, star: &StarSpot) -> bool {
+    let (p, s) = (prop.spot, star.spot);
+    let before = p.lane == s.lane && (0.0..HIDING).contains(&(s.s - p.s)) && (s.x - p.x).abs() < BESIDE;
+    prop.kind != PropKind::Balloon && (before || prop.pos.distance_squared(star.pos) < BESIDE * BESIDE)
 }
 
 fn wings(course: &Course) -> Option<u32> {
@@ -87,6 +100,7 @@ struct Scatter<'a> {
     rng: Rng,
     lanes: &'a [Lane],
     stars: Vec<StarSpot>,
+    rows: usize,
     props: Vec<PropSpot>,
     cast: Cast,
     boosts: Vec<Spot>,
@@ -107,6 +121,12 @@ fn zone(leap: &Leap) -> (f32, f32) {
 impl Scatter<'_> {
     fn side(&mut self) -> f32 {
         if self.rng.chance(0.5) { 1.0 } else { -1.0 }
+    }
+
+    // A number for the next stars laid out together
+    fn row(&mut self) -> usize {
+        self.rows += 1;
+        self.rows - 1
     }
 
     // Whether a leap has this stretch of the lane to itself
@@ -141,12 +161,12 @@ impl Scatter<'_> {
     }
 
     fn leap(&mut self, Leap { spot, arc }: Leap) {
-        let l = &self.lanes[spot.lane];
+        let (l, row) = (&self.lanes[spot.lane], self.row());
         let on_wall = |s: f32, share: f32| {
             let f = l.frame(s);
             let x = arc.side * edge(&f) * share;
             let up = f.normal(x);
-            StarSpot { pos: f.point(x) + up * HOVER, up, spot: Spot { lane: spot.lane, s, x } }
+            StarSpot { pos: f.point(x) + up * HOVER, up, spot: Spot { lane: spot.lane, s, x }, row }
         };
         for i in 0..LEAD_STARS {
             let t = i as f32 / LEAD_STARS as f32;
@@ -158,7 +178,7 @@ impl Scatter<'_> {
             let f = l.frame(s);
             let at = arc.at(&f, share);
             let x = at.x.clamp(-edge(&f), edge(&f));
-            self.stars.push(StarSpot { pos: f.pos + f.right * at.x + f.up * at.y, up: f.up, spot: Spot { lane: spot.lane, s, x } });
+            self.stars.push(StarSpot { pos: f.pos + f.right * at.x + f.up * at.y, up: f.up, spot: Spot { lane: spot.lane, s, x }, row });
         }
         let landing = 1.0 - arc.inward / edge(&l.frame(spot.s + arc.reach));
         for i in 1..=AFTER_STARS {
@@ -168,13 +188,13 @@ impl Scatter<'_> {
 
     // `x` is metres from the middle of the stream
     fn line(&mut self, lane: usize, s: f32, count: usize, x: impl Fn(f32) -> f32) {
-        let l = &self.lanes[lane];
+        let (l, row) = (&self.lanes[lane], self.row());
         for i in 0..count {
             let s = s + (i as f32 - (count - 1) as f32 * 0.5) * STARS_APART;
             let x = l.stream(s).x + x(i as f32 / (count - 1).max(1) as f32);
             let f = l.frame(s);
             let up = f.normal(x);
-            self.stars.push(StarSpot { pos: f.point(x) + up * HOVER, up, spot: Spot { lane, s, x } });
+            self.stars.push(StarSpot { pos: f.point(x) + up * HOVER, up, spot: Spot { lane, s, x }, row });
         }
     }
 
@@ -215,16 +235,17 @@ impl Scatter<'_> {
         if !l.jump {
             return;
         }
-        let flight = Flight::off(l);
         let lip = l.frame(l.len());
         let next = l.exits.first().map(|e| e.lane);
+        let flight = if next.is_some() { Flight::off(l) } else { Flight::off(l).thrown() };
         let level_speed = lip.tangent.with_y(0.0).length() * SPEED;
         let gap = next.map_or(48.0, |n| (self.lanes[n].frames[0].pos - lip.pos).with_y(0.0).length());
         let place = |far: f32| next.map_or(Spot { lane, s: l.len(), x: 0.0 }, |lane| Spot { lane, s: far - gap, x: 0.0 });
         const COUNT: usize = 7;
+        let row = self.row();
         for i in 0..COUNT {
             let far = mix(4.0, gap + 2.0, i as f32 / (COUNT - 1) as f32);
-            self.stars.push(StarSpot { pos: flight.at(far / level_speed), up: Vec3::Y, spot: place(far) });
+            self.stars.push(StarSpot { pos: flight.at(far / level_speed), up: Vec3::Y, spot: place(far), row });
         }
         let mut side = self.side();
         for share in [0.35, 0.7] {

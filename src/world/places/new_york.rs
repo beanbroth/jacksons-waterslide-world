@@ -2,6 +2,7 @@ use super::Plot;
 use super::street::{Block, House, Rise, Street};
 use crate::core::Rgb;
 use crate::course::Ending;
+use crate::world::lagoon::PLAZA;
 use crate::world::land::Land;
 use crate::world::piece::Motion;
 use crate::world::{Ground, Scene, Theme};
@@ -100,7 +101,7 @@ const TOURS: [Tour; 3] = [
     Tour { landmarks: [("wtc", 0.7), ("empire", 0.8), ("liberty", 1.6), ("chrysler", 0.6), ("bridge", 0.8)], village_first: true },
 ];
 const WORLDS_ROUND: u32 = 5;
-const POOL: f32 = 62.0;
+const POOL: f32 = PLAZA - 1.0;
 
 pub fn furnish(plot: &mut Plot) {
     let mut street = Street::new(plot.course.level as u64 + 6000);

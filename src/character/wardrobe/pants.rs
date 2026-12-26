@@ -78,6 +78,10 @@ pub const PANTS: &[Pants] = &[
     trousers(item("MERMAID SCALES", 900, &[0x19c2b0, 0x8f6bff]), scales, Waist::Belt),
     shorts(item("DENIM SHORTS", 0, &[0x3465b5, 0xdfeaf8]), denim),
     trousers(item("SLIM JEANS", 0, &[0x35568f, 0x8a5a34]), slim, Waist::Belt),
+    shorts(item("CARGO SHORTS", 0, &[0xb39a70, 0xa0875e]), |b| {
+        baggy(b, -0.12, TRIM);
+        cargo(b, 0.24);
+    }),
 ];
 
 // Wide-legged shorts down to `low`, loose at the hem
@@ -195,10 +199,15 @@ fn tights(b: &mut Builder) {
 
 fn explorer(b: &mut Builder) {
     stack(b, &limb_ring(), -1.0, &[(CLOTH.shade(FOLD), 0.0, ANKLE), (TRIM, 0.065, -0.56), (CLOTH, 0.045, 1.0)]);
+    cargo(b, 0.0);
+}
+
+// Pockets on the thighs
+fn cargo(b: &mut Builder, y: f32) {
     sides(|s| {
-        chip(b.paint(CLOTH.shade(FOLD)).move_to(0.54 * s, 0.1, 0.0), Vec3::new(0.14, 0.52, 0.6), 0.05);
-        chip(b.paint(TRIM).move_to(0.57 * s, 0.32, 0.0), Vec3::new(0.13, 0.15, 0.64), 0.045);
-        b.paint(GOLD).move_to(0.635 * s, 0.29, 0.0).ellipsoid(Vec3::new(0.02, 0.045, 0.045), 6);
+        chip(b.paint(CLOTH.shade(FOLD)).move_to(0.54 * s, y + 0.1, 0.0), Vec3::new(0.14, 0.52, 0.6), 0.05);
+        chip(b.paint(TRIM).move_to(0.57 * s, y + 0.32, 0.0), Vec3::new(0.13, 0.15, 0.64), 0.045);
+        b.paint(GOLD).move_to(0.635 * s, y + 0.29, 0.0).ellipsoid(Vec3::new(0.02, 0.045, 0.045), 6);
     });
     b.at(Affine3A::IDENTITY);
 }
