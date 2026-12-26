@@ -4,11 +4,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 // Each world's first level, and how many seconds down it looks its best
-const WORLDS = [['new-york', 1, 12], ['christmas', 2, 20], ['coney', 3, 20], ['broadway', 4, 16], ['park', 5, 16]];
+const WORLDS = [['new-york', 1, 21.5], ['christmas', 2, 20], ['coney', 3, 24], ['broadway', 4, 16], ['park', 5, 16]];
 // The stage on a wide screen and a tall one, so small that little more is needed to blur them
 const STAGES = [['stage-wide', 98, 55], ['stage-tall', 55, 110]];
 const SHRUNK = 13;
-const PART = 4;
+const PART = 0.5;
 
 function take(name, width, height, shrink, scene, blur) {
   const view = document.getElementById('view');

@@ -60,9 +60,12 @@ function read() {
   save.level = Math.floor(count(old.level, 1, 1e6, save.level));
   if (Array.isArray(old.best)) save.best = old.best.slice(0, save.level).map(place => Number.isInteger(place) ? count(place, 0, 6, 0) : 0);
   if (Array.isArray(old.owned)) save.owned = old.owned.filter(key => /^\d+:\d+$/.test(key));
-  // Saves from before there was anyone to be are the player's own
-  save.who = typeof old.who === 'string' ? old.who : 'MY OWN';
-  Object.assign(save, look(old));
+  // Saves from before there was anyone to be are the player's own, or a new player's if they never changed a thing
+  const known = typeof old.who === 'string', dressed = look(old);
+  if (known || JSON.stringify(dressed) !== JSON.stringify(starter())) {
+    save.who = known ? old.who : 'MY OWN';
+    Object.assign(save, dressed);
+  }
   if (old.own) save.own = look(old.own);
   for (const name of Object.keys(save.skill)) save.skill[name] = Math.floor(count(old.skill?.[name], 0, 9, 0));
   if (old.maths in save.skill) save.maths = old.maths;

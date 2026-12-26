@@ -23,7 +23,8 @@ Steps run in order:
 Options:
   --intro (stay on the loading screen as a player does, instead of going to the title)
   --size=1280x720   --dpr=1   --touch   --throttle=4 (CPU slowdown)   --url=http://...
-  --free (draw as fast as it can. Without it, frames come once a second while the PC's screen is off)`;
+  --free (draw as fast as it can. Without it, frames come once a second while the PC's screen is off. Frames pile up
+          on the graphics chip, so a change of canvas size then freezes for seconds, which no player sees)`;
 
 const args = process.argv.slice(2);
 const options = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => a.slice(2).split(/=(.*)/s)));
