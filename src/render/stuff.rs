@@ -57,6 +57,9 @@ impl Stuff {
             Self::Steel
         } else if brown && model.starts_with("stage_") && !model.contains("tree") {
             Self::Brick
+        } else if model == "stage_deck" && b > r {
+            // Snow, which keeps the floor behind the menus plain
+            Self::Smooth
         } else if model.contains("tree") || model.contains("pine") || ["wreath", "prop_leaves", "prop_leaf"].contains(&model) {
             if brown && !model.starts_with("prop") { Self::Wood } else if tinted || g > r && g > b || model.starts_with("prop") { Self::Leaf } else { Self::Smooth }
         } else if brown || is(WOODEN) && !tinted && r > b + 60 && g > b {
@@ -79,6 +82,8 @@ mod tests {
         assert_eq!(of("snow_pine", 0x17935a), Stuff::Leaf);
         assert_eq!(of("prop_bagel", 0xd98a3a), Stuff::Grit);
         assert_eq!(of("taxi", 0xf0c850), Stuff::Plastic);
+        assert_eq!(of("stage_deck", 0xf3f7ff), Stuff::Smooth);
+        assert_eq!(of("stage_deck", 0xffffff), Stuff::Plastic);
         assert_eq!(Stuff::of("walkup", Rgb::hex(0xd3b88c), false, 6, 0.0), Stuff::Brick);
         assert_eq!(Stuff::of("screen", Rgb::hex(0xffffff), false, 4, 0.0), Stuff::Bare);
     }

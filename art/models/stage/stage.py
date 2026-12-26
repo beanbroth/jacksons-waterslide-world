@@ -134,8 +134,7 @@ def deck():
     lathe([(8.5, floor), (3.0, floor + 0.02), (1.6, floor + 0.05), (0, floor + 0.05)], 28, SNOW, move(0, -1))
     # The round stand
     lathe([(1.22, floor), (1.22, -0.03), (1.17, 0.0)], 36, RED)
-    lathe([(1.17, 0.0), (0.98, 0.006)], 36, WHITE)
-    lathe([(0.98, 0.006), (0, 0.006)], 36, SNOW)
+    lathe([(1.17, 0.0), (1.1, 0.006), (0, 0.006)], 36, WHITE)
     for x, y, r, h in ((-4.4, 2.6, 1.5, 0.36), (5.6, 2.2, 1.3, 0.42), (0.4, 3.7, 1.3, 0.2)):
         lathe([(1, 0), (0.86, 0.5), (0.5, 0.87), (0, 1)], 14, SNOW, Matrix.Translation((x, y, floor)) @ Matrix.Diagonal((r, r * 0.8, h, 1)))
     # The parapet round the roof, deep in snow. One mesh, since boxes that overlap at the corners would flicker
