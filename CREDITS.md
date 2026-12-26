@@ -36,7 +36,6 @@ Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creati
 | Booth | sirkitree | https://poly.pizza/m/4NizXJZsuO2 | CC BY 3.0 |
 | Hot dog | Poly by Google | https://poly.pizza/m/fPOjUkuqPLw | CC BY 3.0 |
 | Beach umbrella | S. Paul Michael | https://poly.pizza/m/2li3sdSkmCI | CC BY 3.0 |
-| Beach chair | Poly by Google | https://poly.pizza/m/9TN4PyhWvz1 | CC BY 3.0 |
 | Sandcastle | Poly by Google | https://poly.pizza/m/5iuHHfVoaza | CC BY 3.0 |
 | Sailboat | jeremy | https://poly.pizza/m/5u49Hzbo5WH | CC BY 3.0 |
 | Hot air balloon | Poly by Google | https://poly.pizza/m/8azSIUgP0ow | CC BY 3.0 |

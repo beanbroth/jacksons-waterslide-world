@@ -141,7 +141,12 @@ def xmas_tree():
 
 
 # Ice, a gilded rail, and flags all the way round it
+# The golden statue stands at its far side
 def rink():
+    points, faces = load(entry["statue"])
+    low, high = (Vector(f(p[i] for p in points) for i in range(3)) for f in (min, max))
+    foot = Vector(((low.x + high.x) / 2, (low.y + high.y) / 2, low.z))
+    add([(p - foot) * 10.5 / (high.z - low.z) + Vector((0, 16.4, 0.4)) for p in points], faces, GOLD)
     ice, rail = paint("ice", "#bfe9ff", 0.9), paint("rail", "#ffffff", 0.3)
     n = 28
     oval = lambda r, z: [((r + 7) * math.cos(i * TAU / n), r * math.sin(i * TAU / n), z) for i in range(n)]
@@ -193,13 +198,6 @@ def nutcracker():
     lathe([(0.12, 9.9), (0.3, 10.4), (0.0, 11.1)], 6, WHITE)
 
 
-def ornament():
-    ball((0, 0, 0), 1.0, A, 14, 9)
-    lathe([(0.995, -0.14), (1.03, -0.07), (1.03, 0.07), (0.995, 0.14)], 14, B)
-    lathe([(0.24, 0.93), (0.24, 1.18), (0, 1.18)], 8, GOLD)
-    hoop(0.16, 0, 0.035, GOLD, 8, move(0, 0, 1.32))
-
-
 def gift():
     box((0, 0, 0.42), (1, 1, 0.84), A, sides="fklr")
     box((0, 0, 0.92), (1.1, 1.1, 0.2), A, sides="bufklr")
@@ -235,10 +233,13 @@ def wreath():
 
 
 # Lies on a roof one metre square, stretched to fit it
-def snowcap():
-    rim = lambda s, z: [(x * s, y * s, z) for x, y in ((-0.5, -0.38), (-0.38, -0.5), (0.38, -0.5), (0.5, -0.38), (0.5, 0.38), (0.38, 0.5), (-0.38, 0.5), (-0.5, 0.38))]
-    low, high = rim(1.06, -0.25), rim(1.06, 0.35)
-    top = rim(0.9, 0.8)
+# A snowed-in house of 10 m each way, to stretch over a real one: windows on its sides and all there is of it far off
+def snowed_house():
+    wall = paint("wall", "#ffffff", 0.2, 0, "A")
+    entry["paint"][wall]["facade"] = "windows"
+    box((0, 0, 4.65), (10.1, 9.3, 9.3), wall, sides="fklr")
+    rim = lambda s, z: [(x * s, y * s, z) for x, y in ((-5, -3.8), (-3.8, -5), (3.8, -5), (5, -3.8), (5, 3.8), (3.8, 5), (-3.8, 5), (-5, 3.8))]
+    low, high, top = rim(1.02, 9.3), rim(1.02, 9.8), rim(0.9, 10.1)
     for a, b in ((low, high), (high, top)):
         add(a + b, [(i, (i + 1) % 8, 8 + (i + 1) % 8, 8 + i) for i in range(8)], SNOW)
     add(top, [tuple(range(8))], SNOW)
@@ -290,6 +291,20 @@ def sleigh():
     ball((-1.4, 0, 2.6), 1.15, paint("sack", "#8d5b34", 0.05), 9, 5)
     for i, (x, y, z) in enumerate(((-1.0, -0.4, 3.6), (-1.7, 0.3, 3.75), (-0.7, 0.45, 3.4))):
         box((x, y, z), (0.7, 0.7, 0.7), BULBS[i], move(turn=0))
+    # Two reindeer ahead of it, and Santa with the colours he came with
+    for x, z in ((10.7, 0.95), (7.0, 0.6)):
+        deer(move(x, 0, z, TAU / 4, scale=3.47))
+    old = set(bpy.context.scene.objects)
+    bpy.ops.import_scene.gltf(filepath=entry["santa"])
+    bpy.context.view_layer.update()
+    new = [o for o in bpy.context.scene.objects if o not in old]
+    corners = [o.matrix_world @ Vector(c) for o in new if o.type == "MESH" for c in o.bound_box]
+    low, high = (Vector(f(p[i] for p in corners) for i in range(3)) for f in (min, max))
+    foot = Vector(((low.x + high.x) / 2, (low.y + high.y) / 2, low.z))
+    seat = move(0.67, 0, 1.47, TAU / 4, scale=2.95 / (high.z - low.z)) @ Matrix.Translation(-foot)
+    for o in new:
+        if not o.parent:
+            o.matrix_world = seat @ o.matrix_world
 
 
 # Small people for crowds: a coat, legs, a head and a hat
@@ -468,23 +483,20 @@ def load(path, tilt=0.0):
     return points, faces
 
 
-# The Google Data Arts elk came in one colour. A reindeer has pale antlers and belly, dark hooves and, this one, a nose
-def reindeer():
-    points, faces = load(entry["source"])
+# The Google Data Arts elk came in one colour. A reindeer has pale antlers and belly and dark hooves. One metre long
+def deer(at):
+    points, faces = load(entry["elk"])
     low, high = (Vector(f(p[i] for p in points) for i in range(3)) for f in (min, max))
-    size = high - low
+    size, foot = high - low, Vector(((low.x + high.x) / 2, (low.y + high.y) / 2, low.z))
     coats = [paint("fur", "#a9683a", 0.1), paint("pale", "#f0d9b8", 0.1), paint("hoof", "#4a3226", 0.2)]
     groups = {c: [] for c in coats}
     for f in faces:
-        at = sum((points[i] for i in f), Vector()) / len(f)
-        z, y = (at.z - low.z) / size.z, (at.y - low.y) / size.y
+        middle = sum((points[i] for i in f), Vector()) / len(f)
+        z, y = (middle.z - low.z) / size.z, (middle.y - low.y) / size.y
         groups[coats[1] if z > 0.74 or (0.36 < z < 0.47 and y > 0.35) else coats[2] if z < 0.12 else coats[0]].append(f)
+    points = [(p - foot) / max(size.x, size.y) for p in points]
     for color, some in groups.items():
-        add(points, some, color)
-
-
-def peppermint():
-    lathe([(0, -0.35), (1.35, -0.35), (1.5, 0), (1.35, 0.35), (0, 0.35)], 12, [A, WHITE], Matrix.Rotation(math.pi / 2, 4, "X"))
+        add(points, some, color, at)
 
 
 def kite():
