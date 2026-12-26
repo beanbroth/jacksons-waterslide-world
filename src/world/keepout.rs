@@ -1,6 +1,6 @@
 use super::models::{Kind, shape};
 use super::footprint::Footprint;
-use crate::course::{Course, Frame, STEP};
+use crate::course::{Course, Frame, STEP, hole::RIM};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres kept free beside the slide and over it, and round the path of a flight
@@ -33,7 +33,7 @@ impl Keepout {
         let mut marks = Vec::new();
         let mut sights = Vec::new();
         for lane in &course.lanes {
-            for f in lane.frames.iter().step_by(3).chain(lane.frames.last()) {
+            for f in lane.frames.iter().step_by(2).chain(lane.frames.last()) {
                 marks.push(Mark { pos: f.pos, half: f.half_width() + BESIDE, above: ABOVE });
             }
             let Some(end) = lane.frames.last() else { continue };
@@ -51,6 +51,9 @@ impl Keepout {
             if lane.exits.is_empty() {
                 look(&mut sights, &lane.frames.iter().collect::<Vec<_>>());
             }
+        }
+        if let Some(hole) = &course.hole {
+            marks.push(Mark { pos: hole.mouth, half: RIM, above: FLIGHT_ABOVE });
         }
         Self { marks, sights }
     }

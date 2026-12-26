@@ -57,6 +57,7 @@ pub struct Renderer {
     shadow: ShadowMap,
     picture: Picture,
     lagoon: Lagoon,
+    hole: Lagoon,
     land: Land,
 }
 
@@ -93,6 +94,7 @@ impl Renderer {
             shadow: ShadowMap::new(&gl, SHADOW_SIZE),
             picture: Picture::default(),
             lagoon: Lagoon::default(),
+            hole: Lagoon::default(),
             land: Land::default(),
             gl,
         })
@@ -120,6 +122,11 @@ impl Renderer {
         self.lagoon = Lagoon { center, radius };
     }
 
+    // What is cut out of the sea and the ground, a radius of 0 for nothing
+    pub fn set_hole(&mut self, center: Vec3, radius: f32) {
+        self.hole = Lagoon { center, radius };
+    }
+
     pub fn set_land(&mut self, map: &LandMap) {
         self.land.set(&self.gl, map);
     }
@@ -139,7 +146,7 @@ impl Renderer {
         let map = self.shadow.on().then(|| self.shadow.fit(theme.sun_direction, view.focus));
         let light = map.as_ref().map(light_box);
         let scene = Scene::new(view, &matrix, self.aspect(), theme, map.as_ref().map(|m| (&self.shadow, m)));
-        self.share(&scene.lagoon(self.lagoon).land(theme, self.land.corner, self.land.size));
+        self.share(&scene.lagoon(self.lagoon).hole(self.hole).land(theme, self.land.corner, self.land.size));
         self.toys.upload(gl, queue, Some(&camera), light.as_ref());
 
         if let Some(light) = &light {

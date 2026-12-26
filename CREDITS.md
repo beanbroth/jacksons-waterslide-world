@@ -15,7 +15,6 @@ Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creati
 | City Builder Bits: shops, houses and cars | Kay Lousberg (www.kaylousberg.com) | https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | CC0 1.0 |
 | Skyscraper (the Empire State Building) | Poly by Google | https://poly.pizza/m/dIsZyy2FUY- | CC BY 3.0 |
 | Lady Liberty | Anna M | https://poly.pizza/m/ef9Yd09Doxh | CC BY 3.0 |
-| Apartment building | Poly by Google | https://poly.pizza/m/01lqee-dZAr | CC BY 3.0 |
 | Brown Building | J-Toastie | https://poly.pizza/m/fGKIlWGDNH | CC BY 3.0 |
 | Building Red | J-Toastie | https://poly.pizza/m/lbNz2dClar | CC BY 3.0 |
 | Building Green | J-Toastie | https://poly.pizza/m/FmjsfA1eHY | CC BY 3.0 |
@@ -25,8 +24,36 @@ Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creati
 | Traffic Light | Quaternius | https://poly.pizza/m/lg9AKWejnF | CC0 1.0 |
 | Schoolbus | Poly by Google | https://poly.pizza/m/8xacyNqdJ3t | CC BY 3.0 |
 | Helicopter | jeremy | https://poly.pizza/m/eb7b31pjGtQ | CC BY 3.0 |
+| Santa Claus | Matt Connors | https://poly.pizza/m/3Q7goR4wcNE | CC BY 3.0 |
+| Elk (Santa's reindeer) | Google Data Arts Team | https://poly.pizza/m/nIkXY821lD | CC BY 3.0 |
+| Snowman | Taiga Yonemoto | https://poly.pizza/m/562IGbxkrTC | CC BY 3.0 |
+| Candy cane | Poly by Google | https://poly.pizza/m/eybaJ6A5xPj | CC BY 3.0 |
+| Gingerbread man | Poly by Google | https://poly.pizza/m/cuIw8qvi-3T | CC BY 3.0 |
+| Snowy pine | Chris Lee | https://poly.pizza/m/3pWKPFASEn- | CC BY 3.0 |
+| Toy train | Poly by Google | https://poly.pizza/m/fm-ioGYuEhx | CC BY 3.0 |
+| Statue | Kelli Ray | https://poly.pizza/m/b3L5PKB4fsx | CC BY 3.0 |
+| Circus tent | Ian MacGillivray | https://poly.pizza/m/0TmXixFN81A | CC BY 3.0 |
+| Booth | sirkitree | https://poly.pizza/m/4NizXJZsuO2 | CC BY 3.0 |
+| Hot dog | Poly by Google | https://poly.pizza/m/fPOjUkuqPLw | CC BY 3.0 |
+| Beach umbrella | S. Paul Michael | https://poly.pizza/m/2li3sdSkmCI | CC BY 3.0 |
+| Beach chair | Poly by Google | https://poly.pizza/m/9TN4PyhWvz1 | CC BY 3.0 |
+| Sandcastle | Poly by Google | https://poly.pizza/m/5iuHHfVoaza | CC BY 3.0 |
+| Sailboat | jeremy | https://poly.pizza/m/5u49Hzbo5WH | CC BY 3.0 |
+| Hot air balloon | Poly by Google | https://poly.pizza/m/8azSIUgP0ow | CC BY 3.0 |
+| Round tree | Jarlan Perez | https://poly.pizza/m/0bUFnd68NWH | CC BY 3.0 |
+| Wide tree | Poly by Google | https://poly.pizza/m/6pwiq7hSrHr | CC BY 3.0 |
+| Tall tree | ParfaitUwU | https://poly.pizza/m/MSuchZNT2G | CC BY 3.0 |
+| Bridge (Bow Bridge) | Poly by Google | https://poly.pizza/m/ccxRFIgIvIL | CC BY 3.0 |
+| Castle (Belvedere) | jeremy | https://poly.pizza/m/0TfSw65gU2G | CC BY 3.0 |
+| Rowboat | Poly by Google | https://poly.pizza/m/adoP7kR7S17 | CC BY 3.0 |
+| Bench | Poly by Google | https://poly.pizza/m/2EvQDFgG1H3 | CC BY 3.0 |
+| Fountain | Poly by Google | https://poly.pizza/m/7AydBrjR2Ss | CC BY 3.0 |
+| Sea lion | Poly by Google | https://poly.pizza/m/45HRvXYpvUG | CC BY 3.0 |
+| Bear | Poly by Google | https://poly.pizza/m/0PXWfxfb0Hu | CC BY 3.0 |
+| Ice cream | Quaternius | https://poly.pizza/m/iZiAPq7Sne | CC0 1.0 |
+| Horse statue | Quaternius | https://poly.pizza/m/AK9CmjFnL6 | CC0 1.0 |
 
-The towers in `art/models/city/towers.py` are our own.
+The towers in `art/models/city/towers.py`, and the rides and Christmas things in `art/models/seasons/kit.py`, are our own.
 
 ## Sounds and music
 

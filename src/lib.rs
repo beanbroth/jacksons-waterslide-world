@@ -22,6 +22,8 @@ use wasm_bindgen::prelude::*;
 
 // Metres across the pool at the slide's end, from its middle
 const LAGOON: f32 = 22.0;
+// And of what is cut out of the ground there instead, well under the rock round the hole
+const HOLE: f32 = 18.0;
 
 #[wasm_bindgen]
 pub struct App {
@@ -54,7 +56,7 @@ impl App {
         let view = self.game.step(dt, aspect);
         self.queue.clear();
         self.game.draw(&view, &mut self.queue);
-        self.renderer.draw(&view, &self.game.light(), &self.queue);
+        self.renderer.draw(&view, &self.game.light(&view), &self.queue);
 
         let matrix = view.matrix(aspect);
         let events = &mut self.game.fx.events;
@@ -75,7 +77,10 @@ impl App {
     fn build(&mut self, slide: &Skins) {
         self.renderer.set_slide(slide);
         self.renderer.set_hills(&self.game.world.hills);
-        self.renderer.set_lagoon(self.game.course.pool, LAGOON);
+        let course = &self.game.course;
+        let (lagoon, hole) = if course.hole.is_some() { (0.0, HOLE) } else { (LAGOON, 0.0) };
+        self.renderer.set_lagoon(course.pool, lagoon);
+        self.renderer.set_hole(course.pool, hole);
         self.renderer.set_land(&self.game.world.land);
     }
 

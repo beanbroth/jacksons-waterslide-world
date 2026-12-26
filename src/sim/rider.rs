@@ -1,3 +1,4 @@
+use super::fall::Fall;
 use super::rim::Rim;
 use super::soar::Soar;
 use super::{Flight, Input, Swivel};
@@ -70,6 +71,17 @@ pub enum Mode {
     Rim,
     // On wings, high over the slide
     Soar,
+    // Down the rocky hole
+    Fall,
+    // On the ground at the bottom of it
+    Floor,
+}
+
+impl Mode {
+    // Off the end of the slide for good
+    pub fn past(self) -> bool {
+        matches!(self, Self::Pool | Self::Fall | Self::Floor)
+    }
 }
 
 // A sphere sliding in the trough: `s` along and `x` across the lane while it is on the slide, a guided body off a ramp
@@ -105,6 +117,7 @@ pub struct Rider {
     pub soar: f32,
     pub flight: Option<Flight>,
     pub rim: Option<Rim>,
+    pub fall: Fall,
     pub wings: Option<Soar>,
     pub(super) swing: f32,
     pub(super) rim_rest: f32,
@@ -113,7 +126,7 @@ pub struct Rider {
     pull: f32,
     hold: f32,
     pub(super) seam: SpringVec3,
-    face: Swivel,
+    pub(super) face: Swivel,
     lean: Spring,
     boost_rest: f32,
     bob: Spring,
@@ -172,6 +185,7 @@ impl Rider {
             soar: 0.0,
             flight: None,
             rim: None,
+            fall: Fall::default(),
             wings: None,
             swing: 0.0,
             rim_rest: 0.0,
@@ -208,10 +222,17 @@ impl Rider {
             Mode::Fly => self.fly(course, input.axis, pulled, dt, fx),
             Mode::Pool => self.bathe(course, dt),
             Mode::Rim => self.over_rim(course, dt, fx),
+            Mode::Fall => self.plunge(course, input.axis, pulled, dt, fx),
+            Mode::Floor => self.groan(course, dt),
             Mode::Soar => self.soaring(course, input.axis, pulled, dt, fx),
         }
         self.steer = self.lean.step((input.axis + pulled / dt / STEER).clamp(-1.0, 1.0), LEAN, dt);
-        self.face.step(self.heading(), FACE, dt);
+        if self.mode == Mode::Floor {
+            let facing = course.hole.as_ref().map_or(self.face.turn, |h| self.fall.facing(h));
+            self.face.step(facing, FACE, dt);
+        } else if self.mode != Mode::Fall {
+            self.face.step(self.heading(), FACE, dt);
+        }
     }
 
     fn slide(&mut self, course: &Course, axis: f32, pulled: f32, dt: f32, fx: &mut Fx) {
@@ -383,7 +404,10 @@ impl Rider {
             self.ground = Vec3::new(self.pos.x, course.pool.y, self.pos.z);
             self.up = Vec3::Y;
             if self.pos.y < course.pool.y + BALL || flight.time > flight.length + LOST {
-                self.splash(course, fx);
+                match &course.hole {
+                    Some(hole) => self.drop_in(hole),
+                    None => self.splash(course, fx),
+                }
             }
             return;
         };
@@ -457,6 +481,7 @@ impl Rider {
         match (self.mode, &mut self.flight) {
             (Mode::Fly, Some(flight)) => flight.side_speed += by.dot(self.across),
             (Mode::Pool, _) => self.vel += Vec3::new(by.x, 0.0, by.z),
+            (Mode::Fall | Mode::Floor, _) => {}
             _ => {
                 self.drift += by.dot(self.across);
                 self.speed = (self.speed + by.dot(self.along)).max(0.0);
@@ -502,7 +527,7 @@ impl Rider {
         }
         match (&self.flight, self.mode) {
             (Some(f), _) => mix(f.leave, f.land, f.share()),
-            (_, Mode::Pool) => course.length,
+            (_, Mode::Pool | Mode::Fall | Mode::Floor) => course.length,
             _ => course.distance(self.spot),
         }
     }

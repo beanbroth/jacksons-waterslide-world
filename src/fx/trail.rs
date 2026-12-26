@@ -86,7 +86,7 @@ impl Fx {
             self.boost(rider.pos, rider.vel);
             self.trail.boosted = BOOST_SECONDS;
         }
-        if rider.mode == Mode::Pool || dt <= 0.0 {
+        if rider.mode.past() || dt <= 0.0 {
             return;
         }
         self.rush.at(rider.vel);

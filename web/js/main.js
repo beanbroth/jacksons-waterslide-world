@@ -7,7 +7,8 @@ import { listen } from './input.js';
 import './lost.js';
 import { listenKeys } from './keys.js';
 import { levels } from './levels.js';
-import { download, loaded, loading, sorry } from './loading.js';
+import { intro } from './intro.js';
+import { download, loading, sorry } from './loading.js';
 import { pause } from './pause.js';
 import { models } from './models.js';
 import { measure, ratio } from './quality.js';
@@ -40,6 +41,7 @@ function begin() {
   dress();
 
   const display = hudScreen(air);
+  add('intro', intro());
   add('title', title());
   add('wardrobe', wardrobe(air));
   add('levels', levels());
@@ -88,8 +90,7 @@ try {
   } else {
     await load(canvas, download(new URL('../pkg/waterslide_bg.wasm', import.meta.url)), models());
     display = begin();
-    show('title');
-    loaded();
+    show('intro');
     window.game = { ready: true, show, race, skip, hud, app };
     if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js');
   }

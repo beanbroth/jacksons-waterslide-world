@@ -60,7 +60,7 @@ fn forked() -> Course {
     .collect();
     let boosts = vec![Spot { lane: 1, s: 40.0, x: 0.0 }];
     let pool = Vec3::new(foot.x, 0.0, foot.z - 30.0);
-    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] };
+    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, hole: None, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] };
     pour(&mut course);
     course
 }
@@ -87,7 +87,7 @@ fn run(course: &Course, hand: Hand, fps: f32, wings: bool) -> f32 {
     let (mut time, mut turn, mut input, mut gone) = (0.0, 0.0, Input::default(), 0.0);
     let (mut wait, mut flights, mut low) = (rng.range(0.0, 12.0), 0, LOW);
     let above = |r: &Rider| (r.pos - course.frame(r.spot).pos).dot(course.frame(r.spot).up);
-    while rider.mode != Mode::Pool {
+    while !rider.mode.past() {
         if wings && rider.soar <= 0.0 {
             wait -= dt;
         }
@@ -117,7 +117,7 @@ fn run(course: &Course, hand: Hand, fps: f32, wings: bool) -> f32 {
         // A finger pulls at up to 25 m/s
         let (jerk, most) = ((rider.vel - vel).length(), if matches!(hand, Hand::Finger) { JERK * 2.0 } else { JERK });
         assert!(
-            rider.mode != mode || matches!(mode, Mode::Slide | Mode::Pool) || jerk < most,
+            rider.mode != mode || mode == Mode::Slide || mode.past() || jerk < most,
             "level {} {hand:?} {fps} fps: jerked by {jerk:.1} m/s at {time:.2} s, {:?} {mode:?}",
             course.level, rider.spot
         );
@@ -286,7 +286,7 @@ fn the_crowd_races() {
         let mut last: Vec<(Vec3, Vec3, f32)> = Vec::new();
         let (mut time, mut eye, mut flying) = (0.0, None, 0);
         let (mut wet, mut slid) = (0.0, 0.0);
-        while player.mode != Mode::Pool && time < 120.0 {
+        while !matches!(player.mode, Mode::Pool | Mode::Floor) && time < 120.0 {
             let input = crowd.autopilot(&course, &player, dt);
             player.step(&course, input, dt, &mut fx);
             crowd.step(&course, &mut player, dt, &mut fx);
@@ -296,7 +296,8 @@ fn the_crowd_races() {
                 let at = rider.distance(&course);
                 let fresh = !there || at - last.2 > 60.0;
                 let off = (rider.pos - last.0 - rider.vel * dt).length().min((rider.pos - last.0 - last.1 * dt).length());
-                assert!(off < POP || fresh, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
+                let loose = matches!(rider.mode, Mode::Fall | Mode::Floor);
+                assert!(off < POP || fresh || loose, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
                 *last = (rider.pos, rider.vel, at);
             }
             for (rider, _) in crowd.riders().filter(|(r, there)| *there && r.mode == Mode::Slide) {
@@ -319,7 +320,7 @@ fn the_crowd_races() {
             time += dt;
         }
         println!("level {}: a race of {time:.1} s, place {}, the others in the stream {:.2} of the time", course.level, crowd.place(), wet / slid);
-        assert!(player.mode == Mode::Pool);
+        assert!(matches!(player.mode, Mode::Pool | Mode::Floor));
         assert!(crowd.place() <= 3, "level {}: place {}", course.level, crowd.place());
         assert!(flying > 3, "level {}: only {flying} flew together", course.level);
         assert!(wet / slid > 0.7, "level {}: the others are in the stream {:.2} of the time", course.level, wet / slid);
@@ -336,7 +337,7 @@ fn the_camera_ducks_under_arches() {
             camera.cut(&rider);
             let mut fx = Fx::default();
             let mut last = None;
-            while rider.mode != Mode::Pool {
+            while !matches!(rider.mode, Mode::Pool | Mode::Floor) {
                 rider.step(&course, Input { axis, drag: 0.0 }, SUBSTEP, &mut fx);
                 let eye = camera.follow(&course, &rider, aspect, 0.0, &Default::default(), SUBSTEP).eye;
                 let what = format!("level {} at {aspect}, {:?} {:?}", course.level, rider.spot, rider.mode);

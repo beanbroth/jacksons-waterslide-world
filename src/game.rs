@@ -1,14 +1,14 @@
 use crate::character::{Act, Cast, Drive, Outfit, Part, Puppet, STAND, Wardrobe, Wings, wardrobe::Wear};
 use crate::core::{Spring, Tune};
-use crate::course::{Course, Furniture, Spot, generate, mesh::{self, Skins}};
+use crate::course::{Course, Furniture, Hole, Spot, generate, mesh::{self, Skins}};
 use crate::events::Event;
-use crate::fx::Fx;
+use crate::fx::{Fx, dizzy};
 use crate::hud::Hud;
-use crate::intro::{Intro, SHOW, Take};
+use crate::intro::{Intro, SHOW};
 use crate::props::{Smash, Stars};
 use crate::render::{Library, Meshes, Queue, View};
 use crate::sim::{CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
-use crate::world::{STAGE, Theme, World, home};
+use crate::world::{STAGE, Theme, World, home, light};
 use glam::{Affine3A, Vec3};
 use std::iter::once;
 
@@ -16,6 +16,8 @@ const LONGEST_FRAME: f32 = 0.05;
 pub const SUBSTEP: f32 = 1.0 / 90.0;
 const COUNT_SECONDS: f32 = 2.4;
 const FINISH_WAIT: f32 = 2.2;
+// Long enough to groan, see stars and look at the restaurant
+const GROAN_WAIT: f32 = 4.2;
 // Seconds the autopilot lets the wings button be seen before it presses it
 const BUTTON_SEEN: f32 = 1.2;
 const TURN: Tune = Tune::new(1.4, 0.6);
@@ -47,6 +49,9 @@ pub enum Phase {
     Run,
     Pool,
     Done,
+    // Down the hole, then in the heap at the bottom
+    Fall,
+    Ground,
 }
 
 pub struct Game {
@@ -119,7 +124,7 @@ impl Game {
             puppet: Puppet::new(0),
             crowd: Crowd::new(meshes),
             stars: Stars::new(meshes),
-            furniture: Furniture::new(meshes),
+            furniture: Furniture::new(meshes, &library),
             smash: Smash::new(&library),
             world: World::new(meshes, &library),
             library,
@@ -151,6 +156,7 @@ impl Game {
         self.smash.reset(&self.course);
         self.world.build(&self.course, &self.theme, &self.wardrobe, &self.library);
         self.fx.reset();
+        self.fx.particles.floor = self.course.hole.as_ref().map_or(0.0, Hole::floor);
         self.camera.cut(&self.player);
         self.wings.fold();
         let drive = self.drive();
@@ -220,7 +226,7 @@ impl Game {
         let real = if self.paused { 0.0 } else { real.clamp(0.0, LONGEST_FRAME) };
         self.clock += real;
         let dt = self.fx.step(real);
-        self.world.step(self.player.pos, dt);
+        self.world.step(self.player.pos, &mut self.fx.strikes, dt);
         self.puppet.size = self.shown().size;
         let view = match self.screen {
             Screen::Race => {
@@ -319,11 +325,19 @@ impl Game {
                 self.place = self.crowd.place();
                 self.fx.say(Event::Place, self.player.pos, self.place as f32, 0.0, 0.0);
             }
-            if self.player.mode == Mode::Pool {
-                self.phase = Phase::Pool;
-                self.phase_clock = 0.0;
-            }
-        } else if self.phase == Phase::Pool && self.phase_clock > FINISH_WAIT {
+        }
+        let next = match (self.phase, self.player.mode) {
+            (Phase::Run, Mode::Pool) => Phase::Pool,
+            (Phase::Run, Mode::Fall) => Phase::Fall,
+            (Phase::Fall, Mode::Floor) => Phase::Ground,
+            (phase, _) => phase,
+        };
+        if next != self.phase {
+            self.phase = next;
+            self.phase_clock = 0.0;
+        }
+        let wait = if self.phase == Phase::Pool { FINISH_WAIT } else { GROAN_WAIT };
+        if matches!(self.phase, Phase::Pool | Phase::Ground) && self.phase_clock > wait {
             self.phase = Phase::Done;
             self.fx.say(Event::Finish, self.player.pos, self.place as f32, self.stars.count as f32, 0.0);
         }
@@ -371,6 +385,7 @@ impl Game {
             Mode::Rim => Act::Trick,
             Mode::Soar => Act::Soar,
             Mode::Pool => Act::Float,
+            Mode::Fall | Mode::Floor => p.fall.act(),
         };
         let root = Affine3A::from_translation(Vec3::Y * self.wings.lift()) * p.root();
         Drive { act, root, velocity: p.vel, steer: p.steer, ground: p.ground, up: p.up }
@@ -385,7 +400,7 @@ impl Game {
         h.stars = self.stars.count as f32;
         h.place = self.crowd.place() as f32;
         h.racers = RACERS as f32;
-        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim) as u32 as f32;
+        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim | Mode::Fall) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
         h.wings = earned;
@@ -420,9 +435,13 @@ impl Game {
         view
     }
 
-    // The menus have their own light, whatever level is next
-    pub fn light(&self) -> Theme {
-        if self.staged() { home() } else { self.theme }
+    // The menus have their own light, whatever level is next, and so has the bottom of a hole
+    pub fn light(&self, view: &View) -> Theme {
+        match &self.course.hole {
+            _ if self.staged() => home(),
+            Some(hole) => light(&self.theme, hole, view.eye),
+            None => self.theme,
+        }
     }
 
     fn staged(&self) -> bool {
@@ -441,6 +460,9 @@ impl Game {
         self.fx.draw(view, queue);
         if !queue.staged {
             self.fx.draw_wakes(&self.course, queue);
+            if self.player.mode == Mode::Floor {
+                dizzy(self.puppet.parts(), self.clock, self.player.fall.daze(), queue);
+            }
             self.crowd.draw(&self.wardrobe, view.eye, queue);
             self.stars.draw(view.eye, queue);
             self.furniture.draw(view.eye, queue);

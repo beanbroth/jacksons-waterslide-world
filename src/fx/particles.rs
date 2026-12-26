@@ -8,7 +8,6 @@ const MOST: usize = 1200;
 const NEAR: (f32, f32) = (1.2, 3.6);
 // Share of a particle's life its fade out takes
 const FADE: f32 = 0.35;
-const SEA: f32 = 0.0;
 
 #[derive(Clone, Copy)]
 struct Particle {
@@ -63,12 +62,14 @@ pub struct Particles {
     pub limit: usize,
     // What the camera is moving at, so sprites stretch along the way they cross the screen
     pub drift: Vec3,
+    // Height of the lowest ground or water, which nothing sinks into
+    pub floor: f32,
     oldest: usize,
 }
 
 impl Default for Particles {
     fn default() -> Self {
-        Self { live: Vec::with_capacity(MOST), limit: MOST, drift: Vec3::ZERO, oldest: 0 }
+        Self { live: Vec::with_capacity(MOST), limit: MOST, drift: Vec3::ZERO, floor: 0.0, oldest: 0 }
     }
 }
 
@@ -118,13 +119,14 @@ impl Particles {
 
     pub fn step(&mut self, dt: f32) {
         self.live.truncate(self.limit);
+        let floor = self.floor;
         self.live.retain_mut(|p| {
             p.age += dt;
             p.vel *= (-p.look.drag * dt).exp();
             p.vel.y -= p.look.gravity * dt;
             p.pos += p.vel * dt;
             let floats = p.flat != Vec3::ZERO || p.look.shape == SpriteShape::Foam;
-            p.age < p.life && (floats || p.pos.y > SEA || p.vel.y > 0.0)
+            p.age < p.life && (floats || p.pos.y > floor || p.vel.y > 0.0)
         });
     }
 
@@ -155,7 +157,7 @@ impl Particles {
             let mut pos = p.pos;
             if p.look.shape == SpriteShape::Foam {
                 // Froth floats: a sprite that sank would be cut off along a hard line
-                pos.y = pos.y.max(SEA + size * 0.9);
+                pos.y = pos.y.max(self.floor + size * 0.9);
             }
             queue.sprites.push(if p.flat == Vec3::ZERO {
                 Sprite::new(p.look.shape, pos, size, axis, turn, color)

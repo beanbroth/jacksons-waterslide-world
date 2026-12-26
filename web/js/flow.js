@@ -4,6 +4,7 @@ import { enterAll } from './feel.js';
 
 // A screen is { root, open(detail), close(), back() }, all but the root optional. One stands at the bottom of the
 // stack, or none in a race, and the rest are sheets over it
+const PLACES = ['intro', 'title', 'wardrobe'];
 const screens = {};
 const stack = [];
 let place = 'title', raced = 1;
@@ -16,7 +17,7 @@ export function add(name, screen) {
   screens[name] = screen;
   screen.root.id = name;
   screen.root.hidden = true;
-  document.getElementById('ui').append(screen.root);
+  if (!screen.root.isConnected) document.getElementById('ui').append(screen.root);
 }
 
 export function push(name, detail) {
@@ -55,7 +56,7 @@ export function onArrive(heard) {
 }
 
 export function show(name) {
-  if (name !== 'title' && name !== 'wardrobe') return push(name);
+  if (!PLACES.includes(name)) return push(name);
   clear();
   place = name;
   app[name]();
