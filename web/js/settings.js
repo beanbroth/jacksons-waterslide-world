@@ -1,7 +1,7 @@
 import { play, volumes } from './audio.js';
 import { app } from './bridge.js';
 import { button, el } from './dom.js';
-import { clamp, kick, slide } from './feel.js';
+import { calm, clamp, kick, slide } from './feel.js';
 import { icon } from './icons.js';
 import { pop } from './flow.js';
 import { KINDS } from './maths.js';
@@ -115,7 +115,7 @@ export function settings(onForget) {
 
   const shake = row('shake', 'SCREEN SHAKE', toggle('Screen shake', save.shake, on => {
     save.shake = on;
-    app.shake(on);
+    app.shake(on && !calm.matches);
   }));
   const root = el('section', 'screen wash middle',
     el('div', 'panel sheet snowy in-bottom',
