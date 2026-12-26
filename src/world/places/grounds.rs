@@ -36,7 +36,7 @@ const CAP: f32 = 0.08;
 const INSIDE: f32 = 0.93;
 // Just wider than the house, so its windows show on the bare walls at either end
 const WINDOWS: f32 = 1.01;
-const HOUSE_SIGHT: f32 = 125.0;
+const HOUSE_SIGHT: f32 = 100.0;
 // The share of houses with a wreath, and how many times its own size that is
 const WREATHS: f32 = 0.6;
 const WREATH: f32 = 2.2;
@@ -144,8 +144,8 @@ fn whole(plot: &Plot, parts: &[Part], middle: Vec3, yaw: f32, room: f32) -> Foot
 }
 
 impl Grounds {
-    pub fn new(course: &Course, gap: f32, seed: u64) -> Self {
-        Self { hills: Hills::new(course, gap), rng: Rng::new(course.level as u64 * 77 + seed), prints: Vec::new(), views: Vec::new() }
+    pub fn new(course: &Course, gap: f32, beach: bool, seed: u64) -> Self {
+        Self { hills: Hills::new(course, gap, beach), rng: Rng::new(course.level as u64 * 77 + seed), prints: Vec::new(), views: Vec::new() }
     }
 
     fn free(&self, plot: &Plot, print: &Footprint) -> bool {

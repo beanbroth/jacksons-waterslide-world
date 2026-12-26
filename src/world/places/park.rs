@@ -2,7 +2,8 @@ use super::Plot;
 use super::grounds::{Face, Grounds, JOLLY, PLAIN, Paints, RAISE, Row, part};
 use crate::core::Rgb;
 use crate::course::Ending;
-use crate::world::hills::{BAY, Site, Soil};
+use crate::world::hills::{Site, Soil};
+use crate::world::lagoon::PLAZA;
 use crate::world::land::Land;
 use crate::world::piece::{Motion, Piece};
 use crate::world::{Ground, Scene, Theme};
@@ -17,7 +18,7 @@ const POND: f32 = 26.0;
 
 const GRASS: u32 = 0x86c63c;
 const WATER: u32 = 0x2f9fe0;
-pub const LEAVES: Paints = &[
+const LEAVES: Paints = &[
     (0xff8a1c, 0xffb030),
     (0xf0542a, 0xff8a1c),
     (0xffc42a, 0xffdc5a),
@@ -27,7 +28,7 @@ pub const LEAVES: Paints = &[
     (0xb5c83a, 0xdcd04a),
 ];
 const STONE: Paints = &[(0xf0dcbc, 0xfff0d8), (0xe2c4a0, 0xf7e6cc), (0xd9a98a, 0xf3dcc4), (0xb9c8dc, 0xeef4fa), (0x9fc4dc, 0xf2f8fc)];
-const TOWERS: &[&str] = &["tower_deco", "tower_step", "tower_crown", "tower_slab", "tower_loft"];
+const TOWERS: &[&str] = &["tower_deco", "tower_step", "tower_crown", "tower_slab"];
 const TREES: &[&str] = &["tree_round", "tree_wide", "tree_tall", "tree_round"];
 const BALLOONS: Paints = &[(0xf0343c, 0xffd23f), (0x2f7fe0, 0xffffff), (0xffb52e, 0xe3202c), (0x8a4fd8, 0xffd23f), (0x18b59a, 0xffffff)];
 
@@ -96,9 +97,9 @@ fn pond(plot: &mut Plot, grounds: &mut Grounds, ponds: &mut Vec<Vec2>, share: f3
 // The Ramble round Belvedere Castle, then the carousel and the zoo, then the lake with Bow Bridge and the fountain
 pub fn furnish(plot: &mut Plot) {
     if plot.course.ending == Ending::Pool {
-        plot.land.dig(plot.course.pool, BAY);
+        plot.land.dig(plot.course.pool, PLAZA - 1.0);
     }
-    let mut grounds = Grounds::new(plot.course, GAP, 500);
+    let mut grounds = Grounds::new(plot.course, GAP, false, 500);
     let g = &mut grounds;
     let mut ponds = Vec::new();
     let flip = (plot.course.level / 5) % 2 == 1;
@@ -114,14 +115,13 @@ pub fn furnish(plot: &mut Plot) {
     pond(plot, g, &mut ponds, 0.95, false);
 
     g.row(plot, &Row { out: (3.5, 9.0), scale: (1.1, 1.8), paints: LEAVES, face: Face::Any, ..row(TREES, 0.0, 1.0, 9.0) });
-    g.row(plot, &Row { scale: (1.0, 1.3), ..row(&["horse_statue", "booth", "fountain"], 0.05, 1.0, 71.0) });
+    g.row(plot, &Row { scale: (1.0, 1.3), ..row(&["horse_statue"], 0.05, 1.0, 71.0) });
     g.row(plot, &Row { out: (0.0, 1.0), scale: (1.5, 1.5), ..row(&["bench"], 0.0, 1.0, 26.0) });
     g.row(plot, &Row { out: (0.0, 0.0), scale: (1.5, 1.5), ..row(&["lamp_post"], 0.0, 1.0, 18.0) });
     g.wood(plot, &Row { out: (8.0, 0.0), scale: (0.9, 1.7), paints: LEAVES, face: Face::Any, ..row(TREES, 0.0, 1.0, 1.0) }, 420, 130.0);
 
     g.float(plot, &Row { out: (2.0, 14.0), scale: (1.0, 1.7), face: Face::Any, paints: JOLLY, ..row(&["kite"], 0.0, 1.0, 45.0) }, (4.0, 13.0), Motion::Bob);
     g.float(plot, &Row { out: (30.0, 110.0), scale: (1.3, 2.0), face: Face::Any, paints: BALLOONS, ..row(&["balloon"], 0.0, 1.0, 80.0) }, (2.0, 40.0), Motion::Bob);
-    g.water(plot, &["rowboat"], 9, (40.0, 70.0), (1.5, 2.0), PLAIN);
     g.skyline(plot, TOWERS, STONE, 60, (90.0, 210.0));
     *plot.hills = grounds.hills.mesh(|site| lawn(site, &ponds));
 }

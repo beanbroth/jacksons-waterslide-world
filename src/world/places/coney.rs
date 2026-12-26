@@ -18,7 +18,7 @@ const CARS: usize = 12;
 const TRAIN: usize = 4;
 const CHUTES: usize = 6;
 
-pub const STRIPES: Paints = &[(0xf0343c, 0xffffff), (0x1f8fe8, 0xffffff), (0xffc42e, 0xffffff), (0x18b59a, 0xffffff), (0xff7a3c, 0xffffff), (0xf06bb0, 0xffffff)];
+const STRIPES: Paints = &[(0xf0343c, 0xffffff), (0x1f8fe8, 0xffffff), (0xffc42e, 0xffffff), (0x18b59a, 0xffffff), (0xff7a3c, 0xffffff), (0xf06bb0, 0xffffff)];
 const FLOATS: Paints = &[(0xff8cc4, 0xffffff), (0xffffff, 0xff9a2e)];
 
 const fn row(names: &'static [&'static str], from: f32, to: f32, every: f32) -> Row {
@@ -87,7 +87,7 @@ fn parachute_jump(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32
 
 // The rides of Luna Park up on the hill, then the boardwalk with the Wonder Wheel, then the beach and the Parachute Jump
 pub fn furnish(plot: &mut Plot) {
-    let mut grounds = Grounds::new(plot.course, GAP, 300);
+    let mut grounds = Grounds::new(plot.course, GAP, true, 300);
     let g = &mut grounds;
     let flip = (plot.course.level / 5) % 2 == 1;
     let (first, second) = if flip { (0.5, 0.2) } else { (0.2, 0.5) };
@@ -110,7 +110,7 @@ pub fn furnish(plot: &mut Plot) {
 
     g.float(plot, &Row { out: (2.0, 14.0), scale: (1.0, 1.7), face: Face::Any, paints: JOLLY, ..row(&["kite", "kite", "balloon"], 0.0, 1.0, 34.0) }, (4.0, 13.0), Motion::Bob);
     g.float(plot, &Row { out: (45.0, 130.0), scale: (1.3, 2.0), face: Face::Any, ..row(&["balloon", "balloon", "blimp"], 0.0, 1.0, 110.0) }, (0.0, 40.0), Motion::Bob);
-    g.water(plot, &["swimmer"], 7, (66.0, 130.0), (1.3, 2.4), FLOATS);
+    g.water(plot, &["swimmer"], 9, (75.0, 150.0), (1.3, 2.4), FLOATS);
     g.water(plot, &["sailboat"], 12, (90.0, 300.0), (1.2, 2.0), STRIPES);
     *plot.hills = grounds.hills.mesh(sand);
 }

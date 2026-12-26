@@ -2,7 +2,8 @@ use super::Plot;
 use super::grounds::{Car, Face, Grounds, JOLLY, PLAIN, Paints, RAISE, Row, part};
 use crate::core::Rgb;
 use crate::course::Ending;
-use crate::world::hills::{BAY, Site, Soil};
+use crate::world::hills::{Site, Soil};
+use crate::world::lagoon::PLAZA;
 use crate::world::land::Land;
 use crate::world::piece::Piece;
 use crate::world::{Ground, Scene, Theme};
@@ -116,9 +117,9 @@ fn rockefeller(plot: &mut Plot, grounds: &mut Grounds, share: f32) {
 // Old streets under strings of lights, then a land of sweets, then Rockefeller Center with the tree
 pub fn furnish(plot: &mut Plot) {
     if plot.course.ending == Ending::Pool {
-        plot.land.dig(plot.course.pool, BAY);
+        plot.land.dig(plot.course.pool, PLAZA - 1.0);
     }
-    let mut grounds = Grounds::new(plot.course, GAP, 200);
+    let mut grounds = Grounds::new(plot.course, GAP, false, 200);
     let g = &mut grounds;
     let flip = (plot.course.level / 5) % 2 == 1;
     let (streets, sweets) = if flip { ((0.34, 0.62), (0.0, 0.34)) } else { ((0.0, 0.34), (0.34, 0.62)) };

@@ -1,11 +1,12 @@
+use super::lagoon::PLAZA;
 use crate::core::{Rgb, mix, ramp};
 use crate::course::{Course, Ending, hole::RIM};
 use crate::render::{Ball, HillMesh, HillVertex, mesh::pack};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
-// Metres between corners, and corners along a tile
 // Built up ground starts this far from the middle of the slide
 const CLEAR: f32 = 15.0;
+// Metres between corners, and corners along a tile
 const CELL: f32 = 9.0;
 const TILE: usize = 8;
 // Metres past the outermost slide that the land reaches, and from the slide where it starts to fall away
@@ -18,10 +19,17 @@ const BANK: f32 = 0.45;
 const PULL: f32 = 26.0;
 // Rolling ground, metres up and down
 const ROLL: f32 = 2.2;
-// The bay round the pool at the end
-pub const BAY: f32 = 62.0;
-const BAY_FLOOR: f32 = -7.0;
 const BASE: f32 = -7.0;
+// The land comes up to the plaza round the pool at this height, and drops away for the water under it
+const EDGE_OF_PLAZA: f32 = 0.35;
+const UNDER_PLAZA: f32 = 11.0;
+// A beach past the end: metres from the pool's middle to where it stands this high, and how much it falls a metre
+const BEACH: f32 = 58.0;
+const BEACH_HIGH: f32 = 1.8;
+const BEACH_FALL: f32 = 0.09;
+// Slides further than this from the end keep their hills, within so many metres of them
+const HOMEWARD: f32 = 130.0;
+const KEPT: f32 = 60.0;
 // Level ground round the hole at the end, and how far out that has blended into the hills
 const LEDGE: f32 = 15.0;
 const BLEND: f32 = 45.0;
@@ -56,6 +64,7 @@ pub struct Hills {
     low: Vec2,
     cols: usize,
     rows: usize,
+    end: Vec2,
     // The middle of the hole, if the level ends in one
     hole: Option<Vec3>,
     // Height and metres to the nearest slide
@@ -63,15 +72,18 @@ pub struct Hills {
 }
 
 impl Hills {
-    // `gap` is metres from the slide's floor down to the ground
-    pub fn new(course: &Course, gap: f32) -> Self {
+    // `gap` is metres from the slide's floor down to the ground,
+    // and with `beach` the land ends in the sea just past the end of the slide
+    pub fn new(course: &Course, gap: f32, beach: bool) -> Self {
         let marks = marks(course);
         let (low, high) = marks.iter().fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(l, h), m| (l.min(m.pos.xz()), h.max(m.pos.xz())));
         let (low, high) = (low - REACH, high + REACH);
         let (cols, rows) = (((high.x - low.x) / CELL) as usize + 2, ((high.y - low.y) / CELL) as usize + 2);
         let hole = (course.ending == Ending::Hole).then_some(course.pool);
-        let spots = (0..cols * rows).map(|i| spot(&marks, course.pool, hole.is_some(), low + Vec2::new((i % cols) as f32, (i / cols) as f32) * CELL, gap));
-        Self { low, cols, rows, hole, spots: spots.collect() }
+        let end = course.lanes.iter().filter(|l| l.exits.is_empty()).find_map(|l| l.frames.last());
+        let sea = end.filter(|_| beach).map(|f| (course.pool - f.pos).xz().normalize_or(Vec2::Y));
+        let spots = (0..cols * rows).map(|i| spot(&marks, course.pool, hole.is_some(), sea, low + Vec2::new((i % cols) as f32, (i / cols) as f32) * CELL, gap));
+        Self { low, cols, rows, end: course.pool.xz(), hole, spots: spots.collect() }
     }
 
     fn cell(&self, at: Vec2) -> (usize, Vec2) {
@@ -109,7 +121,7 @@ impl Hills {
 
     // Whether a round thing there would stand in the water or over the hole
     pub fn wet(&self, at: Vec2, radius: f32) -> bool {
-        self.hole.is_some_and(|h| h.xz().distance(at) < RIM + radius + 3.0) || self.footing(at, radius) < 0.6
+        self.end.distance(at) < radius + 3.0 + if self.hole.is_some() { RIM } else { PLAZA } || self.footing(at, radius) < 0.6
     }
 
     // The lowest ground under a round thing, so that no side of it hangs in the air
@@ -187,9 +199,9 @@ fn marks(course: &Course) -> Vec<Mark> {
     marks
 }
 
-fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32) {
+fn spot(marks: &[Mark], pool: Vec3, hole: bool, sea: Option<Vec2>, at: Vec2, gap: f32) -> (f32, f32) {
     let (mut sum, mut weight, mut most) = (0.0, 0.0, f32::INFINITY);
-    let mut near = f32::INFINITY;
+    let (mut near, mut other) = (f32::INFINITY, f32::INFINITY);
     for m in marks {
         let far = m.pos.xz().distance_squared(at);
         let w = 1.0 / (far + PULL * PULL);
@@ -197,8 +209,9 @@ fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32
         weight += w * w;
         let far = far.sqrt();
         most = most.min(m.pos.y - gap + (far - m.half - FLAT).max(0.0) * BANK);
-        if far < near {
-            near = far;
+        near = near.min(far);
+        if m.pos.xz().distance(pool.xz()) > HOMEWARD {
+            other = other.min(far);
         }
     }
     let roll = ((at.x * 0.041).sin() + (at.y * 0.037 + 1.3).sin() + (at.x * 0.017 - at.y * 0.023).sin()) * ROLL / 3.0;
@@ -206,7 +219,14 @@ fn spot(marks: &[Mark], pool: Vec3, hole: bool, at: Vec2, gap: f32) -> (f32, f32
     let high = (sum / weight - gap + roll).min(most);
     let y = high + (BASE - high) * fall;
     let out = pool.xz().distance(at);
-    let y = if hole { mix(pool.y, y, ramp(RIM + LEDGE, RIM + LEDGE + BLEND, out)).min(most) } else { y.min(BAY_FLOOR + (out - BAY).max(0.0) * BANK) };
+    let y = if hole {
+        mix(pool.y, y, ramp(RIM + LEDGE, RIM + LEDGE + BLEND, out)).min(most)
+    } else if out < PLAZA - UNDER_PLAZA {
+        BASE
+    } else {
+        y.min(EDGE_OF_PLAZA + (out - PLAZA).max(0.0) * BANK)
+    };
+    let y = sea.map_or(y, |way| mix(y, y.min(BEACH_HIGH - ((at - pool.xz()).dot(way) - BEACH) * BEACH_FALL), ramp(KEPT, KEPT * 2.0, other)));
     (y, near)
 }
 
@@ -219,7 +239,7 @@ mod tests {
     fn land_stays_under_the_slide() {
         for level in 1..=12 {
             let course = generate(level);
-            let hills = Hills::new(&course, 9.0);
+            let hills = Hills::new(&course, 9.0, level % 5 == 3);
             for f in course.lanes.iter().flat_map(|l| &l.frames) {
                 for side in [-1.0, 0.0, 1.0] {
                     let p = f.pos + f.right * side * f.half_width();

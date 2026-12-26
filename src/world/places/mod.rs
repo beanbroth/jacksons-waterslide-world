@@ -6,9 +6,6 @@ mod new_york;
 mod park;
 mod street;
 
-pub use coney::STRIPES;
-pub use park::LEAVES;
-
 pub use street::pick;
 
 use super::bustle::Bustle;

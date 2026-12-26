@@ -27,12 +27,10 @@ fn park(course: &Course, theme: &Theme) -> (Vec<Thing>, Vec<Piece>) {
     let (wardrobe, library) = (Wardrobe::new(&mut meshes), Library::from_disk(&mut meshes));
     let keepout = Keepout::new(course);
     let (mut things, mut pieces) = (Vec::new(), Vec::new());
-    Lagoon::default().build(course, theme, &wardrobe, &keepout, &library, &mut things, &mut pieces);
+    Lagoon::default().build(course, theme, &wardrobe, &library, &keepout, &mut things, &mut pieces);
     let (mut land, mut hills) = (LandMap::default(), HillMesh::default());
     land.build(course);
     furnish(&mut Plot { course, theme, keepout: &keepout, library: &library, land: &mut land, pieces: &mut pieces, hills: &mut hills, bustle: &mut Bustle::default() });
-    // The slide's end hangs over the open side of the pool, inside the island's circle but not over its land
-    things.retain(|t| !matches!(t.kind, Kind::Crescent | Kind::Ropes));
     (things, pieces)
 }
 
@@ -65,8 +63,7 @@ fn nothing_stands_in_the_slide() {
 fn nothing_hangs_in_a_flight() {
     for level in 1..=12 {
         let course = generate(level);
-        // The arch is wide but thin, and well past where a flight can end
-        let things: Vec<Thing> = park(&course, &Theme::of(level)).0.into_iter().filter(|t| t.kind != Kind::Arch).collect();
+        let things = park(&course, &Theme::of(level)).0;
         for lane in course.lanes.iter().filter(|l| l.jump) {
             let lip = lane.frame(f32::MAX);
             let floor = lane.exits.first().map_or(course.pool.y, |e| course.lanes[e.lane].frames[0].pos.y);

@@ -1,7 +1,7 @@
 use super::cull::Ball;
 use super::mesh::{MeshData, Vertex, pack};
+use crate::core::QuickMap;
 use glam::{IVec3, Vec3};
-use std::collections::HashMap;
 
 // Cells across a model that its corners snap together in, the finest that is worth it
 const CELLS: [f32; 4] = [16.0, 12.0, 8.0, 6.0];
@@ -29,20 +29,21 @@ fn snap(mesh: &MeshData, bounds: Ball, cells: f32) -> MeshData {
     };
     // The outermost corner stands for its cell, so the outline keeps its size. Prints keep their own, or they would sink
     // into what they are on
-    let mut corners: HashMap<(IVec3, u8), Vec3> = HashMap::new();
-    for v in &mesh.verts {
+    let cells: Vec<IVec3> = mesh.verts.iter().map(cell).collect();
+    let mut corners: QuickMap<(IVec3, u8), Vec3> = QuickMap::default();
+    for (v, &cell) in mesh.verts.iter().zip(&cells) {
         let pos = Vec3::from(v.pos);
-        let corner = corners.entry((cell(v), v.look[2])).or_insert(pos);
+        let corner = corners.entry((cell, v.look[2])).or_insert(pos);
         if pos.distance_squared(bounds.center) > corner.distance_squared(bounds.center) {
             *corner = pos;
         }
     }
     let mut simple = MeshData::default();
     let mut normals: Vec<Vec3> = Vec::new();
-    let mut made: HashMap<(IVec3, [u8; 4], [u8; 4], usize), u16> = HashMap::new();
+    let mut made: QuickMap<(IVec3, [u8; 4], [u8; 4], usize), u16> = QuickMap::default();
     for t in mesh.indices.chunks_exact(3) {
-        let v = [t[0], t[1], t[2]].map(|i| mesh.verts[i as usize]);
-        let cells = [cell(&v[0]), cell(&v[1]), cell(&v[2])];
+        let corner = [t[0], t[1], t[2]].map(|i| i as usize);
+        let (v, cells) = (corner.map(|i| mesh.verts[i]), corner.map(|i| cells[i]));
         if cells[0] == cells[1] || cells[1] == cells[2] || cells[2] == cells[0] {
             continue;
         }
