@@ -20,6 +20,8 @@ const REACHES: usize = 14;
 // A place this good is taken at once. Otherwise these shares further on and back are looked at too
 const GOOD: f32 = 5.0;
 const ELSEWHERE: [f32; 6] = [0.0, 0.04, -0.04, 0.08, -0.08, 0.13];
+// And these if there is no room at any of them
+const FURTHER: [f32; 4] = [-0.13, 0.18, 0.25, 0.32];
 const FRAMED: f32 = 0.9;
 // The rider's camera is this far over the slide's floor, and its rim hides what rises less than this over the camera
 const EYE: f32 = 3.4;
@@ -247,7 +249,10 @@ impl Grounds {
     // stands over the slide's rim: with none it is something to look down on. Gives its first part
     pub fn landmark(&mut self, plot: &mut Plot, parts: &[Part], share: f32, room: f32, raise: f32) -> Option<Piece> {
         let mut best: Option<Spot> = None;
-        for off in ELSEWHERE {
+        for (i, off) in ELSEWHERE.into_iter().chain(FURTHER).enumerate() {
+            if i >= ELSEWHERE.len() && best.is_some() {
+                break;
+            }
             let spot = self.seek(plot, parts, share + off, room, raise);
             if spot.as_ref().map_or(0.0, |s| s.score) > best.as_ref().map_or(0.0, |s| s.score) {
                 best = spot;

@@ -29,6 +29,8 @@ const OVERLAP: f32 = 0.4;
 const DEEPEST: f32 = 2.0;
 // Metres it froths for where it starts, as at a landing
 const SPLASH: f32 = 16.0;
+// How much of that it does at the foot of a loop
+const FOOT: f32 = 0.6;
 
 // What the shader is told at each corner, packed into the vertex colour. Mirrored in ../render/shaders/water.vert
 struct State {
@@ -112,7 +114,8 @@ impl Side {
 fn across(slide: &Slide, s: f32, f: &Frame) -> Vec<Corner> {
     let water = slide.lane.stream(s);
     let (facets, half, thrown, gap) = (facets(f), f.half_width(), thrown(f, water), parted(f));
-    let froth = if slide.open { ramp(SPLASH, 0.0, s) } else { 0.0 };
+    let start = if slide.open { ramp(SPLASH, 0.0, s) } else { 0.0 };
+    let froth = slide.feet().map(|foot| FOOT * ramp(SPLASH, 0.0, (s - foot).abs())).fold(start, f32::max);
     let mut corners = Vec::new();
     let ribbons: Vec<[f32; 2]> = edges(f, water).collect();
     for (i, &[left, right]) in ribbons.iter().enumerate() {

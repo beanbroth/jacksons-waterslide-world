@@ -32,6 +32,7 @@ const LEANING: f32 = 0.2;
 const NEAR: f32 = 10.0;
 const STEER: f32 = 1.2;
 const SOFT: f32 = 0.45;
+const CATCH_UP: f32 = 0.6;
 
 // Over the rim: `from` is where along the lane it took off
 #[derive(Clone, Copy)]
@@ -55,8 +56,11 @@ impl Rider {
 
     // The side it is about to clear the rim on, if any. `out` is its speed across to the right
     pub(super) fn clears(&self, course: &Course, f: &Frame, out: f32) -> Option<f32> {
+        if course.loops.iter().any(|l| l.keeps(self.spot.lane, self.spot.s)) {
+            return None;
+        }
         if let Some(l) = self.row(course).filter(|l| self.rim_rest <= 0.0 && self.steer * l.arc.side > LEANING) {
-            let ready = l.spot.s - self.spot.s < EARLY && self.spot.x * l.arc.side > edge(f) - LET_GO;
+            let ready = out * l.arc.side > 0.0 && l.spot.s - self.spot.s < EARLY && self.spot.x * l.arc.side > edge(f) - LET_GO;
             return ready.then_some(l.arc.side);
         }
         let side = if out < 0.0 { -1.0 } else { 1.0 };
@@ -69,10 +73,10 @@ impl Rider {
         (far && course.lanes[self.spot.lane].open(self.spot.s, self.speed * 1.4)).then_some(side)
     }
 
-    // Up off the edge, once it is there. `climb` is its speed up the wall
-    pub(super) fn leap(&mut self, course: &Course, side: f32, climb: f32, fx: &mut Fx) {
+    // Up off the edge, once it is `there` or near enough to a row of stars. `climb` is its speed up the wall
+    pub(super) fn leap(&mut self, course: &Course, side: f32, climb: f32, there: bool, fx: &mut Fx) {
         let (spot, row, f) = (self.spot, self.row(course), &course.frame(self.spot));
-        if spot.x * side < edge(f) - if row.is_some() { SHORT } else { 0.01 } {
+        if !there && (row.is_none() || spot.x * side < edge(f) - SHORT) {
             return;
         }
         let arc = match row {
@@ -84,6 +88,9 @@ impl Rider {
         };
         let from = arc.at(f, 0.0);
         self.seam.value = self.pos - (f.pos + f.right * from.x + f.up * from.y);
+        // Slower up the wall than its jump sets out, it catches up with it on the way
+        let out = (arc.at(f, 0.01) - from) * self.speed / arc.reach / 0.01;
+        self.seam.speed = (self.vel - f.tangent * self.speed - f.right * out.x - f.up * out.y) * CATCH_UP;
         self.rim = Some(Rim { arc, from: spot.s, share: 0.0 });
         self.mode = Mode::Rim;
         if self.player {

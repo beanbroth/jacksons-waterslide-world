@@ -1,4 +1,3 @@
-use super::Theme;
 use super::models::{KINDS, Kind, Pair, shape};
 use crate::core::{Rgb, color::WHITE, ramp, wave};
 use crate::render::{Queue, View};
@@ -42,7 +41,7 @@ impl Thing {
         Affine3A::from_scale_rotation_translation(Vec3::splat(scale), turn, self.pos + Vec3::Y * lift)
     }
 
-    pub fn draw(&self, models: &[Pair; KINDS], _theme: &Theme, clock: f32, view: &View, queue: &mut Queue) {
+    pub fn draw(&self, models: &[Pair; KINDS], clock: f32, view: &View, queue: &mut Queue) {
         let body = shape(self.kind);
         let reach = body.radius.max((body.high - body.low) * 0.5) * self.scale;
         let to = self.pos + Vec3::Y * (body.low + body.high) * 0.5 * self.scale - view.eye;
@@ -55,18 +54,12 @@ impl Thing {
         let scale = self.scale * ramp(limit + reach, limit * GROW, far);
         let t = clock + self.phase * 20.0;
         let sway = |hz: f32| wave(t * hz + self.phase);
-        let yaw = Quat::from_rotation_y(self.yaw);
         let push = |queue: &mut Queue, kind: Kind, at: Affine3A| {
             let pair = &models[kind as usize];
             queue.push(if plain { pair.far } else { pair.near }, at, self.a, self.b);
         };
         match self.kind {
-            Kind::Pennant => {
-                let turn = Quat::from_rotation_y(self.yaw + 0.22 * sway(0.4));
-                let size = Vec3::new(1.0, 1.0, 0.65 + 0.35 * sway(1.7)) * scale;
-                push(queue, self.kind, Affine3A::from_scale_rotation_translation(size, turn, self.pos));
-            }
-            Kind::Duck | Kind::Flamingo | Kind::Unicorn | Kind::Crocodile | Kind::Donut | Kind::BeachBall | Kind::Buoy => {
+            Kind::Duck | Kind::Flamingo | Kind::Unicorn | Kind::Crocodile | Kind::Donut | Kind::BeachBall => {
                 // Big floats heave slowly and small ones bob
                 let pace = 0.42 / scale.max(0.5).sqrt();
                 let rock = Quat::from_rotation_z(0.09 * sway(pace)) * Quat::from_rotation_x(0.07 * sway(pace * 0.77));
@@ -80,7 +73,7 @@ impl Thing {
                 let heading = Quat::from_rotation_y(turn + TAU * 0.25) * Quat::from_rotation_z(-0.22) * Quat::from_rotation_x(0.12 * sway(0.4));
                 push(queue, self.kind, Affine3A::from_scale_rotation_translation(Vec3::splat(scale), heading, at));
             }
-            _ => push(queue, self.kind, self.turned(0.0, yaw, scale)),
+            Kind::COUNT => {}
         }
     }
 }

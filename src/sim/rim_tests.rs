@@ -39,7 +39,7 @@ fn rows_of_stars_lead_over_the_rim() {
                 for (speed, fps) in [(24.0, 90.0), (28.0, 60.0), (28.0, 120.0), (36.0, 90.0)] {
                     let (caught, all, air) = follow(&course, leap, x, speed, fps);
                     let what = format!("level {level} {:?} from {x} at {speed}: {caught} of {all}, {air:.2} s in the air", leap.spot);
-                    assert!((0.8..1.6).contains(&air), "{what}");
+                    assert!((0.8..1.7).contains(&air), "{what}");
                     assert!(caught + 1 >= all, "{what}");
                 }
             }

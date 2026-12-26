@@ -1,8 +1,11 @@
+use super::loops::round;
 use super::{Course, Frame, Lane, STEP, Stream};
 use crate::core::{Spring, Tune, mix, ramp, wave};
 
 // Share of the slide's width under water, how much that breathes, and the metres between two breaths
 const SHARE: f32 = 0.6;
+// Its share round a loop
+const FULL: f32 = 0.72;
 const BREATH: f32 = 0.05;
 const BREATHS: f32 = 47.0;
 // The water is a heavy body thrown about by the bends: its speed, what pulls it down the banks, and how it swings back
@@ -26,13 +29,14 @@ pub fn pour(course: &mut Course) {
     for lane in course.lanes.iter().filter(|l| !l.jump) {
         lane.exits.iter().for_each(|e| fed[e.lane] = true);
     }
-    for (lane, fed) in course.lanes.iter_mut().zip(fed) {
-        lane.stream = run(lane, fed);
+    for (i, (lane, fed)) in course.lanes.iter_mut().zip(fed).enumerate() {
+        lane.stream = run(lane, fed, |s| round(&course.loops, i, s));
     }
 }
 
-// `fed`: another lane's water runs straight into its start, in the middle of the trough
-fn run(lane: &Lane, fed: bool) -> Vec<Stream> {
+// `fed`: another lane's water runs straight into its start, in the middle of the trough. `round`: how far a loop holds
+// it to the middle
+fn run(lane: &Lane, fed: bool, round: impl Fn(f32) -> f32) -> Vec<Stream> {
     let last = lane.frames.len() - 1;
     let ends = [lane.frames[0], lane.frames[last]];
     let (joins, forks) = (ends[0].lanes > 1, lane.exits.len() > 1);
@@ -44,11 +48,11 @@ fn run(lane: &Lane, fed: bool) -> Vec<Stream> {
             let (s, left) = (i as f32, (last - i) as f32);
             let (a, b) = (i.saturating_sub(1), (i + 1).min(last));
             let bend = (lane.frames[b].tangent - lane.frames[a].tangent).dot(f.right) / ((b - a) as f32 * STEP);
-            let push = -SPEED * SPEED * bend - GRAVITY * f.right.y;
+            let push = (-SPEED * SPEED * bend - GRAVITY * f.right.y) * (1.0 - round(s));
             middle.step(push / SWING.stiffness(), SWING, STEP / SPEED);
 
             let calm = [(fed, s), (feeds, left)].iter().filter(|c| c.0).map(|c| ramp(0.0, STEADY, c.1)).product::<f32>();
-            let share = SHARE + BREATH * wave((lane.start + s * lane.scale) / BREATHS) * calm;
+            let share = mix(SHARE, FULL, round(s)) + BREATH * wave((lane.start + s * lane.scale) / BREATHS) * calm;
             let mut half = f.half_width() * share;
             for (wide, far, end) in [(joins, s, &ends[0]), (forks, left, &ends[1])] {
                 if wide {

@@ -99,14 +99,15 @@ impl Hills {
         if f.x > f.y { a + (b - a) * f.x + (d - b) * f.y } else { a + (d - c) * f.x + (c - a) * f.y }
     }
 
-    // Levels a round place at a height between those `span` gives
+    // Levels a round place at a height between those `span` gives, without a bank over the plaza
     pub fn terrace(&mut self, at: Vec2, radius: f32, y: f32) {
         for i in 0..self.spots.len() {
             let corner = self.low + Vec2::new((i % self.cols) as f32, (i / self.cols) as f32) * CELL;
             let out = corner.distance(at) - radius - CELL;
             if out < radius {
                 let (own, near) = self.spots[i];
-                self.spots[i].0 = mix(y, own, ramp(0.0, radius, out)).min(own + banked(near));
+                let plaza = if self.hole.is_none() { own.max(EDGE_OF_PLAZA + corner.distance(self.end) - PLAZA - CELL * 0.3) } else { f32::MAX };
+                self.spots[i].0 = mix(y, own, ramp(0.0, radius, out)).min(own + banked(near)).min(plaza);
             }
         }
     }

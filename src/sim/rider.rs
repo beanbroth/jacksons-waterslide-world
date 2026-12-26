@@ -25,6 +25,10 @@ const GET_GOING: f32 = 5.0;
 // Ramps are climbed as if the last of the slope went on
 const RAMP: f32 = 34.0;
 const RAMP_SLOPE: f32 = 0.12;
+// Round a loop: a rider's speed half way up and at the top, and how firmly it is kept there
+const ROUND: [f32; 2] = [29.0, 24.0];
+const HASTE: f32 = 3.0;
+const ROUND_PACE: f32 = 0.9;
 const BOOST: f32 = 40.0;
 // Half a booster pad's length and width, and a little grace across
 const PAD: [f32; 2] = [2.2, 1.8];
@@ -258,12 +262,16 @@ impl Rider {
         let slope = (-f.tangent.y).clamp(least, STEEPEST);
         self.wet = lane.wet(self.spot.s, self.spot.x);
         let share = self.speed / (CRUISE * self.pace * mix(DRY, WET, self.wet));
-        self.speed += PULL * mix(1.0, HURRY, self.wet) * (slope - CRUISE_SLOPE * share * share) * dt;
+        // Round a loop the slide's floor is down and nobody is ever too slow
+        let round = course.looping(self.spot.lane, self.spot.s);
+        let sky = Vec3::Y.lerp(f.up, round).normalize_or(f.up);
+        self.speed += PULL * mix(1.0, HURRY, self.wet) * (slope - CRUISE_SLOPE * share * share) * (1.0 - round) * dt;
+        self.speed += (mix(ROUND[0], ROUND[1], -f.up.y) * self.pace.max(ROUND_PACE) - self.speed) * HASTE * round * dt;
         self.speed += (SLOWEST * self.pace - self.speed).max(0.0) * GET_GOING * dt;
         self.boost(course, fx);
 
-        let fling = -self.speed * self.speed * self.bend * here.across.dot(f.right);
-        self.drift += (fling - GRAVITY * here.across.y) * dt;
+        let fling = -self.speed * self.speed * self.bend * here.across.dot(f.right) * (1.0 - round);
+        self.drift += (fling - GRAVITY * here.across.dot(sky)) * dt;
         if f.lanes > 1 && f.ridge > 0.0 {
             let width = f.lane_width();
             let line = ((self.spot.x + f.half_width()) / width).round().clamp(1.0, f.lanes as f32 - 1.0) * width - f.half_width();
@@ -294,14 +302,17 @@ impl Rider {
         let mut side = here.across * (self.drift + pulled / dt) * inner;
         if held != x {
             self.pull = 0.0;
-            self.drift = (held - self.spot.x) / dt;
-            side = f.right * self.drift * inner;
+            // Going over the rim it keeps its climb
+            if clear.is_none() {
+                self.drift = (held - self.spot.x) / dt;
+                side = f.right * self.drift * inner;
+            }
         }
         self.swing_by(held - self.spot.x, dt);
         self.spot.x = held;
         let vel = track / dt * by + side;
 
-        let press = GRAVITY * here.up.y - self.speed * self.speed * crest;
+        let press = GRAVITY * here.up.dot(sky) - self.speed * self.speed * crest;
         if self.lift > 0.0 || self.rise > 0.0 || press < 0.0 {
             self.rise -= press * dt;
             self.lift = (self.lift + self.rise * dt).min(HOP_MOST);
@@ -321,7 +332,7 @@ impl Rider {
                 self.spot = spot;
                 self.settle(course, vel, dt);
                 if let Some(side) = clear {
-                    self.leap(course, side, climb, fx);
+                    self.leap(course, side, climb, held != x, fx);
                 }
             }
             Step::Off { lane: end } => {

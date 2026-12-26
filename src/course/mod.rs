@@ -4,6 +4,7 @@ mod frame;
 mod furniture;
 pub mod generate;
 pub mod hole;
+pub mod loops;
 pub mod mesh;
 mod pen;
 mod pillars;
@@ -19,6 +20,7 @@ pub use frame::Frame;
 pub use furniture::Furniture;
 pub use hole::{Bump, BumpKind, Hole, Restaurant};
 use glam::Vec3;
+pub use loops::Loop;
 pub use rim::Leap;
 #[cfg(test)]
 pub use stream::pour;
@@ -150,6 +152,7 @@ pub struct Course {
     pub props: Vec<PropSpot>,
     pub boosts: Vec<Spot>,
     pub leaps: Vec<Leap>,
+    pub loops: Vec<Loop>,
 }
 
 pub enum Step {

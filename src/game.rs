@@ -7,7 +7,7 @@ use crate::hud::Hud;
 use crate::intro::{Intro, SHOW, Take};
 use crate::props::{Smash, Stars};
 use crate::render::{Library, Meshes, Queue, View};
-use crate::sim::{CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
+use crate::sim::{round, CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World, home, light};
 use glam::{Affine3A, Vec3};
 use std::iter::once;
@@ -230,7 +230,7 @@ impl Game {
         self.puppet.size = self.shown().size;
         let view = match self.screen {
             Screen::Race => {
-                self.race(dt);
+                self.race(dt * round::pace(&self.course, &self.player));
                 self.camera.follow(&self.course, &self.player, aspect, self.clock, &self.fx.shake, real)
             }
             Screen::Intro => self.show(dt, real, aspect),

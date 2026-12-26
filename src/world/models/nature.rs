@@ -1,7 +1,6 @@
 use super::kit::{Kit, ball, slab, spot};
 use crate::render::Paint;
-use glam::{Affine3A, Vec2, Vec3};
-use std::f32::consts::TAU;
+use glam::{Affine3A, Vec3};
 
 // The smallest thing that still reads as round
 pub fn bead(b: &mut Kit, at: Affine3A, center: [f32; 3], radius: f32) {
@@ -11,15 +10,6 @@ pub fn bead(b: &mut Kit, at: Affine3A, center: [f32; 3], radius: f32) {
         b.flat_polygon(&[ring[i], ring[(i + 1) % 4], Vec3::Y * radius]);
         b.flat_polygon(&[ring[(i + 1) % 4], ring[i], Vec3::NEG_Y * radius]);
     }
-}
-
-pub fn star(b: &mut Kit, at: Affine3A, radius: f32) {
-    if b.far {
-        return bead(b, at, [0.0; 3], radius * 0.8);
-    }
-    let outline: Vec<Vec2> =
-        (0..10).map(|i| Vec2::from_angle(TAU * (i as f32 / 10.0 + 0.25)) * radius * if i % 2 == 0 { 1.0 } else { 0.5 }).collect();
-    b.at(at).extrude(&outline, radius * 0.25, radius * 0.18);
 }
 
 pub fn present(b: &mut Kit, at: Affine3A, size: f32, paper: Paint, ribbon: Paint) {

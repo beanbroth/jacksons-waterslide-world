@@ -1,7 +1,8 @@
 use super::flight::{Flight, SPEED};
+use super::loops::{LONG, RUN_IN, RUN_OUT};
 use super::rim::{Arc, Leap, edge};
 use super::stacks::{Cast, Shape, stack};
-use super::{Course, Flavor, Lane, PropKind, PropSpot, Spot, StarSpot};
+use super::{Course, Flavor, Lane, Loop, PropKind, PropSpot, Spot, StarSpot};
 use crate::core::{Rng, mix, ramp, wave};
 use glam::Vec3;
 
@@ -43,6 +44,10 @@ const AFTER_STARS: usize = 2;
 const WINGS_EVERY: u32 = 3;
 const WINGS_BY: f32 = 0.42;
 const WINGS_COST: f32 = 0.6;
+// The row of stars round the inside of a loop, and the metres before it where a booster lies
+const ROUND_STARS: usize = 16;
+const ROUND_IN: f32 = 9.0;
+const LOOP_BOOST: f32 = 46.0;
 // Metres that a prop has to keep clear of a star, and in front of it
 const BESIDE: f32 = 1.2;
 const HIDING: f32 = 6.0;
@@ -60,11 +65,13 @@ pub fn fill(course: &mut Course, rng: Rng) {
         cast: Cast::of(course.level),
         boosts: Vec::new(),
         leaps: Vec::new(),
+        loops: &course.loops,
     };
     for lane in 0..scatter.lanes.len() {
         scatter.flight(lane);
     }
     scatter.leaps();
+    scatter.rounds();
     for lane in 0..scatter.lanes.len() {
         scatter.branch(lane);
     }
@@ -105,6 +112,7 @@ struct Scatter<'a> {
     cast: Cast,
     boosts: Vec<Spot>,
     leaps: Vec<Leap>,
+    loops: &'a [Loop],
 }
 
 // Radians a metre, right positive
@@ -129,9 +137,30 @@ impl Scatter<'_> {
         self.rows - 1
     }
 
-    // Whether a leap has this stretch of the lane to itself
-    fn leapt(&self, lane: usize, s: f32) -> bool {
-        self.leaps.iter().filter(|l| l.spot.lane == lane).map(zone).any(|(from, to)| s > from && s < to)
+    // The stretches of a lane that leaps and loops keep for themselves
+    fn kept(&self, lane: usize) -> impl Iterator<Item = (f32, f32)> + '_ {
+        let leaps = self.leaps.iter().filter(move |l| l.spot.lane == lane).map(zone);
+        leaps.chain(self.loops.iter().filter(move |l| l.lane == lane).map(|l| (l.from - RUN_IN, l.to() + RUN_OUT)))
+    }
+
+    fn taken(&self, lane: usize, s: f32) -> bool {
+        self.kept(lane).any(|(from, to)| s > from && s < to)
+    }
+
+    // Stars round the inside of every loop, and a booster before the first of each row of loops
+    fn rounds(&mut self) {
+        for (i, l) in self.loops.iter().enumerate() {
+            let row = self.row();
+            for k in 0..ROUND_STARS {
+                let s = l.from + mix(ROUND_IN, LONG as f32 - ROUND_IN, k as f32 / (ROUND_STARS - 1) as f32);
+                let f = self.lanes[l.lane].frame(s);
+                self.stars.push(StarSpot { pos: f.pos + f.up * HOVER, up: f.up, spot: Spot { lane: l.lane, s, x: 0.0 }, row });
+            }
+            let s = l.from - LOOP_BOOST;
+            if !self.loops[..i].iter().any(|before| before.keeps(l.lane, s)) {
+                self.boosts.push(Spot { lane: l.lane, s, x: self.lanes[l.lane].stream(s).x });
+            }
+        }
     }
 
     // Rows of stars up the outside wall of the fastest bends, over the rim and back down
@@ -144,7 +173,8 @@ impl Scatter<'_> {
                 let tight = [-9.0, 0.0, 9.0, 18.0].map(|by| -turn(l, s + by) * side).into_iter().fold(f32::MAX, f32::min);
                 let f = l.frame(s);
                 let arc = Arc::new(&f, side, LEAP_HIGH, LEAP_SPEED);
-                if tight > FAST_BEND && l.open(s, arc.reach) {
+                let kept = self.kept(lane).any(|(from, to)| s - LEAD - 8.0 < to && s + arc.reach + 13.0 > from);
+                if tight > FAST_BEND && l.open(s, arc.reach) && !kept {
                     finds.push((tight, Leap { spot: Spot { lane, s, x: side * edge(&f) }, arc }));
                 }
             }
@@ -199,7 +229,7 @@ impl Scatter<'_> {
     }
 
     fn treat(&mut self, lane: usize, s: f32, count: usize) {
-        if self.leapt(lane, s) {
+        if self.taken(lane, s) {
             return;
         }
         let l = &self.lanes[lane];
@@ -219,7 +249,7 @@ impl Scatter<'_> {
     }
 
     fn stack(&mut self, lane: usize, s: f32, side: f32) {
-        if self.leapt(lane, s) {
+        if self.taken(lane, s) {
             return;
         }
         let l = &self.lanes[lane];
@@ -311,8 +341,7 @@ impl Scatter<'_> {
             let start = l.frames[0];
             let from = if n == 0 { QUIET_START } else if start.lanes > 1 { QUIET_JOIN } else { QUIET_LANDING };
             let to = l.len() - if l.jump { QUIET_RAMP } else { QUIET_FORK };
-            // Leaps have their stretches to themselves
-            let mut taken: Vec<_> = self.leaps.iter().filter(|l| l.spot.lane == n).map(zone).collect();
+            let mut taken: Vec<_> = self.kept(n).collect();
             taken.push((to, to));
             taken.sort_by(|a, b| a.0.total_cmp(&b.0));
             let mut from = from;
