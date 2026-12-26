@@ -74,6 +74,10 @@ impl Piece {
         Self { scale: Vec3::splat(scale), ..self }
     }
 
+    pub fn facing(self, yaw: f32) -> Self {
+        Self { yaw, ..self }
+    }
+
     pub fn moving(self, motion: Motion) -> Self {
         Self { motion, ..self }
     }
