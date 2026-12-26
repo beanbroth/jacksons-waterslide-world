@@ -75,7 +75,60 @@ fn swinging_clears_the_rim() {
         }
         println!("level {level}: {jumps:?} over the rim: still, swinging, holding right");
         still += jumps[0];
-        assert!((6..60).contains(&jumps[1]) && jumps[2] < 12, "level {level}: {jumps:?}");
+        assert!(jumps[1] >= 6 && jumps[2] >= 6, "level {level}: {jumps:?}");
     }
     assert_eq!(still, 0);
+}
+
+// However slowly, whoever steers to a side goes up over the rim there, but for a loop and right before a rim ends
+#[test]
+fn steering_to_a_side_always_clears_the_rim() {
+    for level in 1..=10 {
+        let course = generate(level);
+        let (mut tries, mut stuck) = (0, 0);
+        for (lane, l) in course.lanes.iter().enumerate() {
+            for s in (4..l.len() as usize).step_by(9).map(|s| s as f32) {
+                if course.loops.iter().any(|l| l.lane == lane && s > l.from - 75.0 && s < l.to() + 5.0) {
+                    continue;
+                }
+                for side in [-1.0, 1.0] {
+                    let mut rider = Rider::new(&course, Spot { lane, s, x: 0.0 });
+                    (rider.player, rider.speed) = (true, 15.0);
+                    let (mut fx, mut left) = (Fx::default(), 1.3);
+                    while left > 0.0 && rider.mode == Mode::Slide {
+                        rider.step(&course, Input { axis: side, drag: 0.0 }, 1.0 / 60.0, &mut fx);
+                        left -= 1.0 / 60.0;
+                    }
+                    tries += 1;
+                    if rider.mode == Mode::Slide && rider.spot.x * side > course.frame(rider.spot).half_width() - 1.0 {
+                        stuck += 1;
+                        println!("level {level}: lane {lane} of {:.0} m at {s} to {side} ends at {:?} of {:.1}", l.len(), rider.spot, course.frame(rider.spot).half_width());
+                    }
+                }
+            }
+        }
+        println!("level {level}: {stuck} of {tries} stuck");
+        assert!(stuck * 40 < tries, "level {level}: {stuck} of {tries} stuck");
+    }
+}
+
+// A jump that starts near the end of a lane goes on over the next one, or off the ramp
+#[test]
+fn rim_jumps_never_jerk() {
+    for level in 1..=10 {
+        let course = generate(level);
+        for side in [-1.0, 1.0] {
+            let mut rider = Rider::new(&course, Spot { lane: 0, s: 4.0, x: 0.0 });
+            rider.player = true;
+            let (mut fx, mut clock) = (Fx::default(), 0.0);
+            while !rider.mode.past() && clock < 200.0 {
+                let (before, was) = (rider.pos, rider.mode);
+                rider.step(&course, Input { axis: side, drag: 0.0 }, 1.0 / 60.0, &mut fx);
+                clock += 1.0 / 60.0;
+                let went = rider.pos.distance(before);
+                assert!(went < 1.6, "level {level} to {side}: {went:.1} m in a step at {:?}, {was:?} to {:?}", rider.spot, rider.mode);
+            }
+            assert!(rider.mode.past(), "level {level} to {side}: stuck at {:?} in {:?}", rider.spot, rider.mode);
+        }
+    }
 }

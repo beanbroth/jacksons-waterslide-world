@@ -13,8 +13,10 @@ out vec3 vColor;
 out vec3 vMap;
 out vec2 vLook;
 out vec4 vFog;
-// Metres along and up a wall, and a number of its own for each thing
-out vec3 vWall;
+// Metres along and up a wall
+out vec2 vWall;
+// A number of its own for each thing. Flat, because a hash of it shows the rounding of anything that is interpolated
+flat out highp float vSeed;
 flat out int vFacade;
 
 void main() {
@@ -31,7 +33,9 @@ void main() {
     vLook = aLook.xy;
     vFacade = code >> 2;
     vec3 sized = aPos * sqrt(scale);
-    vWall = vec3(abs(aNormal.x) > abs(aNormal.z) ? sized.z : sized.x, sized.y, fract(iRow0.w * 0.0713 + iRow2.w * 0.0391));
+    // Off by a little so that no whole face lies on the edge between two windows
+    vWall = vec2(abs(aNormal.x) > abs(aNormal.z) ? sized.z : sized.x, sized.y) + 0.0137;
+    vSeed = fract(iRow0.w * 0.0713 + iRow2.w * 0.0391);
     vToEye = uEye.xyz - pos;
     vMap = mapped(pos, vNormal);
     vFog = fogged(pos);

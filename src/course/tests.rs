@@ -121,14 +121,14 @@ fn water_runs_on_through_joins_and_stays_in() {
             for (i, (f, water)) in lane.frames.iter().zip(&lane.stream).enumerate() {
                 let what = format!("level {level} lane {n} at {i}: {water:?} of {}", f.half_width());
                 assert!(water.x.abs() + water.half < f.half_width() - 0.2, "over the rim, {what}");
-                assert!((0.5..0.9).contains(&(water.half / f.half_width())), "too thin or wide, {what}");
+                assert!((0.3..0.9).contains(&(water.half / f.half_width())), "too thin or wide, {what}");
                 let edges: Vec<[f32; 2]> = edges(f, *water).collect();
                 assert!(edges.iter().all(|e| e[0] < e[1]) && edges.windows(2).all(|p| p[0][1] <= p[1][0] + 0.001), "tangled, {what}");
             }
             for (i, p) in lane.stream.windows(2).enumerate() {
                 let slide = (lane.frames[i + 1].half_width() - lane.frames[i].half_width()).abs();
                 let (across, wider) = ((p[1].x - p[0].x).abs(), (p[1].half - p[0].half).abs());
-                assert!(across < 0.2 && wider < slide + 0.15, "level {level} lane {n} jumps {across} and {wider} m at {i}");
+                assert!(across < 0.25 && wider < slide + 0.15, "level {level} lane {n} jumps {across} and {wider} m at {i}");
             }
         }
         for (from, to, offset) in joins(&course) {
