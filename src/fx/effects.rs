@@ -3,6 +3,7 @@ use crate::core::Rgb;
 use crate::core::color::{STAR_GOLD, WHITE};
 use crate::course::{Course, Spot};
 use crate::render::SpriteShape;
+use crate::sim::Rider;
 use glam::{Vec2, Vec3};
 use std::f32::consts::TAU;
 
@@ -20,6 +21,8 @@ pub(super) const PARTY: &[Rgb] = &[
 
 // Drops in the hardest landing
 const CROWN: f32 = 34.0;
+// Sparks round a rider that has a whole row of stars
+const HALO: usize = 14;
 
 pub(super) const DROP: Look = Look {
     shape: SpriteShape::Drop,
@@ -210,6 +213,21 @@ impl Fx {
             self.particles.tinted(&SPARK, color, at, vel, &mut self.rng);
             if i % 3 == 0 {
                 self.particles.add(&TWINKLE, at + self.rng.ball() * 0.5, push + self.rng.ball() * 1.5, &mut self.rng);
+            }
+        }
+    }
+
+    // A ring of sparks thrown open round a rider that has caught a whole row of stars
+    pub fn halo(&mut self, rider: &Rider) {
+        let (a, b) = rider.along.any_orthonormal_pair();
+        let push = rider.vel * 0.96;
+        self.particles.add(&Look { size: (1.3, 1.4), life: (0.3, 0.35), colors: &[STAR_GOLD], ..SHOCK }, rider.pos + rider.up * 0.6, push, &mut self.rng);
+        for i in 0..HALO {
+            let turn = Vec2::from_angle(i as f32 / HALO as f32 * TAU);
+            let out = a * turn.x + b * turn.y;
+            self.particles.tinted(&SPARK, STAR_GOLD, rider.pos + out * 0.7, push + out * 5.0, &mut self.rng);
+            if i % 2 == 0 {
+                self.particles.add(&TWINKLE, rider.pos + out * 1.1, push + out * 2.0, &mut self.rng);
             }
         }
     }
