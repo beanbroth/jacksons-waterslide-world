@@ -1,8 +1,7 @@
 use super::audience::Audience;
 use super::keepout::Keepout;
-use super::models::Kind;
+use super::models::{Kind, PARTY};
 use super::piece::{Motion, Piece};
-use super::scenery::dress;
 use super::thing::Thing;
 use super::{Scene, Theme};
 use crate::character::Wardrobe;
@@ -27,8 +26,9 @@ const STAND_RISE: f32 = 1.0;
 const STAND_FRONT: f32 = 1.6;
 const STAND_DEPTH: f32 = 1.5;
 const DANCERS: [f32; 4] = [-6.0, -2.6, 2.4, 6.2];
+// The middle two are straight ahead, where only small ones stay out of a long flight's way
 const FLOATS: [(f32, f32); 8] =
-    [(-0.8, 21.0), (0.8, 21.0), (1.36, 20.5), (-1.36, 20.5), (0.3, 23.0), (-1.84, 19.5), (1.84, 20.0), (-0.3, 23.0)];
+    [(-1.9, 21.2), (-1.4, 21.4), (-0.9, 21.4), (-0.42, 22.4), (0.42, 22.4), (0.9, 21.4), (1.4, 21.4), (1.9, 21.2)];
 const CHAIRS: [f32; 2] = [-1.5, 1.5];
 const LOUNGERS: [(f32, f32); 6] = [(-1.42, 34.0), (-1.62, 34.5), (1.42, 34.0), (1.62, 34.5), (-0.8, 40.0), (0.8, 40.0)];
 const POLES: usize = 14;
@@ -85,7 +85,7 @@ fn look(scene: Scene) -> Look {
             paving: Rgb::hex(0xe8dccb),
             arch: [Rgb::hex(0x14724a), Rgb::hex(0x2fd06c)],
             cloth: [RED, BLUE, YELLOW],
-            floats: &[Model("float_taxi", 1.0, 0.0), Model("prop_slice", 8.5, 0.15), Thing(Kind::Duck, 1.2), Thing(Kind::Flamingo, 1.2), Thing(Kind::Donut, 1.2)],
+            floats: &[Model("float_taxi", 1.0, 0.0), Model("prop_slice", 8.5, 0.15), Thing(Kind::Duck, 1.1), Thing(Kind::Flamingo, 1.1), Thing(Kind::Donut, 1.2)],
             parade: [("prop_duck", 11.0, YELLOW, WHITE), ("mark_star", 4.6, WHITE, WHITE), ("prop_pretzel", 9.0, WHITE, WHITE)],
         },
         Scene::Christmas => Look {
@@ -93,7 +93,7 @@ fn look(scene: Scene) -> Look {
             paving: Rgb::hex(0xf6faff),
             arch: [Rgb::hex(0xd8242f), Rgb::hex(0x2fd06c)],
             cloth: [RED, GREEN, RED],
-            floats: &[Model("prop_present", 2.6, 0.7), Model("prop_bauble", 2.8, 0.8), Thing(Kind::Duck, 1.2), Model("prop_swim", 3.0, 0.2)],
+            floats: &[Model("prop_present", 2.6, 0.7), Model("prop_bauble", 2.8, 0.8), Thing(Kind::Duck, 1.1), Model("prop_swim", 3.0, 0.2)],
             parade: [("prop_ginger", 9.5, WHITE, WHITE), ("prop_snowman", 7.5, RED, WHITE), ("mark_star", 4.6, WHITE, WHITE)],
         },
         Scene::Coney => Look {
@@ -101,7 +101,7 @@ fn look(scene: Scene) -> Look {
             paving: Rgb::hex(0xe2b983),
             arch: [Rgb::hex(0x1f7bff), Rgb::hex(0xffd22e)],
             cloth: [TEAL, ORANGE, PINK],
-            floats: &[Thing(Kind::Flamingo, 1.2), Thing(Kind::BeachBall, 0.8), Model("prop_hotdog", 3.6, 0.1), Thing(Kind::Crocodile, 1.2), Thing(Kind::Donut, 1.2)],
+            floats: &[Thing(Kind::Crocodile, 1.1), Thing(Kind::Flamingo, 1.1), Model("prop_hotdog", 5.0, 0.1), Thing(Kind::BeachBall, 0.8), Thing(Kind::Donut, 1.2)],
             parade: [("prop_icecream", 9.0, PINK, WHITE), ("prop_duck", 11.0, YELLOW, WHITE), ("prop_ball", 9.0, RED, BLUE)],
         },
         Scene::Broadway => Look {
@@ -109,7 +109,7 @@ fn look(scene: Scene) -> Look {
             paving: Rgb::hex(0x7a6cc8),
             arch: [Rgb::hex(0x6a35e0), Rgb::hex(0xffb52e)],
             cloth: [PURPLE, PINK, BLUE],
-            floats: &[Thing(Kind::Unicorn, 1.2), Model("prop_hat", 3.6, 0.6), Thing(Kind::Donut, 1.2), Model("prop_swim", 3.0, 0.2)],
+            floats: &[Thing(Kind::Unicorn, 1.1), Model("prop_hat", 3.6, 0.6), Thing(Kind::Donut, 1.2), Model("prop_swim", 3.0, 0.2)],
             parade: [("prop_hat", 10.0, PINK, WHITE), ("mark_star", 4.8, WHITE, WHITE), ("prop_drum", 8.0, RED, WHITE)],
         },
         Scene::Park => Look {
@@ -117,7 +117,7 @@ fn look(scene: Scene) -> Look {
             paving: Rgb::hex(0xe6cfa6),
             arch: [Rgb::hex(0x2c7a3f), Rgb::hex(0xff9a2e)],
             cloth: [ORANGE, GREEN, YELLOW],
-            floats: &[Thing(Kind::Duck, 1.2), Model("prop_pumpkin", 3.0, 0.6), Thing(Kind::Unicorn, 1.2), Thing(Kind::BeachBall, 0.8)],
+            floats: &[Thing(Kind::Duck, 1.1), Model("prop_pumpkin", 3.0, 0.6), Thing(Kind::Unicorn, 1.1), Thing(Kind::BeachBall, 0.8)],
             parade: [("prop_pumpkin", 10.0, WHITE, WHITE), ("prop_duck", 11.0, YELLOW, WHITE), ("prop_leaf", 24.0, RED, WHITE)],
         },
     }
@@ -213,13 +213,16 @@ impl Lagoon {
             let spin = i as f32 * 0.9 - 2.0;
             match look.floats[i % look.floats.len()] {
                 Float::Thing(kind, scale) => {
-                    let (a, b) = dress(kind, theme, &mut rng);
-                    things.push(Thing::new(kind, around(turn, r, 0.0), yaw - turn + spin, scale).tint(a, b));
+                    let (a, b) = dress(kind, &mut rng);
+                    let pos = around(turn, r, 0.0);
+                    if !keepout.hits(kind, pos, scale) {
+                        things.push(Thing::new(kind, pos, yaw - turn + spin, scale).tint(a, b));
+                    }
                 }
                 Float::Model(name, scale, high) => {
                     let [a, b] = [look.cloth[i % 3], if i % 2 == 0 { WHITE } else { YELLOW }];
-                    let float = piece(name, turn, r, high * scale * 0.5).sized(scale).tint(a, b).moving(Motion::Bob);
-                    pieces.push(float.facing(yaw - turn + spin * 0.4));
+                    let float = piece(name, turn, r, high * scale * 0.5).sized(scale).tint(a, b).moving(Motion::Bob).facing(yaw - turn + spin * 0.4);
+                    pieces.extend(Some(float).filter(|f| !keepout.blocked(&f.footprint())));
                 }
             }
         }
@@ -253,5 +256,18 @@ impl Lagoon {
                 queue.sprites.push(Sprite::new(SpriteShape::Foam, at, 0.22 + 0.4 * spread, Vec3::ZERO, k as f32, color));
             }
         }
+    }
+}
+
+fn dress(kind: Kind, rng: &mut Rng) -> (Rgb, Rgb) {
+    let first = rng.below(PARTY.len());
+    let (a, b) = (PARTY[first], PARTY[(first + 1 + rng.below(PARTY.len() - 1)) % PARTY.len()]);
+    match kind {
+        Kind::Duck => (PARTY[[0, 0, 5, 1][first % 4]], b),
+        Kind::Flamingo => (Rgb::hex(0xff86bd), Rgb::hex(0xff5fa2)),
+        Kind::Unicorn => (WHITE, Rgb::hex(0xffb3dc)),
+        Kind::Crocodile => (Rgb::hex(0x4fcf5e), Rgb::hex(0x2ba84a)),
+        Kind::Donut => (PARTY[[5, 5, 6][first % 3]], b),
+        _ => (a, b),
     }
 }
