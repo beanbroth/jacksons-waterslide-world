@@ -1,5 +1,6 @@
 use super::mesh::Vertex;
-use super::{MeshData, MeshId, Meshes};
+use super::{MeshData, MeshId, Meshes, Stuff};
+use crate::core::Rgb;
 use glam::Vec3;
 
 const MAGIC: &[u8] = b"JWP1";
@@ -60,12 +61,18 @@ impl Library {
                 let name = String::from_utf8_lossy(reader.take(length)).into_owned();
                 let (low, size) = (reader.vec3(), reader.vec3());
                 let (colors, verts, indices) = (reader.u8() as usize, reader.u16() as usize, reader.u32() as usize);
-                let palette = reader.take(colors * 6);
+                let palette = reader.take(colors * 6).chunks_exact(6).map(|part| {
+                    let [r, g, b, kind, gloss, glow] = part else { unreachable!() };
+                    let color = Rgb([*r, *g, *b, *kind]);
+                    let stuff = Stuff::of(&name, color, kind & 3 > 0, kind >> 2, *glow as f32 / 255.0);
+                    (color.0, [*gloss, *glow, 0, stuff as u8])
+                });
+                let palette: Vec<_> = palette.collect();
                 let verts = (0..verts).map(|_| {
                     let at = Vec3::from_array(std::array::from_fn(|_| reader.u16() as f32 / 65535.0));
                     let normal = [reader.u8() as i8, reader.u8() as i8, reader.u8() as i8, 0];
-                    let [r, g, b, slot, gloss, glow] = palette[reader.u8() as usize * 6..][..6] else { unreachable!() };
-                    Vertex { pos: (low + at * size).to_array(), normal, color: [r, g, b, slot], look: [gloss, glow, 0, 0] }
+                    let (color, look) = palette[reader.u8() as usize];
+                    Vertex { pos: (low + at * size).to_array(), normal, color, look }
                 });
                 let verts = verts.collect();
                 let indices = (0..indices).map(|_| reader.u16()).collect();

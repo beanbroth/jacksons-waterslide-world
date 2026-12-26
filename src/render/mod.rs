@@ -14,6 +14,7 @@ mod shadow;
 mod simplify;
 mod slide;
 mod sprites;
+mod stuff;
 mod thin;
 mod toys;
 
@@ -24,6 +25,7 @@ pub use library::{Library, Model};
 pub use mesh::{Builder, MeshData, Paint, Slot};
 pub use queue::{Instance, MeshId, Meshes, Queue, Sprite, SpriteShape};
 pub use renderer::Renderer;
+pub use stuff::Stuff;
 pub use thin::{Stretch, thin};
 
 use crate::core::Rgb;

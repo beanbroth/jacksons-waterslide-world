@@ -1,5 +1,5 @@
 use crate::core::{Rng, mix};
-use crate::render::{Builder, MeshData, Paint};
+use crate::render::{Builder, MeshData, Paint, Stuff};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -11,7 +11,9 @@ pub struct Kit {
 
 impl Kit {
     pub fn new(far: bool) -> Self {
-        Self { builder: Builder::new(), far }
+        let mut builder = Builder::new();
+        builder.stuff(Stuff::Plastic);
+        Self { builder, far }
     }
 
     pub fn done(self) -> MeshData {
@@ -30,6 +32,11 @@ impl Kit {
 
     pub fn paint(&mut self, paint: Paint) -> &mut Self {
         self.builder.paint(paint);
+        self
+    }
+
+    pub fn stuff(&mut self, stuff: Stuff) -> &mut Self {
+        self.builder.stuff(stuff);
         self
     }
 

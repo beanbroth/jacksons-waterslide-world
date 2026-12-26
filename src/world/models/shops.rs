@@ -3,7 +3,7 @@ use super::look::{glowing, shiny};
 use super::script::write;
 use super::treats;
 use crate::core::{Rgb, Rng};
-use crate::render::Paint;
+use crate::render::{Paint, Stuff};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -12,9 +12,9 @@ const RED: Paint = shiny(0xe2203a).glow(0.3);
 const WHITE: Paint = shiny(0xfffaf2).glow(0.3);
 const GLASS: Paint = glowing(0xffdf9a, 0.75);
 const STEEL: Paint = shiny(0x4a4f5c);
-const WOOD: Paint = Paint::fixed(Rgb::hex(0xc98a4b)).gloss(0.1).glow(0.15);
-const PLANK: Paint = Paint::fixed(Rgb::hex(0xe0a967)).gloss(0.1).glow(0.15);
-const DARK: Paint = Paint::fixed(Rgb::hex(0x8a5530)).gloss(0.1).glow(0.1);
+const WOOD: Paint = Paint::fixed(Rgb::hex(0xc98a4b)).gloss(0.1).glow(0.15).of(Stuff::Wood);
+const PLANK: Paint = Paint::fixed(Rgb::hex(0xe0a967)).gloss(0.1).glow(0.15).of(Stuff::Wood);
+const DARK: Paint = Paint::fixed(Rgb::hex(0x8a5530)).gloss(0.1).glow(0.1).of(Stuff::Wood);
 
 // Metres each front is wide and deep, and how high the big sign's middle is
 pub const WIDE: f32 = 11.0;
@@ -46,7 +46,7 @@ fn doors(b: &mut Kit, frame: Paint, handle: Paint) {
 
 // Red and white with a slanted red roof, the name on a big white board
 pub fn wendys(b: &mut Kit) {
-    let (half, brick) = (WIDE * 0.5, shiny(0xb8503c).glow(0.15));
+    let (half, brick) = (WIDE * 0.5, shiny(0xb8503c).glow(0.15).of(Stuff::Brick));
     b.paint(WHITE);
     slab(b, HERE, [0.0, 2.2, -DEEP * 0.5], [WIDE, 4.4, DEEP]);
     b.paint(brick);
