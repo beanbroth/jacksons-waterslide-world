@@ -21,8 +21,6 @@ pub enum Motion {
     Wheel(f32),
     // Floats on water or hangs from the sky
     Bob,
-    // Back and forth along its facing: metres and seconds each way
-    Drive(f32, f32),
     // Round a circle, facing along it and starting at its yaw: radius and seconds a lap, counterclockwise from above
     Circle(f32, f32),
     // Hangs upright from a wheel's rim: radius, turns a second and where on the rim, in turns
@@ -52,7 +50,6 @@ impl Motion {
     fn reach(self, scale: f32) -> f32 {
         match self {
             Motion::Still | Motion::Turn(_) | Motion::Wheel(_) | Motion::Bob => 0.0,
-            Motion::Drive(metres, _) => metres * 0.5,
             Motion::Circle(radius, _) | Motion::Hang(radius, ..) => radius,
             Motion::Lift(metres, _) => metres,
             Motion::Track(_) => 45.0 * scale,
@@ -119,11 +116,6 @@ impl Piece {
             Motion::Turn(rate) => (turn * Quat::from_rotation_y(clock * rate * TAU), Vec3::ZERO),
             Motion::Wheel(rate) => (turn * Quat::from_rotation_z(clock * rate * TAU), Vec3::ZERO),
             Motion::Bob => (turn * Quat::from_rotation_z(0.05 * wave(clock * 0.16 + phase)), Vec3::Y * 0.4 * wave(clock * 0.12 + phase)),
-            Motion::Drive(metres, seconds) => {
-                let t = (clock / seconds + phase * 2.0).rem_euclid(2.0);
-                let (share, back) = if t < 1.0 { (t, 0.0) } else { (2.0 - t, std::f32::consts::PI) };
-                (turn * Quat::from_rotation_y(back), turn * Vec3::Z * metres * (share - 0.5))
-            }
             Motion::Circle(radius, seconds) => {
                 let round = Quat::from_rotation_y(self.yaw + (clock / seconds).fract() * TAU);
                 let sway = Quat::from_rotation_z(0.06 * wave(clock * 0.3 + phase));

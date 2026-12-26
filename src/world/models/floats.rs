@@ -1,4 +1,4 @@
-use super::kit::{Kit, ball, cloth, rod, slab, spot, tube};
+use super::kit::{Kit, ball, slab, spot, tube};
 use super::look::shiny;
 use super::nature::bead;
 use crate::core::Rgb;
@@ -152,44 +152,6 @@ pub fn beach_ball(b: &mut Kit) {
     let paints = [shiny(0xffffff), VINYL_A, shiny(0xffffff), VINYL_B, shiny(0xffffff), shiny(0xffd02e)];
     let profile: Vec<(f32, f32)> = (0..=7).map(|i| (i as f32 / 7.0 * PI).sin_cos()).map(|(r, y)| (r.max(0.0) * 1.8, 1.4 - y * 1.8)).collect();
     super::kit::gores(b, Affine3A::IDENTITY, &profile, &paints, 6, 0.0);
-}
-
-pub fn sailboat(b: &mut Kit) {
-    let at = Affine3A::IDENTITY;
-    let wide = |t: f32| 1.35 * (1.0 - (t * 1.05 - 0.35).max(0.0).powi(2) * 1.95).max(0.02) * (0.8 + 0.2 * (t * 4.0).min(1.0));
-    let hull = |u: f32, v: f32| {
-        let (turn, z) = ((u - 0.5) * PI, 4.2 * (v * 2.0 - 1.0));
-        Vec3::new(turn.sin() * wide(v), 0.95 + 0.3 * v * v - 1.35 * turn.cos().max(0.0).powf(0.6), z)
-    };
-    b.at(at).paint(VINYL_A).surface(6, 7, |u, v| {
-        let turn = (u - 0.5) * PI;
-        (hull(u, v), Vec3::new(turn.sin(), -0.8 * turn.cos(), 0.35 * (v - 0.4)).normalize())
-    });
-    let stern: Vec<Vec3> = (0..=6).rev().map(|i| hull(i as f32 / 6.0, 0.0)).collect();
-    b.flat_polygon(&stern);
-    b.paint(shiny(0xe9b878)).surface(1, 7, |u, v| {
-        let t = 1.0 - v;
-        (Vec3::new((u - 0.5) * 2.0 * wide(t), 0.93 + 0.3 * t * t, 4.2 * (2.0 * t - 1.0)), Vec3::Y)
-    });
-    b.paint(WHITE);
-    slab(b, at, [0.0, 1.35, -1.6], [1.5, 0.8, 1.9]);
-    rod(b, at, [0.0, 0.9, 0.3], [0.0, 9.6, 0.1], (0.12, 0.07), 5);
-    rod(b, at, [0.0, 2.0, 0.2], [0.0, 2.0, -3.6], (0.08, 0.08), 4);
-    for (paint, low, high) in [(WHITE, 0.0, 0.35), (VINYL_B, 0.35, 0.6), (WHITE, 0.6, 1.0)] {
-        b.paint(paint);
-        cloth(b, at, 3, 2, |u, v| {
-            let up = low + (high - low) * v;
-            let back = u * 3.6 * (1.0 - up);
-            Vec3::new(0.7 * (u * PI).sin() * (1.0 - up), 2.15 + 7.2 * up, 0.1 - back)
-        });
-    }
-    b.paint(VINYL_B);
-    cloth(b, at, 3, 3, |u, v| {
-        let front = u * 3.3 * (1.0 - v);
-        Vec3::new(0.6 * (u * PI).sin() * (1.0 - v), 1.7 + 6.6 * v + 0.2 * u, 0.35 + front)
-    });
-    b.paint(shiny(0xffd02e));
-    super::kit::sheet(b, at, &[Vec3::new(0.0, 10.4, 0.1), Vec3::new(0.0, 9.5, 0.1), Vec3::new(0.0, 9.95, -1.5)]);
 }
 
 pub const PARTY: [Rgb; 7] = [

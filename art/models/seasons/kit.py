@@ -519,6 +519,55 @@ def lifeguard_tower():
     add([(1.4, 1.2, 7.1), (2.6, 1.2, 7.5), (1.4, 1.2, 7.9)], [(0, 1, 2), (2, 1, 0)], RED)
 
 
+# The old Central Park kind, with an acorn of glass on top
+def lamp_post():
+    iron = paint("iron", "#234a3c", 0.4)
+    lathe([(0.55, 0), (0.55, 0.5), (0.3, 1.1), (0.2, 1.6), (0.15, 6.6), (0.4, 7.0)], 8, iron)
+    lathe([(0.34, 7.0), (0.62, 7.7), (0.5, 8.4)], 8, paint("lit", "#ffe9a8", 0.3, 0.75))
+    lathe([(0.66, 8.4), (0.3, 8.8), (0.08, 9.0), (0, 9.4)], 8, iron)
+
+
+def merlons(at, wide, deep, stone, step=1.7):
+    x, y, z = at
+    for side, half, other in ((0, wide / 2, deep / 2), (1, deep / 2, wide / 2)):
+        count = max(2, round(half * 2 / step))
+        for i in range(count + 1):
+            along = -half + half * 2 * i / count
+            for s in (-1, 1):
+                center = (x + along, y + s * other, z + 0.5) if side == 0 else (x + s * other, y + along, z + 0.5)
+                box(center, (0.9, 0.9, 1.0), stone, sides="ufklr")
+
+
+def arch_window(x, y, z, wide, tall, color):
+    points = [(x - wide / 2, y, z), (x + wide / 2, y, z), (x + wide / 2, y, z + tall), (x, y, z + tall + wide * 0.7), (x - wide / 2, y, z + tall)]
+    add(points, [(0, 1, 2, 3, 4)], color)
+
+
+# Belvedere Castle: grey stone on its rock, a block with battlements, a tall tower and a round turret with a pointed roof
+def belvedere():
+    stone, pale, rock = paint("stone", "#c3b49c", 0.1), paint("pale", "#e6d8bd", 0.1), paint("rock", "#8d8078", 0.1)
+    roof, glass = paint("slate", "#3f7f8c", 0.3), paint("glass", "#ffd98a", 0.7, 0.35)
+    lathe([(19, -4), (18, 0.5), (15.5, 2.6), (13.5, 3)], 9, rock)
+    lathe([(13.5, 3), (0, 3)], 9, paint("top", "#a59a86", 0.1))
+    box((-2.5, 0, 8), (14, 9, 10), stone, sides="ufklr")
+    box((-2.5, 0, 12.9), (14.8, 9.8, 0.7), pale)
+    merlons((-2.5, 0, 13.2), 14, 9, pale)
+    box((3.4, -0.6, 12), (6.4, 6.4, 18), stone, sides="ufklr")
+    box((3.4, -0.6, 20.9), (7.3, 7.3, 0.8), pale)
+    merlons((3.4, -0.6, 21.3), 6.6, 6.6, pale)
+    lathe([(1.9, 3), (1.9, 24), (2.4, 24.6), (2.4, 25.4)], 10, stone, Matrix.Translation((6.2, -3.4, 0)))
+    lathe([(2.8, 25.4), (0, 31.5)], 10, roof, Matrix.Translation((6.2, -3.4, 0)))
+    lathe([(2.2, 3), (2.2, 15), (2.7, 15.4)], 10, stone, Matrix.Translation((-9.2, -3.2, 0)))
+    lathe([(3.0, 15.4), (0, 20.5)], 10, roof, Matrix.Translation((-9.2, -3.2, 0)))
+    for x in (-6.2, -3.2, -0.6):
+        arch_window(x, -4.54, 8.4, 1.4, 2.2, glass)
+    arch_window(-3.2, -4.54, 3, 2.2, 3.0, paint("door", "#6b4226", 0.2))
+    for z in (7.5, 12.2, 16.6):
+        arch_window(3.0, -3.84, z, 1.3, 1.9, glass)
+    beam((3.4, -0.6, 21), (3.4, -0.6, 29), 0.25, WHITE, 4)
+    add([(3.4, -0.6, 26.4), (7.4, -0.6, 27.2), (3.4, -0.6, 28.8)], [(0, 1, 2), (2, 1, 0)], RED)
+
+
 def carousel():
     cream, pink = paint("cream", "#fff3d8", 0.3), paint("rose", "#ff6f91", 0.5)
     points, faces = horse(150)
