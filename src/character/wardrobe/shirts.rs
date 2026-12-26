@@ -1,7 +1,7 @@
 use super::body::{stack, torso_ring};
 use super::catalog::{Item, item};
 use super::kit::{self, LIFT, Ring, Sheet, arc, chip, hoop, loft, plate, round, sides, smooth, star, tube, turned, v};
-use super::prints::{dinosaur, jacket, sunny, surfer};
+use super::prints::{boxed, dinosaur, genius, jacket, sunny, surfer};
 use super::sleeves::Sleeve;
 use crate::core::Rgb;
 use crate::core::color::{STEEL, WHITE};
@@ -81,6 +81,8 @@ pub const SHIRTS: &[Shirt] = &[
     shirt(item("DINO TEE", 0, &[0xffcb2b, 0x3fb54a]), dinosaur, Sleeve::Short, AccentSkin),
     shirt(item("SUNNY STRIPES", 0, &[0xfff4dc, 0x1fa3a0]), sunny, Sleeve::Striped, Both),
     loose(shirt(item("NIGHT JACKET", 0, &[0x34353f, 0x1a1a20]), jacket, Sleeve::Long, MainSkin), 0.05),
+    shirt(item("DINO IN A BOX", 0, &[0xa9c2e6, 0x4fae4a]), boxed, Sleeve::Short, MainSkin),
+    shirt(item("EPIC GENIUS", 0, &[0x232b52, 0x7cc4f7]), genius, Sleeve::Short, MainSkin),
 ];
 
 pub fn chest(grow: f32) -> Sheet {

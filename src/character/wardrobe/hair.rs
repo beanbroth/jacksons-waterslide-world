@@ -1,6 +1,6 @@
 use super::catalog::{Item, item};
 use super::kit::{CLIMB, HEAD, bend, head_ring, hug, loft, scalp, sculpt, sides, tube, turned};
-use super::tresses::{DIPPED, LONG, SHOULDER, STRAIGHT, Tress, WAVY, fringed, shaggy, straight, wavy};
+use super::tresses::{DIPPED, LONG, SHOULDER, STRAIGHT, SWEPT, Tress, WAVY, fringed, shaggy, straight, swept, wavy};
 use crate::core::{Rgb, mix, ramp};
 use crate::render::{Builder, Paint};
 use glam::{Affine3A, Quat, Vec3};
@@ -25,12 +25,13 @@ pub enum Tuck {
     Shoulder,
     Straight,
     Wavy,
+    Swept,
     COUNT,
 }
 
 impl Tuck {
     pub const ALL: [Self; Self::COUNT as usize] = [
-        Self::Short, Self::Long, Self::Dipped, Self::Pony, Self::Bunches, Self::Braids, Self::Shoulder, Self::Straight, Self::Wavy,
+        Self::Short, Self::Long, Self::Dipped, Self::Pony, Self::Bunches, Self::Braids, Self::Shoulder, Self::Straight, Self::Wavy, Self::Swept,
     ];
 
     // What hangs off the head, with a hat or without
@@ -41,6 +42,7 @@ impl Tuck {
             Self::Shoulder => Some(&SHOULDER),
             Self::Straight => Some(&STRAIGHT),
             Self::Wavy => Some(&WAVY),
+            Self::Swept => Some(&SWEPT),
             _ => None,
         }
     }
@@ -64,6 +66,7 @@ pub const TUCKS: [fn(&mut Builder); Tuck::COUNT as usize] = [
     },
     |b| shaggy(b, true),
     |b| straight(b, true),
+    |b| wavy(b, true),
     |b| wavy(b, true),
 ];
 
@@ -96,6 +99,7 @@ pub const HAIR: &[Hair] = &[
     (item("LONG STRAIGHT", 0, &[0x6a4028]), |b| straight(b, false), Tuck::Straight),
     (item("LONG WAVES", 0, &[0x2a1c18]), |b| wavy(b, false), Tuck::Wavy),
     (item("LITTLE CURLS", 0, &[0x2a1a15]), little_curls, Tuck::Short),
+    (item("SWEPT WAVES", 0, &[0x86461f, 0xb5703a]), swept, Tuck::Swept),
 ];
 
 // How far round a turn is from straight ahead, 0 to pi
