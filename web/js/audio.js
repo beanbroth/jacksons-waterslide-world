@@ -16,6 +16,10 @@ const BEAT = 1000 / 2.7;
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21].map(step => 2 ** (step / 12));
 // The steps of it that run up when a whole row of stars is caught
 const CHIME = [3, 5, 7, 9];
+// Swishes on the way up a loop, one after the other in seconds, and how much higher the last one is
+const SWISHES = 6;
+const SWISH_APART = 0.22;
+const SWISH_RISE = 0.9;
 // What each PropKind in src/course/mod.rs sounds like, as sound and pitch
 const SMASHES = [
   [['wood', 1]],
@@ -101,6 +105,15 @@ on(EVENT.Soar, ({ x }) => {
 on(EVENT.Row, ({ x }) => {
   CHIME.forEach((step, i) => play('star', { pitch: SCALE[step], volume: 0.9, wait: 0.06 + i * 0.07, x }));
   play('boost', { volume: 0.35, pitch: 1.3, x });
+});
+on(EVENT.Loop, ({ x }) => {
+  play('fly', { pitch: 0.75, x });
+  for (let i = 0; i < SWISHES; i++) {
+    const up = i / (SWISHES - 1);
+    play('dodge', { volume: 0.35 + 0.4 * up, pitch: 0.6 + SWISH_RISE * up, wait: 0.4 + i * SWISH_APART });
+  }
+  play('woah', { pitch: 1.1, wait: 1.5 });
+  play('fly', { volume: 0.8, pitch: 1.15, wait: 2.1 });
 });
 on(EVENT.Land, ({ a, x }) => play(a < 0.3 ? 'splash' : 'land', { volume: 0.5 + a * 0.5, x }));
 on(EVENT.Smash, ({ a, b, x }) => {

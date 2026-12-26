@@ -44,6 +44,8 @@ pub enum Event {
     Thud,
     // Every star of a row caught
     Row,
+    // Coming up to a loop. a: how many of its row came before it
+    Loop,
 }
 
 pub const EVENT_FLOATS: usize = 6;

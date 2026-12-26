@@ -29,6 +29,8 @@ const RAMP_SLOPE: f32 = 0.12;
 const ROUND: [f32; 2] = [29.0, 24.0];
 const HASTE: f32 = 3.0;
 const ROUND_PACE: f32 = 0.9;
+// Metres before a loop when the page is told of it
+const LOOP_CALL: f32 = 14.0;
 const BOOST: f32 = 40.0;
 // Half a booster pad's length and width, and a little grace across
 const PAD: [f32; 2] = [2.2, 1.8];
@@ -327,7 +329,7 @@ impl Rider {
         match course.advance(self.spot, by) {
             Step::On(spot) => {
                 if self.player {
-                    self.tell_forks(course, spot, fx);
+                    self.tell_road(course, spot, fx);
                 }
                 self.spot = spot;
                 self.settle(course, vel, dt);
@@ -376,8 +378,13 @@ impl Rider {
         self.speed = self.speed.max((self.speed + SPUR).min(BOOST));
     }
 
-    pub(super) fn tell_forks(&mut self, course: &Course, spot: Spot, fx: &mut Fx) {
+    // Tells the page of forks and loops on the way to `spot`
+    pub(super) fn tell_road(&mut self, course: &Course, spot: Spot, fx: &mut Fx) {
         let lane = &course.lanes[spot.lane];
+        let near = |s: f32| course.loops.iter().position(|l| l.lane == spot.lane && (l.from - LOOP_CALL..l.from).contains(&s));
+        if let Some(i) = near(spot.s).filter(|_| spot.lane == self.spot.lane && near(self.spot.s).is_none()) {
+            fx.say(Event::Loop, self.pos, i as f32, 0.0, 0.0);
+        }
         if lane.exits.len() > 1 && self.told != spot.lane && (lane.len() - spot.s) < self.speed * 2.5 {
             self.told = spot.lane;
             fx.say(Event::Fork, self.pos, lane.exits.len() as f32, 0.0, 0.0);

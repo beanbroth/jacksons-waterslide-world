@@ -1,6 +1,6 @@
 use crate::character::Act;
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp};
-use crate::course::{Course, Spot};
+use crate::course::{Course, Lane, Spot};
 use crate::fx::Shake;
 use crate::render::View;
 use crate::sim::{Mode, Rider, aim};
@@ -31,6 +31,8 @@ const BEND: f32 = 24.0;
 const LINE: f32 = 40.0;
 // Clear of the start's arch and of a lane's joins
 const CLEAR: f32 = 40.0;
+// The most metres a scene goes on for
+const SCENE: f32 = 130.0;
 
 const FOLLOW: Tune = Tune::new(2.2, 1.0);
 const SWING: Tune = Tune::new(2.6, 1.0);
@@ -186,13 +188,18 @@ impl Intro {
     }
 }
 
+// Whether a scene that starts here is over before a loop, where the camera would need a way of its own
+fn upright(course: &Course, lane: usize, s: f32) -> bool {
+    !course.loops.iter().any(|l| l.lane == lane && s < l.to() && s + SCENE > l.from)
+}
+
 // Into the slide's sharpest bend
 fn bend(course: &Course) -> Option<Spot> {
     let lanes = course.lanes.iter().enumerate().filter(|(_, l)| l.len() > CLEAR * 2.0 + BEND);
     let sharp = lanes.flat_map(|(lane, l)| {
         let steps = ((l.len() - CLEAR * 2.0 - BEND) / 4.0) as usize;
-        (0..steps).map(move |i| {
-            let s = CLEAR + i as f32 * 4.0;
+        let starts = (0..steps).map(|i| CLEAR + i as f32 * 4.0).filter(move |s| upright(course, lane, s - 10.0));
+        starts.map(move |s| {
             (l.frame(s).tangent.dot(l.frame(s + BEND).tangent), Spot { lane, s: s - 10.0, x: l.stream(s - 10.0).x })
         })
     });
@@ -209,21 +216,23 @@ fn jump(course: &Course) -> Option<Spot> {
 fn smash(course: &Course) -> Option<Spot> {
     let near = |a: Spot, b: Spot| a.lane == b.lane && (a.s - b.s).abs() < 4.0 && (a.x - b.x).abs() < 2.0;
     let heap = |spot: Spot| course.props.iter().filter(|p| near(p.spot, spot)).count();
-    let best = course.props.iter().filter(|p| p.spot.s > CLEAR).max_by_key(|p| heap(p.spot))?;
+    let best = course.props.iter().filter(|p| p.spot.s > CLEAR && upright(course, p.spot.lane, p.spot.s - 18.0)).max_by_key(|p| heap(p.spot))?;
     Some(Spot { s: best.spot.s - 18.0, ..best.spot })
 }
 
 // Along the longest line of stars
 fn stars(course: &Course) -> Option<Spot> {
     let line = |from: Spot| course.stars.iter().filter(|s| s.spot.lane == from.lane && (0.0..LINE).contains(&(s.spot.s - from.s))).count();
-    let first = course.stars.iter().filter(|s| s.spot.s > CLEAR).max_by_key(|s| line(s.spot))?;
+    let first = course.stars.iter().filter(|s| s.spot.s > CLEAR && upright(course, s.spot.lane, s.spot.s - 14.0)).max_by_key(|s| line(s.spot))?;
     Some(Spot { s: first.spot.s - 14.0, ..first.spot })
 }
 
 // Up from the middle of the longest lane, with room to fly on
 fn wings(course: &Course) -> Option<Spot> {
-    let (lane, l) = course.lanes.iter().enumerate().max_by(|a, b| a.1.len().total_cmp(&b.1.len()))?;
-    Some(Spot { lane, s: l.len() * 0.4, x: 0.0 })
+    let at = |l: &Lane| l.len() * 0.4;
+    let open = course.lanes.iter().enumerate().filter(|(lane, l)| upright(course, *lane, at(l)));
+    let (lane, l) = open.max_by(|a, b| a.1.len().total_cmp(&b.1.len()))?;
+    Some(Spot { lane, s: at(l), x: 0.0 })
 }
 
 #[cfg(test)]

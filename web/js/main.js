@@ -1,6 +1,6 @@
 import { volumes } from './audio.js';
 import { app, frame, hud, load } from './bridge.js';
-import { attach, tick } from './feel.js';
+import { attach, calm, tick } from './feel.js';
 import { add, onArrive, push, race, show, top, where } from './flow.js';
 import { hudScreen } from './hud.js';
 import { listen } from './input.js';
@@ -37,7 +37,7 @@ function begin() {
   fit();
   addEventListener('resize', fit);
   volumes(save.music, save.sounds);
-  app.shake(save.shake);
+  app.shake(save.shake && !calm.matches);
   dress();
 
   const display = hudScreen(air);

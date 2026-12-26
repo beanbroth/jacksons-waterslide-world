@@ -230,7 +230,7 @@ impl Rider {
                     wings.line += shift;
                     wings.off.value -= shift + course.frame(start).right * spot.x - course.frame(end).right * self.spot.x;
                 }
-                self.tell_forks(course, spot, fx);
+                self.tell_road(course, spot, fx);
                 self.spot = spot;
                 true
             }
