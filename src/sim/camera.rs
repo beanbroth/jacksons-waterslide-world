@@ -1,7 +1,7 @@
 use super::{Mode, Rider};
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp, wave};
 use crate::course::hole::DEPTH;
-use crate::course::{Course, Frame, Spot, Step};
+use crate::course::{Course, Frame, Hole, Spot, Step};
 use crate::fx::Shake;
 use crate::render::View;
 use glam::{Quat, Vec3};
@@ -42,10 +42,16 @@ const FALL_LOOK: f32 = 3.0;
 const FALL_CLEAR: f32 = 1.1;
 // At the bottom, metres back from the middle of the cave and up off its floor, on a wide screen and on a narrow one. It
 // looks at a spot in front of the restaurant and drifts from side to side
-const CAVE_BACK: [f32; 2] = [10.5, 12.8];
-const CAVE_HIGH: [f32; 2] = [3.0, 4.2];
-const CAVE_LOOK: Vec3 = Vec3::new(0.0, 2.6, -5.0);
+const CAVE_BACK: [f32; 2] = [9.4, 12.8];
+const CAVE_HIGH: [f32; 2] = [2.8, 3.6];
+const CAVE_LOOK: Vec3 = Vec3::new(0.0, 2.9, -5.0);
 const CAVE_DRIFT: f32 = 1.4;
+// It starts its swing there this many metres above the floor and has it done by the second. The eye hurries, and the look
+// more, or it would stare at bare floor
+const SWING: [f32; 2] = [26.0, 6.0];
+const HURRY: [f32; 2] = [1.2, 2.4];
+// Down there the rider is never further from the middle of the view than this share of the way to its edge
+const SIGHT: f32 = 0.72;
 // From this far off the eye eases into an arch's opening: metres above the slide's floor, and a share of half its width
 const DUCK: f32 = 18.0;
 const DUCK_HIGH: f32 = 4.5;
@@ -198,6 +204,11 @@ impl Camera {
             Mode::Floor => (Vec3::ZERO, rider.ground),
         };
 
+        let swing = match (&course.hole, rider.mode) {
+            (Some(hole), Mode::Fall) => ramp(SWING[0], SWING[1], rider.pos.y - hole.floor()),
+            (_, Mode::Floor) => 1.0,
+            _ => 0.0,
+        };
         let (offset, look) = match rider.mode {
             Mode::Slide | Mode::Rim | Mode::Soar => {
                 let far = back * (1.0 + (rush * RUSH).clamp(-0.12, 0.12)) * if rider.mode == Mode::Soar { SOAR_BACK } else { 1.0 };
@@ -223,15 +234,16 @@ impl Camera {
             }
             Mode::Fall => {
                 let offset = ahead * -FALL_BACK + Vec3::Y * FALL_HIGH;
-                let offset = course.hole.as_ref().map_or(offset, |h| h.inside(rider.pos + offset, FALL_CLEAR) - rider.pos);
-                (offset, Vec3::NEG_Y * FALL_LOOK - offset)
+                course.hole.as_ref().map_or((offset, -offset), |h| {
+                    let (eye, cave) = cave(h, rider, narrow);
+                    let to = h.inside((rider.pos + offset).lerp(eye, swing), FALL_CLEAR);
+                    let seen = (rider.pos - Vec3::Y * FALL_LOOK).lerp(eye + cave, swing);
+                    (to - rider.pos, seen - to)
+                })
             }
             Mode::Floor => {
-                let [back, high] = [CAVE_BACK, CAVE_HIGH].map(|[wide, tall]| mix(wide, tall, narrow));
-                let side = CAVE_DRIFT * wave(rider.fall.down * 0.09);
-                let eye = Vec3::new(side, high - DEPTH, back);
-                let [eye, seen] = [eye, CAVE_LOOK - Vec3::Y * DEPTH].map(|at| course.hole.as_ref().map_or(rider.pos, |h| h.world(at)));
-                (eye - target, seen - eye)
+                let (eye, look) = course.hole.as_ref().map_or((target, ahead), |h| cave(h, rider, narrow));
+                (eye - target, look)
             }
         };
         let look = look.normalize_or(ahead);
@@ -243,8 +255,9 @@ impl Camera {
         }
         self.anchor.value += carried;
         self.anchor.step(target, ANCHOR, dt);
-        self.offset.step(offset, OFFSET, dt);
-        self.look.step(look, LOOK, dt);
+        let hurry = HURRY.map(|h| mix(1.0, h, swing) * dt);
+        self.offset.step(offset, OFFSET, hurry[0]);
+        self.look.step(look, LOOK, hurry[1]);
         if self.was == Mode::Fly && rider.mode == Mode::Slide {
             self.thump.kick(-0.3 - 0.4 * rider.impact, THUMP);
         }
@@ -271,12 +284,28 @@ impl Camera {
         let duck = duck(course, rider, eye);
         let (eye, look) = (eye + duck, look - duck * 0.8 / from.length().max(1.0));
 
+        let look = if rider.mode.past() && course.hole.is_some() {
+            let to = (rider.pos - eye).normalize_or(look);
+            let off = look.angle_between(to);
+            let most = SIGHT * (tall * aspect.min(1.0)).atan();
+            Quat::IDENTITY.slerp(Quat::from_rotation_arc(look.normalize_or(to), to), (1.0 - most / off.max(most)).max(0.0)) * look
+        } else {
+            look
+        };
+
         let fov = 2.0 * tall.atan();
         self.span = 2.0 * from.length() * tall * aspect.min(1.0);
         let mut view = aim(eye, eye + look, fov, rider.pos + ahead * 10.0, time, shake);
         view.up = Quat::from_axis_angle((view.target - view.eye).normalize_or(Vec3::NEG_Z), roll) * view.up;
         view
     }
+}
+
+// Where the eye goes at the bottom of the hole and the way it looks, with the heap in front of the restaurant
+fn cave(hole: &Hole, rider: &Rider, narrow: f32) -> (Vec3, Vec3) {
+    let [back, high] = [CAVE_BACK, CAVE_HIGH].map(|[wide, tall]| mix(wide, tall, narrow));
+    let eye = Vec3::new(CAVE_DRIFT * wave(rider.fall.down * 0.09), high - DEPTH, back);
+    (hole.world(eye), hole.turn * (CAVE_LOOK - Vec3::Y * DEPTH - eye))
 }
 
 pub fn aim(eye: Vec3, target: Vec3, fov: f32, focus: Vec3, time: f32, shake: &Shake) -> View {

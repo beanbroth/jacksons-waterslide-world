@@ -1,7 +1,8 @@
 use super::crowd::Crowd;
-use super::{Input, Mode, Rider};
+use super::{Camera, Input, Mode, Rider};
 use crate::course::{Hole, Spot, generate};
 use crate::fx::Fx;
+use crate::game::SUBSTEP;
 use crate::render::Meshes;
 use glam::Vec3;
 
@@ -68,4 +69,40 @@ fn everyone_falls_to_the_bottom() {
     }
     println!("{shortest} to {longest} s, {hits} hits");
     assert!(hits > 60 * 3, "{hits}");
+}
+
+// The eye goes down with the player and round to the restaurant without a jerk, and never loses sight of them
+#[test]
+fn the_camera_keeps_the_player_in_sight() {
+    let (mut worst, mut widest) = ((0.0, 0.0, 0, 0.0), (0.0, 0.0, 0, 0.0));
+    for level in (2..=20).step_by(2) {
+        let course = generate::generate(level);
+        let hole = course.hole.as_ref().expect("even levels end in a hole");
+        let lane = course.lanes.iter().position(|l| l.exits.is_empty()).unwrap_or(0);
+        for aspect in [0.46, 1.78] {
+            let mut player = Rider::new(&course, Spot { lane, s: course.lanes[lane].len() - 30.0, x: 0.0 });
+            player.player = true;
+            let mut camera = Camera::default();
+            camera.cut(&player);
+            let mut fx = Fx::default();
+            let (mut last, mut rest) = (None, 0.0);
+            while rest < 3.0 {
+                player.step(&course, Input { axis: 0.0, drag: 0.0 }, SUBSTEP, &mut fx);
+                fx.strikes.clear();
+                let view = camera.follow(&course, &player, aspect, 0.0, &Default::default(), SUBSTEP);
+                rest += if player.mode == Mode::Floor { SUBSTEP } else { 0.0 };
+                let up = player.pos.y - hole.floor();
+                let speed = last.replace(view.eye).map_or(0.0, |l: Vec3| l.distance(view.eye) / SUBSTEP);
+                let seen = view.matrix(aspect).project_point3(player.pos);
+                let off = seen.x.abs().max(seen.y.abs());
+                if player.mode.past() {
+                    worst = if speed > worst.0 { (speed, up, level, aspect) } else { worst };
+                    widest = if off > widest.0 { (off, up, level, aspect) } else { widest };
+                }
+            }
+        }
+    }
+    println!("fastest eye {worst:?}, furthest from the middle {widest:?}, as metres a second or share, metres up, level, aspect");
+    assert!(worst.0 < 60.0, "the eye moves at {worst:?}");
+    assert!(widest.0 < 0.9, "the player leaves the screen: {widest:?}");
 }

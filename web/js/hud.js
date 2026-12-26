@@ -7,7 +7,6 @@ import { push, top } from './flow.js';
 import { icon } from './icons.js';
 import { keep, save } from './save.js';
 import { BLUE, GREEN, ORANGE, RED, YELLOW } from './sticker.js';
-import { bonkWords, bonks } from './bonks.js';
 import { calls } from './calls.js';
 import { wings } from './wings.js';
 import { prepare, shout } from './words.js';
@@ -88,7 +87,6 @@ export function hudScreen(air) {
     enter(fork);
   });
   on(EVENT.Path, () => { forking = Math.min(forking, 0.1); });
-  bonks(air, () => live && !top());
   on(EVENT.Splash, () => { if (live) shout(air, 'SPLASH!', { at: ABOVE, size: SPLASH_SIZE, paint: BLUE }); });
 
   function drawPlace(now) {
@@ -142,7 +140,7 @@ export function hudScreen(air) {
       theme.textContent = app.theme();
       hint.hidden = save.steered;
       hint.classList.remove('gone');
-      prepare([...Object.entries(NUMBERS).map(([text, paint]) => [text, NUMBER_SIZE, paint]), ['GO!', GO_SIZE, GREEN], ['SPLASH!', SPLASH_SIZE, BLUE], ...say.words, ...bonkWords]);
+      prepare([...Object.entries(NUMBERS).map(([text, paint]) => [text, NUMBER_SIZE, paint]), ['GO!', GO_SIZE, GREEN], ['SPLASH!', SPLASH_SIZE, BLUE], ...say.words]);
       say.reset();
       power.reset();
       enterAll(root);
