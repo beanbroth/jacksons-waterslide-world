@@ -1,7 +1,8 @@
 import { play } from './audio.js';
-import { button, el, lights, logo, star, write } from './dom.js';
+import { button, el, logo, star, write } from './dom.js';
 import { kick } from './feel.js';
 import { icon } from './icons.js';
+import { lights } from './lights.js';
 import { push, race, show } from './flow.js';
 import { save } from './save.js';
 import { cover } from './wipe.js';

@@ -32,6 +32,7 @@ struct Toy {
     // With the size of its cells
     rough: Option<(Model, f32)>,
     bounds: Ball,
+    shadeless: bool,
 }
 
 pub struct Toys {
@@ -53,7 +54,7 @@ impl Toys {
     pub fn new(gl: &Gl, meshes: &Meshes) -> Self {
         let toys = meshes.0.iter().map(|mesh| {
             let bounds = Ball::round(mesh.verts.iter().map(|v| Vec3::from(v.pos)));
-            Toy { fine: Model::new(gl, mesh), rough: simplify(mesh, bounds).map(|(m, cell)| (Model::new(gl, &m), cell)), bounds }
+            Toy { fine: Model::new(gl, mesh), rough: simplify(mesh, bounds).map(|(m, cell)| (Model::new(gl, &m), cell)), bounds, shadeless: mesh.shadeless }
         });
         Self { toys: toys.collect(), instances: gl.create_buffer(), staging: Vec::new() }
     }
@@ -62,7 +63,7 @@ impl Toys {
     pub fn upload(&mut self, gl: &Gl, queue: &Queue, camera: Option<&Sight>, light: Option<&Frustum>) {
         self.staging.clear();
         for (toy, bucket) in self.toys.iter_mut().zip(&queue.buckets) {
-            let bounds = toy.bounds;
+            let (bounds, light) = (toy.bounds, light.filter(|_| !toy.shadeless));
             let kept = |copy: Option<bool>, cell: f32| bucket.iter().map(move |instance| {
                 let ball = instance.ball(bounds);
                 let grain = camera.map_or(1.0, |c| c.size(ball)) * cell / bounds.reach;
