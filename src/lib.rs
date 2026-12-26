@@ -41,8 +41,9 @@ impl App {
         let mut meshes = Meshes::default();
         let library = Library::read(models, &mut meshes);
         let game = Game::new(&mut meshes, library);
-        let renderer = Renderer::new(&canvas, &meshes)?;
-        Ok(App { game, renderer, queue: Queue::new(meshes.0.len()) })
+        let queue = Queue::new(meshes.0.len());
+        let renderer = Renderer::new(&canvas, meshes)?;
+        Ok(App { game, renderer, queue })
     }
 
     // In real pixels
