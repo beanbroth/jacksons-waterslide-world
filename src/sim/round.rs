@@ -24,13 +24,14 @@ const fn key(s: f32, at: [f32; 3], middle: f32, ahead: f32) -> Key {
 const IN: [Key; 2] = [key(-10.0, [-31.5, -5.3, -3.2], 0.2, 4.0), key(14.0, [-20.0, 7.0, -2.5], 0.4, 0.0)];
 const ROUND: [Key; 3] = [key(30.0, [-8.0, 17.0, -1.0], 0.5, 0.0), key(44.0, [-2.0, 19.0, -1.5], 0.6, 0.0), key(60.0, [3.0, 19.5, 1.0], 0.45, 0.0)];
 const OUT: [Key; 2] = [key(80.0, [6.0, 17.0, -2.0], 0.1, 3.0), key(104.0, [18.0, 6.5, -8.5], 0.0, 10.0)];
-// For whoever wants less motion it stays behind, a little to the side
-const CALM_IN: [Key; 2] = [key(-10.0, [-32.0, -4.0, -2.5], 0.2, 4.0), key(14.0, [-29.0, 4.0, 0.0], 0.4, 0.0)];
-const CALM_ROUND: [Key; 3] = [key(30.0, [-23.0, 12.0, 0.0], 0.55, 0.0), key(44.0, [-21.0, 16.0, 0.0], 0.6, 0.0), key(60.0, [-17.0, 17.0, -1.0], 0.5, 0.0)];
-const CALM_OUT: [Key; 2] = [key(80.0, [-3.0, 14.0, -4.0], 0.1, 3.0), key(100.0, [14.0, 7.0, -8.0], 0.0, 10.0)];
+// For whoever wants less motion it goes less far round and takes longer to come back in behind
+const CALM_IN: [Key; 2] = [key(-10.0, [-32.0, -4.0, -2.5], 0.2, 4.0), key(14.0, [-22.0, 10.0, -1.0], 0.4, 0.0)];
+const CALM_ROUND: [Key; 3] = [key(30.0, [-12.0, 18.0, 0.0], 0.55, 0.0), key(44.0, [-7.0, 20.0, 0.0], 0.6, 0.0), key(60.0, [-1.0, 19.5, 0.0], 0.5, 0.0)];
+const CALM_OUT: [Key; 2] = [key(82.0, [4.0, 18.0, -2.0], 0.2, 2.0), key(118.0, [27.0, 6.0, -9.0], 0.0, 10.0)];
 // Metres from the loop's start and past its end where the camera leaves the rider's back and where it is there again
 const LEAVES: [f32; 2] = [-24.0, 4.0];
 const RETURNS: [f32; 2] = [2.0, 20.0];
+const CALM_RETURNS: [f32; 2] = [12.0, 34.0];
 // On a narrow screen it stands this many metres further to the side and looks nearer to the middle, both more the more a
 // key looks there already, so that the whole ring fits
 const FURTHER: f32 = 10.0;
@@ -82,7 +83,8 @@ impl Round {
         }
         self.trip.value += rider.speed * dt;
         let s = self.trip.step(s, TRIP, dt);
-        let share = ramp(first.from + LEAVES[0], first.from + LEAVES[1], s) * ramp(last.to() + RETURNS[1], last.to() + RETURNS[0], s);
+        let [starts, back] = if calm { CALM_RETURNS } else { RETURNS };
+        let share = ramp(LEAVES[0], LEAVES[1], s - first.from) * ramp(back, starts, s - last.to());
         if share <= 0.0 {
             return None;
         }

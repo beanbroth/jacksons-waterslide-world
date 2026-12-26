@@ -111,13 +111,15 @@ fn riders_are_seen_all_the_way_round() {
     let course = generate(1);
     let l = course.loops[0];
     let lane = &course.lanes[l.lane];
-    for aspect in [0.46, 1.78] {
+    for (aspect, calm) in [(0.46, false), (0.46, true), (1.78, false), (1.78, true)] {
         let (mut rider, mut fx, mut camera) = (coming(&course, 0.0), Fx::default(), Camera::default());
         camera.cut(&rider);
+        let mut shake = Shake::default();
+        shake.off = calm;
         let (mut seen, mut whole) = (0, 0);
         while rider.spot.s < l.to() {
             rider.step(&course, Input::default(), crate::game::SUBSTEP, &mut fx);
-            let eye = camera.follow(&course, &rider, aspect, 0.0, &Shake::default(), crate::game::SUBSTEP).eye;
+            let eye = camera.follow(&course, &rider, aspect, 0.0, &shake, crate::game::SUBSTEP).eye;
             if rider.spot.s < l.from {
                 continue;
             }
@@ -132,7 +134,7 @@ fn riders_are_seen_all_the_way_round() {
             });
             (seen, whole) = (seen + !hidden as usize, whole + 1);
         }
-        println!("at {aspect} seen for {seen} of {whole}");
-        assert!(seen as f32 > whole as f32 * 0.75, "at {aspect} seen for {seen} of {whole}");
+        println!("at {aspect} calm {calm} seen for {seen} of {whole}");
+        assert!(seen as f32 > whole as f32 * 0.75, "at {aspect} calm {calm} seen for {seen} of {whole}");
     }
 }

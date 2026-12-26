@@ -234,10 +234,12 @@ fn pair(f: &Frame) -> [Option<Leg>; 2] {
     [leg(-1.0), leg(1.0)]
 }
 
+// Its legs stand against the back of the beam, clear of the slide that goes up past them
 fn a_frame(f: &Frame, lean: f32) -> [Option<Leg>; 2] {
     let out = -f.up.with_y(0.0).normalize_or(Vec3::X);
-    let top = f.pos - f.up * (THICK + BEAM * 0.6);
-    let leg = |by: f32| Some(Leg { top, foot: (top + out * (top.y * by).min(LEAN_MOST)).with_y(FOOT), radius: thick(top.y) * 1.6 });
+    let radius = thick(f.pos.y) * 1.6;
+    let top = f.pos + out * (THICK + BEAM + radius) + Vec3::Y * BEAM;
+    let leg = |by: f32| Some(Leg { top, foot: (top + out * (top.y * by).min(LEAN_MOST)).with_y(FOOT), radius });
     [leg(0.0), leg(lean)]
 }
 
