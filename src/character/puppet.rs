@@ -25,6 +25,8 @@ pub enum Act {
     Admire,
     // A big wave hello that goes on and on
     Hail,
+    // The whole greeting on the loading screen, from a wave to a bow. It goes by its own time alone, to the second
+    Welcome,
     // Pointing down at the button in front
     Point,
     // Up over the rim of the slide, showing off
@@ -66,6 +68,9 @@ const HIT_LIFT: f32 = 14.0;
 // A second knock this far into a tumble starts it over
 const HIT_AGAIN: f32 = 0.4;
 const LAUNCH_FLING: f32 = 7.0;
+// Steps that settle the springs before an act that is joined part way
+const RUN_UP: usize = 120;
+const RUN_STEP: f32 = 1.0 / 60.0;
 
 pub struct Puppet {
     // Against a grown-up
@@ -143,6 +148,13 @@ impl Puppet {
         self.step(drive, 0.0);
     }
 
+    // Part way into an act, with its limbs already swinging
+    pub fn join(&mut self, drive: &Drive, at: f32) {
+        self.place(drive);
+        self.t = at - RUN_UP as f32 * RUN_STEP;
+        (0..RUN_UP).for_each(|_| self.step(drive, RUN_STEP));
+    }
+
     // A sideways knock, in metres a second
     pub fn hit(&mut self, push: Vec3) {
         let push = push.clamp_length_max(JOLT);
@@ -215,6 +227,7 @@ impl Puppet {
             Act::Dance => dances::dance(&cue),
             Act::Admire => emotes::admire(&cue),
             Act::Hail => emotes::hail(&cue),
+            Act::Welcome => emotes::welcome(&cue),
             Act::Point => emotes::point(&cue),
             Act::Trick => moves::trick(&cue),
             Act::Soar => moves::soar(&cue),
@@ -233,8 +246,9 @@ impl Puppet {
         if drive.act != self.act {
             self.change(drive.act);
         }
-        self.clock += dt * self.pace;
-        self.t += dt * self.pace;
+        let pace = if self.act == Act::Welcome { 1.0 } else { self.pace };
+        self.clock += dt * pace;
+        self.t += dt * pace;
         self.splat -= dt;
         if self.t > self.length {
             self.choose();
@@ -345,9 +359,9 @@ mod tests {
     use super::super::rig::SIZE;
     use super::*;
 
-    const ACTS: [Act; 17] = [
+    const ACTS: [Act; 18] = [
         Act::Trick, Act::Idle, Act::Belly, Act::Ring, Act::Fly, Act::Tumble, Act::Float, Act::Wave, Act::Cheer, Act::Dance, Act::Admire,
-        Act::Hail, Act::Point, Act::Soar, Act::Flop, Act::Sprawl, Act::Dizzy,
+        Act::Hail, Act::Welcome, Act::Point, Act::Soar, Act::Flop, Act::Sprawl, Act::Dizzy,
     ];
 
     // Throws a puppet about for `seconds` of random acts, turns, knocks and frame times, checking every step

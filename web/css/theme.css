@@ -109,5 +109,5 @@ body { font: 600 1.4rem/1.25 'Rubik', sans-serif; color: var(--white); -webkit-f
 .slider { position: relative; height: 4.4rem; margin: 0 1.4rem; touch-action: none; cursor: pointer; }
 .slider::before { content: ''; position: absolute; inset: -0.2rem -1.4rem; }
 .slider > .track { position: absolute; left: -1.4rem; right: -1.4rem; top: 50%; height: 1.2rem; margin-top: -0.6rem; border-radius: 0.6rem; background: var(--well); box-shadow: 0 0 0 0.2rem var(--line); overflow: hidden; }
-.slider .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--candy); transform-origin: left; }
+.slider .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--red); transform-origin: left; }
 .knob { --drop: 0.3rem; position: absolute; top: 50%; left: 0; width: 2.8rem; height: 2.6rem; margin: -1.45rem 0 0 -1.4rem; border-radius: var(--r-small); }

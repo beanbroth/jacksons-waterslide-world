@@ -1,5 +1,5 @@
 import { play } from './audio.js';
-import { TAKE, hud } from './bridge.js';
+import { TAKE, app, hud } from './bridge.js';
 import { button } from './dom.js';
 import { Spring, calm, enter, px, wake } from './feel.js';
 import { show, where } from './flow.js';
@@ -20,19 +20,31 @@ const CAPTIONS = {
   [TAKE.Stars]: [['GRAB STARS!', YELLOW]],
   [TAKE.Wings]: [['SPROUT', GREEN], ['WINGS!', GREEN]],
 };
+// Seconds of css/dash.css's loop, one wave
+const WAVE = 4 / 3;
 const HIGH = 0.2;
 const HOLD = 1.9;
+const MARGIN = 14;
 const FADE = [2.2, 1];
 const FOLLOW = [2.4, 0.7];
+// The game's Dash takes over at its first frame no longer than this, or after so many seconds
+const SMOOTH = 0.04;
+const LATEST = 0.8;
+
+// Where the bubble's tail rests, and how far it can go left and up before its words leave the screen
+function measure(bubble) {
+  const words = bubble.firstChild, edge = MARGIN * px(), { offsetLeft: x, offsetTop: y } = bubble;
+  return { x, y, left: edge - x - words.offsetLeft, up: edge - y - words.offsetTop };
+}
 
 // The loading screen of index.html, taken over once the game can draw Dash itself
 export function intro() {
   const root = document.getElementById('intro');
   const still = root.querySelector('.still'), bubble = root.querySelector('.bubble');
-  const start = button('play primary snowy start', () => {}, icon('play'), 'TAP TO START');
+  const start = button('play primary start', () => {}, icon('play'), 'TAP TO START');
   start.dataset.main = '';
   const x = new Spring(FOLLOW), y = new Spring(FOLLOW), shown = new Spring(FADE, 1);
-  let open = false, take = TAKE.Hello, ends = [], rest = null, size = SIZE;
+  let open = false, waited = 0, take = TAKE.Hello, ends = [], rest = null, size = SIZE;
   addEventListener('resize', () => { rest = null; });
 
   function leave() {
@@ -57,7 +69,13 @@ export function intro() {
 
   function step(dt) {
     if (!open) return true;
+    if (waited < LATEST) {
+      waited = dt > 0 && dt < SMOOTH ? LATEST : waited + dt;
+      if (waited < LATEST) return false;
+    }
     if (still.isConnected) {
+      // Every frame, as the browser runs the page's Dash by its own clock
+      app.greet((still.querySelector('.dash > i').getAnimations()[0]?.currentTime ?? 0) / 1000 % WAVE);
       still.style.opacity = shown.step(0, Math.min(dt, 1 / 30)).toFixed(3);
       if (shown.value < 0.01) still.remove();
     }
@@ -69,11 +87,11 @@ export function intro() {
       turn(hud.take);
     }
     if (bubble.hidden) return false;
-    // It waits where the still's head is, and follows the real one from there
-    rest ??= ['--head-x', '--head-y'].map(name => Number(getComputedStyle(root).getPropertyValue(name)));
-    x.step(innerWidth > innerHeight ? (hud.headX - rest[0]) * innerWidth : 0, dt);
-    y.step((hud.headY - rest[1]) * innerHeight, dt);
-    bubble.style.transform = `translate(${x.value.toFixed(1)}px, ${y.value.toFixed(1)}px)`;
+    // It waits where the still's head is, and follows the real one from there without leaving the screen
+    rest ??= measure(bubble);
+    x.step(innerWidth > innerHeight ? hud.headX * innerWidth - rest.x : 0, dt);
+    y.step(hud.headY * innerHeight - rest.y, dt);
+    bubble.style.transform = `translate(${Math.max(x.value, rest.left).toFixed(1)}px, ${Math.max(y.value, rest.up).toFixed(1)}px)`;
     return false;
   }
 

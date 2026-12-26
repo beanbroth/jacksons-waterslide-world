@@ -1,5 +1,4 @@
-use super::kit::{Kit, ball, slab, spot};
-use crate::render::Paint;
+use super::kit::Kit;
 use glam::{Affine3A, Vec3};
 
 // The smallest thing that still reads as round
@@ -12,19 +11,3 @@ pub fn bead(b: &mut Kit, at: Affine3A, center: [f32; 3], radius: f32) {
     }
 }
 
-pub fn present(b: &mut Kit, at: Affine3A, size: f32, paper: Paint, ribbon: Paint) {
-    let s = size;
-    b.paint(paper);
-    slab(b, at, [0.0, s * 0.42, 0.0], [s, s * 0.84, s]);
-    slab(b, at, [0.0, s * 0.86, 0.0], [s * 1.1, s * 0.22, s * 1.1]);
-    b.paint(ribbon);
-    slab(b, at, [0.0, s * 0.49, 0.0], [s * 0.22, s, s * 1.14]);
-    slab(b, at, [0.0, s * 0.49, 0.0], [s * 1.14, s, s * 0.22]);
-    if b.far {
-        return;
-    }
-    for side in [-1.0, 1.0] {
-        let bow = at * spot(side * s * 0.2, s * 1.12, 0.0) * Affine3A::from_rotation_z(side * 0.5);
-        ball(b, bow, [0.0; 3], [s * 0.24, s * 0.13, s * 0.12], 6);
-    }
-}

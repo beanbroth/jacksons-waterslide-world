@@ -15,13 +15,15 @@ const FAR: f32 = 32.0;
 
 // The V behind stays where it was made: seconds it lasts, half its width at the rider, the metres a second it spreads at
 // and the metres between two places it is kept at
-const LIFE: f32 = 0.9;
+const LIFE: f32 = 0.75;
 const NARROW: f32 = 0.5;
 const SPREAD: f32 = 2.6;
 const GAP: f32 = 1.4;
 const NODES: usize = 40;
 const ACROSS: usize = 9;
 const ACROSS_OTHERS: usize = 5;
+// How strong the wakes of the others are
+const OTHERS: f32 = 0.7;
 // Metres between two nodes that a jump or a fork has parted
 const TORN: f32 = 4.0;
 const SHORE: f32 = 0.4;
@@ -38,6 +40,8 @@ const RING_LIFE: f32 = 0.5;
 const RING_HIGH: f32 = 0.55;
 const RING_WIDE: (f32, f32) = (0.7, 2.5);
 const RING_STEPS: usize = 28;
+// Share of the rider's speed at which the water carries it along
+const RING_DRIFT: f32 = 0.4;
 
 #[derive(Clone, Copy)]
 struct Node {
@@ -122,7 +126,8 @@ impl Track {
     fn draw(&self, course: &Course, clock: f32, seed: f32, main: bool, foam: &mut Foam) {
         let amount = self.amount.value.clamp(0.0, 1.0);
         if main || amount > 0.05 {
-            self.trail(course, amount, seed, if main { ACROSS } else { ACROSS_OTHERS }, foam);
+            let (wide, share) = if main { (ACROSS, 1.0) } else { (ACROSS_OTHERS, OTHERS) };
+            self.trail(course, amount, seed, wide, share, foam);
         }
         if amount > 0.05 {
             self.bow(course, amount, clock, seed, foam);
@@ -132,7 +137,7 @@ impl Track {
         }
     }
 
-    fn trail(&self, course: &Course, amount: f32, seed: f32, wide: usize, foam: &mut Foam) {
+    fn trail(&self, course: &Course, amount: f32, seed: f32, wide: usize, share: f32, foam: &mut Foam) {
         let head = Node { spot: self.spot, age: 0.0, strength: amount, mark: self.mark };
         let mut last: Option<Vec3> = None;
         for n in self.nodes.iter().chain((amount > 0.0).then_some(&head)) {
@@ -143,7 +148,7 @@ impl Track {
                 let side = i as f32 / (wide - 1) as f32 * 2.0 - 1.0;
                 let x = n.spot.x + side * half;
                 let pos = f.point(x) + f.normal(x) * LIFT;
-                foam.verts.push(FoamVertex::new(FoamKind::Trail, pos, Vec2::new(side, n.mark), n.age, n.strength * shore(&water, x), seed));
+                foam.verts.push(FoamVertex::new(FoamKind::Trail, pos, Vec2::new(side, n.mark), n.age, n.strength * share * shore(&water, x), seed));
             }
             let middle = f.point(n.spot.x);
             if last.is_some_and(|l| l.distance_squared(middle) < TORN * TORN) {
@@ -236,7 +241,7 @@ impl Wake {
 
     pub fn ring(&mut self, rider: &Rider, strength: f32) {
         if let Some(track) = self.tracks.first_mut().filter(|_| strength > 0.05) {
-            track.ring = Some(Ring { spot: rider.spot, along: rider.speed * 0.95, age: 0.0, strength });
+            track.ring = Some(Ring { spot: rider.spot, along: rider.speed * RING_DRIFT, age: 0.0, strength });
         }
     }
 

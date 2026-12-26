@@ -7,7 +7,6 @@ import { enter, kick, refuse, wake } from './feel.js';
 import { fly, middle } from './flight.js';
 import { show } from './flow.js';
 import { icon } from './icons.js';
-import { lights } from './lights.js';
 import { keep, save } from './save.js';
 import { SKINS, SWATCHES, hex, lip } from './swatches.js';
 import { portrait, thumbnail } from './thumbs.js';
@@ -68,11 +67,11 @@ export function wardrobe(air) {
   const palette = el('div', 'palette', ...swatches, custom.root);
   const skinPage = el('div', 'grid skins', ...skins, customSkin.root);
   const price = el('span'), buy = button('play primary buy', purchase, el('span', '', 'GET IT'), star(), price);
-  const done = button('play done primary snowy in-pop', () => { play('click'); show('title'); }, icon('check'), 'DONE');
+  const done = button('play done primary in-pop', () => { play('click'); show('title'); }, icon('check'), 'DONE');
   done.dataset.main = '';
   const stars = el('span'), purse = el('div', 'chip in-top', star(), stars);
-  const root = el('section', 'screen', lights(),
-    el('div', 'panel closet snowy in-bottom', tablist, el('div', 'bar row', name, ...parts, dice), grid, skinPage, palette),
+  const root = el('section', 'screen',
+    el('div', 'panel closet in-bottom', tablist, el('div', 'bar row', name, ...parts, dice), grid, skinPage, palette),
     el('div', 'purse', purse), done, buy);
 
   function turnTo(to) {

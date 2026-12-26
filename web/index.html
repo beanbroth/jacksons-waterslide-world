@@ -27,14 +27,14 @@
 <link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="art/dash.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="css/theme.css">
-<link rel="stylesheet" href="css/festive.css">
 <link rel="stylesheet" href="css/intro.css">
+<link rel="stylesheet" href="css/dash.css">
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="ui">
   <section id="intro" class="screen">
-    <div class="still"><img class="dash" src="art/dash.webp" alt="" hidden onload="hidden = nextElementSibling.hidden = false"><img class="dash arm" src="art/dash-arm.webp" alt="" hidden></div>
+    <div class="still"><img src="art/dash.webp" alt="" hidden onload="nextElementSibling.hidden = false"><div class="dash" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
     <p class="bubble"><span>Hi Jackson,<br>Merry Christmas!</span></p>
     <div class="loading-bar"><i></i></div>
     <p id="sorry" hidden></p>

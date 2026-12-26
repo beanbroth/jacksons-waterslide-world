@@ -131,6 +131,7 @@ pub fn variety(act: Act) -> (usize, f32, f32) {
         Act::Admire => (emotes::POSES.len(), 2.8, 2.8),
         // Each goes by the clock and never varies
         Act::Hail | Act::Point => (2, 9.0, 9.0),
+        Act::Welcome => (2, 60.0, 60.0),
         Act::Trick => (moves::TRICKS.len(), 9.0, 9.0),
         Act::Soar => (moves::HEROES.len(), 1.6, 2.8),
         Act::Flop => (falls::FLOPS.len(), 0.8, 1.6),

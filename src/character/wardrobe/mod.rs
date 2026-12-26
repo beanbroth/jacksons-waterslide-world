@@ -112,6 +112,7 @@ pub struct Wardrobe {
     head: Model,
     limb: Model,
     faces: Vec<Model>,
+    lids: Model,
     hair: Vec<Model>,
     tucked: Vec<Model>,
     // The mane and the lock of each `Tuck` that has them
@@ -169,6 +170,7 @@ impl Wardrobe {
                     body::head(b, body::FACE_SKIN);
                 }
             })).collect(),
+            lids: add(&faces::lids),
             hair: hair::HAIR.iter().map(|h| add(&h.1)).collect(),
             tucked: hair::TUCKS.iter().map(|t| add(t)).collect(),
             tresses: Tuck::ALL.iter().map(|t| t.tress().map(|t| (add(&t.mane), t.lock.map(|(build, _)| add(&build))))).collect(),
@@ -205,10 +207,26 @@ impl Wardrobe {
     }
 
     pub fn draw(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {
+        self.dress(outfit, parts, queue);
+        let [torso, head, ..] = parts;
+        for (mesh, at) in self.tresses(outfit, head, torso).into_iter().flatten() {
+            let [a, b] = outfit.colors[Wear::Hair as usize];
+            queue.push(mesh, at, a, b);
+        }
+    }
+
+    // Shuts its eyes, if it has any that can
+    pub fn blink(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {
+        if faces::blinks(outfit.item(Wear::Face, self.faces.len())) {
+            self.put(&self.lids, parts[1], [outfit.skin; 2], queue);
+        }
+    }
+
+    // All but the hair that hangs from the head on to the body
+    pub fn dress(&self, outfit: &Outfit, parts: &Parts, queue: &mut Queue) {
         let [torso, head, right_arm, _, right_leg, left_leg] = parts;
         self.face(outfit, head, queue);
         self.hair(outfit, head, queue);
-        self.tress(outfit, head, torso, queue);
         self.hat(outfit, head, queue);
         self.shirt(outfit, parts, queue);
         let shirt = &shirts::SHIRTS[outfit.item(Wear::Shirt, shirts::SHIRTS.len())];
@@ -254,14 +272,14 @@ impl Wardrobe {
         self.put(model, *head, outfit.colors[Wear::Hair as usize], queue);
     }
 
-    fn tress(&self, outfit: &Outfit, head: &Affine3A, torso: &Affine3A, queue: &mut Queue) {
+    // Hair that hangs on the body: the mane down the back, then a lock over each shoulder
+    pub fn tresses(&self, outfit: &Outfit, head: &Affine3A, torso: &Affine3A) -> [Option<(MeshId, Affine3A)>; 3] {
         let tuck = hair::HAIR[outfit.item(Wear::Hair, self.hair.len())].2;
         let covered = hats::HATS[outfit.item(Wear::Hat, self.hats.len())].2 == Under::Covered;
-        let (Some(tress), Some((mane, lock))) = (tuck.tress(), &self.tresses[tuck as usize]) else { return };
+        let (Some(tress), Some((mane, lock))) = (tuck.tress(), &self.tresses[tuck as usize]) else { return [None; 3] };
         if covered {
-            return;
+            return [None; 3];
         }
-        let colors = outfit.colors[Wear::Hair as usize];
         let off = shirts::SHIRTS[outfit.item(Wear::Shirt, self.shirts.len())].bulk;
         let mut at = motion::mane(head, torso, off, tress.long);
         // What is on the back would swallow the rest
@@ -269,12 +287,8 @@ impl Wardrobe {
         if back > 0 && !matches!(backs::BACKS[back].hang, backs::Hang::Cape) {
             at = at * Affine3A::from_scale(OVER_PACK / Vec3::new(1.0, tress.long, 1.0));
         }
-        self.put(mane, at, colors, queue);
-        if let (Some(lock), Some((_, long))) = (lock, tress.lock) {
-            for side in [-1.0, 1.0] {
-                self.put(lock, motion::lock(head, torso, side, off, long), colors, queue);
-            }
-        }
+        let side = |side: f32| lock.as_ref().zip(tress.lock).map(|(lock, (_, long))| (lock.mesh, motion::lock(head, torso, side, off, long)));
+        [Some((mane.mesh, at)), side(-1.0), side(1.0)]
     }
 
     fn hat(&self, outfit: &Outfit, head: &Affine3A, queue: &mut Queue) {

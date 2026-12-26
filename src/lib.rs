@@ -9,6 +9,7 @@ pub mod intro;
 pub mod props;
 pub mod render;
 pub mod sim;
+mod still;
 pub mod world;
 
 use crate::character::{Act, Cast, Outfit};
@@ -95,6 +96,11 @@ impl App {
     pub fn intro(&mut self) {
         let slide = self.game.intro();
         self.build(&slide);
+    }
+
+    // The page has its own Dash waving since before the game was there, and is `at` seconds into a wave
+    pub fn greet(&mut self, at: f32) {
+        self.game.greet(at);
     }
 
     // The wings button
@@ -201,11 +207,25 @@ impl App {
         self.renderer.thumbnail(&view, &crate::world::Theme::of(1), &self.queue, size)
     }
 
-    // As `thumbnail`, of Dash. Only for tools/still.mjs
-    pub fn still(&mut self, arm: bool, size: u32) -> Vec<u8> {
+    // As `thumbnail`, of one layer of Dash. Only for tools/still.mjs
+    pub fn still(&mut self, layer: usize, size: u32) -> Vec<u8> {
         self.queue.clear();
-        let view = self.game.still(arm, &mut self.queue);
+        let view = still::layer(layer, &self.game.wardrobe, &self.game.dash, &mut self.queue);
         self.renderer.thumbnail(&view, &crate::world::home(), &self.queue, size)
+    }
+
+    // Draws the stage with nobody on it. Only for tools/worlds.mjs
+    pub fn backdrop(&mut self) {
+        let view = self.game.step(0.0, self.renderer.aspect());
+        self.queue.clear();
+        self.queue.staged = true;
+        self.game.world.draw(&view, &self.game.wardrobe, &mut self.queue);
+        self.renderer.draw(&view, &self.game.light(&view), &self.queue);
+    }
+
+    // How those layers move. Only for tools/still.mjs
+    pub fn moves(&self) -> Vec<f32> {
+        still::moves(&self.game.wardrobe, &self.game.dash)
     }
 
     pub fn theme(&self) -> String {

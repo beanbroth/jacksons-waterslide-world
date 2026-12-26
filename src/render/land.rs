@@ -18,7 +18,7 @@ impl Land {
             return;
         }
         if self.texture.is_none() {
-            self.texture = texture(gl, LAND_UNIT, Gl::RGBA8, 1, side, side, Gl::CLAMP_TO_EDGE);
+            self.texture = texture(gl, LAND_UNIT, Gl::RGBA8, 1, [side, side, 1], Gl::CLAMP_TO_EDGE);
         }
         gl.active_texture(Gl::TEXTURE0 + LAND_UNIT);
         gl.bind_texture(Gl::TEXTURE_2D, self.texture.as_ref());

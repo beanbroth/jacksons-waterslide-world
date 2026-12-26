@@ -1,5 +1,5 @@
 use super::stance::{Cue, LEFT, RIGHT, STAGE, Stance, hop};
-use crate::core::wave;
+use crate::core::{ramp, wave};
 use glam::Vec3;
 use std::f32::consts::TAU;
 
@@ -43,6 +43,16 @@ pub enum Pose {
 }
 
 pub const POSES: [Pose; 3] = [Pose::TaDa, Pose::Hero, Pose::Archer];
+
+// The greeting: its wave repeats this often, and the seconds each part of it starts at
+pub const WAVE_SECONDS: f32 = 4.0 / 3.0;
+const BOTH: f32 = 3.2;
+const CROUCH: f32 = 4.8;
+const LEAP: f32 = 5.06;
+pub const LANDED: f32 = LEAP + 0.78;
+const AT_YOU: f32 = LANDED + 0.22;
+const BOW: f32 = AT_YOU + 1.5;
+const AGAIN: f32 = BOW + 1.15;
 
 // An idle ends with one
 const FIDGET_SECONDS: f32 = 2.4;
@@ -273,5 +283,77 @@ pub fn point(cue: &Cue) -> Stance {
     s.legs[LEFT] = Vec3::new(-0.1, 0.16, 0.0);
     s.body = Vec3::new(0.1 + 0.04 * jab, 0.12, -0.05);
     s.head = Vec3::new(0.02, -0.1, 0.14 * wave(c * 0.4));
+    s
+}
+
+// One big arm, with a bounce on every other swing. Every part of it repeats within WAVE_SECONDS
+fn wave_hello(t: f32) -> Stance {
+    let mut s = Stance::new(STAGE);
+    let turn = t / WAVE_SECONDS;
+    let (swing, sway) = (wave(turn * 2.0), wave(turn));
+    let up = hop((t / WAVE_SECONDS).rem_euclid(1.0), 0.06, 0.36, 0.5);
+    s.arms[LEFT] = Vec3::new(0.12, 2.5 + 0.5 * swing, 0.0);
+    s.arms[RIGHT] = Vec3::new(0.12 * sway, 0.42 + 0.16 * sway + 0.5 * up, 0.0);
+    s.legs = [Vec3::new(0.0, 0.12 + 0.2 * up, 0.0); 2];
+    s.shift = Vec3::new(0.14 + 0.14 * sway, up, 0.0);
+    s.body = Vec3::new(-0.04, 0.08 * sway, 0.08 + 0.08 * swing);
+    s.head = Vec3::new(-0.1 + 0.05 * sway, 0.12 * sway, -0.12 - 0.12 * swing);
+    s.squash = if up > 0.0 { 1.0 + 0.05 * up } else { 0.99 + 0.02 * sway };
+    s
+}
+
+pub fn welcome(cue: &Cue) -> Stance {
+    let t = cue.t;
+    let mut s = wave_hello(t);
+    if !(BOTH..AGAIN).contains(&t) {
+        return s;
+    }
+    s = Stance::new(STAGE);
+    if t < CROUCH {
+        // Side to side with both arms up
+        let beat = (t - BOTH) / 0.4;
+        let (side, up) = (wave(beat * 0.25 + 0.08), hop(beat.fract(), 0.1, 0.8, 0.42));
+        s.arms = [Vec3::new(0.12, 2.6 - 0.35 * side, 0.0), Vec3::new(0.12, 2.6 + 0.35 * side, 0.0)];
+        s.legs = [Vec3::new(0.0, 0.16, 0.0); 2];
+        s.shift = Vec3::new(0.45 * side, up, 0.0);
+        s.body = Vec3::new(-0.06, 0.0, -0.16 * side);
+        s.head = Vec3::new(-0.14, 0.0, 0.2 * side);
+        s.squash = 0.97 + 0.12 * up;
+    } else if t < LEAP {
+        s.arms = [Vec3::new(-0.8, 0.45, 0.0); 2];
+        s.body.x = 0.24;
+        s.head.x = -0.2;
+        s.squash = 0.82;
+    } else if t < LANDED {
+        // A star jump with a whole turn in it
+        let up = hop(t, LEAP, LANDED - LEAP, 1.7);
+        s.shift.y = up;
+        s.body.y = TAU * ramp(LEAP, LANDED - 0.12, t);
+        s.arms = [Vec3::new(0.0, 2.35, 0.0); 2];
+        s.legs = [Vec3::new(0.0, 0.2 + 0.27 * up, 0.0); 2];
+        s.head.x = -0.2;
+        s.squash = 1.08;
+    } else if t < AT_YOU {
+        s.arms = [Vec3::new(0.3, 0.9, 0.0); 2];
+        s.legs = [Vec3::new(0.0, 0.26, 0.0); 2];
+        s.body.x = 0.16;
+        s.squash = 0.82;
+    } else if t < BOW {
+        // Both hands at whoever is watching
+        let jab = wave((t - AT_YOU) * 2.0).max(0.0);
+        s.arms = [Vec3::new(1.05 + 0.4 * jab, 0.3, 0.0); 2];
+        s.legs = [Vec3::new(0.0, 0.2, 0.0), Vec3::new(0.3, 0.16, 0.0)];
+        s.shift = Vec3::new(-0.12, 0.22 * jab, 0.1 + 0.2 * jab);
+        s.body = Vec3::new(-0.12 + 0.12 * jab, 0.12, 0.06);
+        s.head = Vec3::new(-0.06, -0.1, 0.2);
+    } else {
+        // Down slowly enough to be read as a bow, then up with a spring
+        let down = ramp(BOW, BOW + 0.3, t) * (1.0 - ramp(BOW + 0.8, AGAIN, t));
+        s.arms[RIGHT] = Vec3::new(0.9 * down, -0.35 * down, 0.9 * down);
+        s.arms[LEFT] = Vec3::new(-0.5 * down, 0.5 + 0.7 * down, 0.0);
+        s.legs[LEFT] = Vec3::new(-0.3 * down, 0.12, 0.0);
+        s.body = Vec3::new(0.8 * down, 0.0, 0.0);
+        s.head = Vec3::new(0.35 * down, 0.0, 0.0);
+    }
     s
 }
