@@ -30,7 +30,7 @@ const WALLS: &[(&str, u32)] = &[
     ("cafe", 0xc98a5c),
     ("market", 0x456275),
 ];
-const SWEETS: &[&str] = &["candy_cane", "gingerbread_house", "nutcracker", "gift", "gingerbread_man", "candy_cane", "snowman"];
+const SWEETS: &[&str] = &["candy_cane", "gingerbread_house", "nutcracker", "gift", "candy_cane", "snowman"];
 const LAMPS: &[&str] = &["lamp_post"];
 const TOWERS: &[&str] = &["tower_deco", "tower_crown"];
 

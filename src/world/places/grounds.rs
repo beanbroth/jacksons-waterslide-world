@@ -35,7 +35,7 @@ const LANDMARK_SIGHT: f32 = 700.0;
 const OVERHEAD: f32 = 15.0;
 // Metres each way of the snowed_house model, and the metres past which it is all that shows of a house
 const SNOWED: f32 = 10.0;
-const HOUSE_SIGHT: f32 = 90.0;
+const HOUSE_SIGHT: f32 = 70.0;
 // The share of houses with a wreath, and how many times its own size that is
 const WREATHS: f32 = 0.6;
 const WREATH: f32 = 2.2;
