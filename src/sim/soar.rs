@@ -107,7 +107,7 @@ impl Rider {
     // Whether there is enough slide left to fly over
     pub fn can_soar(&self, course: &Course) -> bool {
         let lands = self.flight.is_none_or(|f| f.lane.is_some());
-        self.mode != Mode::Pool && self.wings.is_none() && lands && course.length - self.distance(course) > WORTH
+        !self.mode.past() && self.wings.is_none() && lands && course.length - self.distance(course) > WORTH
     }
 
     pub fn soar(&mut self, course: &Course, fx: &mut Fx) {

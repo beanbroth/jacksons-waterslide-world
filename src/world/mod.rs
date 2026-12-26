@@ -1,6 +1,8 @@
+mod audience;
 mod bustle;
 mod footprint;
 mod hills;
+mod hole;
 mod keepout;
 mod lagoon;
 mod land;
@@ -18,12 +20,16 @@ pub use theme::{Scene, Theme, WORLDS};
 
 use crate::character::Wardrobe;
 use crate::course::Course;
+use crate::fx::Strike;
 use crate::render::{HillMesh, Library, Meshes, Queue, View};
 use bustle::Bustle;
 use glam::Vec3;
+use audience::WILDLY;
+pub use hole::light;
+use hole::Pitfall;
 use keepout::Keepout;
 use lagoon::Lagoon;
-use models::{Fan, Models};
+use models::{Fan, Models, Pit};
 use piece::Piece;
 use places::Plot;
 use stage::Stage;
@@ -38,6 +44,7 @@ pub struct World {
     pieces: Vec<Piece>,
     pub stage: Stage,
     lagoon: Lagoon,
+    pit: Pitfall,
     pub land: LandMap,
     fan: Fan,
     pub hills: HillMesh,
@@ -54,6 +61,7 @@ impl World {
             pieces: Vec::new(),
             stage: Stage::new(library, meshes),
             lagoon: Lagoon::default(),
+            pit: Pitfall::new(Pit::new(meshes)),
             land: LandMap::default(),
             fan: Fan::new(meshes),
             hills: HillMesh::default(),
@@ -67,6 +75,7 @@ impl World {
         self.pieces.clear();
         let keepout = Keepout::new(course);
         self.lagoon.build(course, theme, wardrobe, &keepout, &mut self.things);
+        self.pit.build(course, theme, wardrobe);
         if theme.ground != Ground::Sea {
             self.land.build(course);
         }
@@ -77,9 +86,10 @@ impl World {
     }
 
     // `player` is where the player's body is
-    pub fn step(&mut self, player: Vec3, dt: f32) {
+    pub fn step(&mut self, player: Vec3, strikes: &mut Vec<Strike>, dt: f32) {
         self.clock += dt;
-        self.lagoon.step(player, dt);
+        self.lagoon.audience.step(player, WILDLY, dt);
+        self.pit.step(player, strikes, dt);
     }
 
     pub fn draw(&self, view: &View, wardrobe: &Wardrobe, queue: &mut Queue) {
@@ -90,7 +100,8 @@ impl World {
         self.things.iter().for_each(|t| t.draw(models, &self.theme, self.clock, view, queue));
         self.pieces.iter().for_each(|p| p.draw(self.clock, view, queue));
         self.bustle.draw(self.clock, view, queue);
-        self.lagoon.draw(view, wardrobe, &self.fan, queue);
+        self.lagoon.audience.draw(view, wardrobe, &self.fan, queue);
+        self.pit.draw(view, wardrobe, &self.fan, queue);
     }
 }
 
