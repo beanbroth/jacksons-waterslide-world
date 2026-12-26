@@ -11,6 +11,14 @@ const REACH: f32 = 1.8;
 const REACH_SPEED: f32 = 0.035;
 // And some more on wings, high over them
 const REACH_SOARING: f32 = 1.4;
+// And for the rest of a row that has had none left out so far
+const REACH_ROW: f32 = 0.7;
+// Metres behind the player where a star is left out, and too far off to tell
+const PASSED: f32 = 3.5;
+const LONG_PASSED: f32 = 14.0;
+// How much bigger the rest of a row gets as it is caught, and its last star
+const EAGER: f32 = 0.3;
+const PRIZE: f32 = 1.5;
 const TOUCH: f32 = 0.7;
 const PULL: Tune = Tune::new(3.0, 1.0);
 const LONGEST_PULL: f32 = 0.22;
@@ -49,6 +57,18 @@ struct Held {
     age: f32,
     counted: bool,
     phase: f32,
+    row: usize,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Row {
+    stars: u32,
+    caught: u32,
+    counted: u32,
+    // The one it ends with
+    last: usize,
+    // One was left out
+    broken: bool,
 }
 
 pub struct Stars {
@@ -56,6 +76,7 @@ pub struct Stars {
     spots: Vec<StarSpot>,
     taken: Vec<bool>,
     held: Vec<Held>,
+    rows: Vec<Row>,
     player: Vec3,
     clock: f32,
     combo: u32,
@@ -70,6 +91,7 @@ impl Stars {
             spots: Vec::new(),
             taken: Vec::new(),
             held: Vec::with_capacity(MOST_HELD),
+            rows: Vec::new(),
             player: Vec3::ZERO,
             clock: 0.0,
             combo: 0,
@@ -82,14 +104,20 @@ impl Stars {
         self.spots.clone_from(&course.stars);
         self.taken = vec![false; self.spots.len()];
         self.held.clear();
+        self.rows = vec![Row::default(); self.spots.iter().map(|s| s.row + 1).max().unwrap_or(0)];
+        for (i, spot) in self.spots.iter().enumerate() {
+            if let Some(row) = self.rows.get_mut(spot.row) {
+                (row.stars, row.last) = (row.stars + 1, i);
+            }
+        }
         self.combo = 0;
         self.count = 0;
     }
 
-    // `pos` is the player's middle
-    pub fn step(&mut self, pos: Vec3, soaring: bool, dt: f32, fx: &mut Fx) {
+    // `pos` is the player's middle. True when it has caught the last of a whole row
+    pub fn step(&mut self, pos: Vec3, soaring: bool, dt: f32, fx: &mut Fx) -> bool {
         if dt <= 0.0 {
-            return;
+            return false;
         }
         self.clock += dt;
         self.since += dt;
@@ -101,13 +129,19 @@ impl Stars {
             // Against the whole way it moved this frame, so a long frame cannot jump over a star
             let back = (pos - spot.pos).dot(vel) / vel.length_squared().max(1.0);
             let nearest = pos - vel * back.clamp(0.0, dt);
-            if *taken || spot.pos.distance_squared(nearest) > reach * reach || self.held.len() >= MOST_HELD {
+            let Some(row) = self.rows.get_mut(spot.row).filter(|_| !*taken) else { continue };
+            let reach = if row.caught > 0 && !row.broken { reach + REACH_ROW } else { reach };
+            if spot.pos.distance_squared(nearest) > reach * reach || self.held.len() >= MOST_HELD {
+                let behind = back * vel.length();
+                row.broken |= behind > PASSED && behind < LONG_PASSED && spot.pos.distance_squared(pos) < LONG_PASSED * LONG_PASSED;
                 continue;
             }
+            row.caught += 1;
             *taken = true;
-            self.held.push(Held { offset: SpringVec3::at(spot.pos - pos), age: 0.0, counted: false, phase: i as f32 });
+            self.held.push(Held { offset: SpringVec3::at(spot.pos - pos), age: 0.0, counted: false, phase: i as f32, row: spot.row });
         }
-        let (count, combo, since) = (&mut self.count, &mut self.combo, &mut self.since);
+        let mut whole = false;
+        let (count, combo, since, rows) = (&mut self.count, &mut self.combo, &mut self.since, &mut self.rows);
         self.held.retain_mut(|star| {
             star.age += dt;
             if star.counted {
@@ -124,6 +158,10 @@ impl Stars {
                 *since = 0.0;
                 let at = pos + star.offset.value;
                 fx.say(Event::Star, at, *count as f32, *combo as f32, 0.0);
+                if let Some(row) = rows.get_mut(star.row) {
+                    row.counted += 1;
+                    whole |= row.counted == row.stars;
+                }
                 let push = vel * 0.92;
                 fx.particles.add(&BLOOM, at, vel, &mut fx.rng);
                 fx.particles.add(&SHINE, at, vel, &mut fx.rng);
@@ -131,6 +169,7 @@ impl Stars {
             }
             true
         });
+        whole
     }
 
     pub fn draw(&self, eye: Vec3, queue: &mut Queue) {
@@ -143,7 +182,11 @@ impl Stars {
             // A wave that runs down the line, so a row of stars beckons the player along it
             let swell = wave(self.clock * 0.9 - spot.spot.s * 0.035);
             let at = spot.pos + spot.up * (0.1 * swell + 0.05);
-            let size = (1.0 + 0.1 * swell) * ramp(FAR, FAR * 0.85, far.sqrt());
+            let (eager, prize) = match self.rows.get(spot.row) {
+                Some(row) if !row.broken => (row.caught as f32 / row.stars as f32, row.last == i),
+                _ => (0.0, false),
+            };
+            let size = if prize { PRIZE } else { 1.0 } * (1.0 + 0.1 * swell + EAGER * eager) * ramp(FAR, FAR * 0.85, far.sqrt());
             let spin = Quat::from_rotation_y(self.clock * 3.0 - spot.spot.s * 0.12);
             let turn = Quat::from_rotation_arc(Vec3::Y, spot.up) * spin;
             let place = Affine3A::from_scale_rotation_translation(Vec3::splat(size), turn, at);
@@ -212,24 +255,40 @@ mod tests {
     use super::*;
     use crate::course::{Spot, generate::generate};
 
+    // Rides straight down past `spots` at 35 m/s. Says how many rows were whole
+    fn ride(stars: &mut Stars, spots: Vec<StarSpot>, dt: f32) -> u32 {
+        let mut course = generate(1);
+        course.stars = spots;
+        stars.reset(&course);
+        let (mut fx, mut whole, mut t) = (Fx::default(), 0, 0.0);
+        while t < 3.0 {
+            whole += stars.step(Vec3::new(0.0, 0.0, -35.0 * t), false, dt, &mut fx) as u32;
+            t += dt;
+        }
+        whole
+    }
+
+    fn star(x: f32, i: usize, row: usize) -> StarSpot {
+        StarSpot { pos: Vec3::new(x, 0.0, -20.0 - i as f32 * 5.0), up: Vec3::Y, spot: Spot::default(), row }
+    }
+
     #[test]
     fn fast_riders_catch_every_star_and_build_a_combo() {
         for dt in [1.0 / 144.0, 1.0 / 20.0] {
             let mut stars = Stars::new(&mut Meshes::default());
-            let mut course = generate(1);
-            course.stars = (0..10)
-                .map(|i| StarSpot { pos: Vec3::new(1.5, 0.0, -20.0 - i as f32 * 5.0), up: Vec3::Y, spot: Spot::default() })
-                .collect();
-            stars.reset(&course);
-            let mut fx = Fx::default();
-            let mut t = 0.0;
-            while t < 3.0 {
-                stars.step(Vec3::new(0.0, 0.0, -35.0 * t), false, dt, &mut fx);
-                t += dt;
-            }
-            assert_eq!(stars.count, 10);
-            assert_eq!(stars.combo, 10);
+            let whole = ride(&mut stars, (0..10).map(|i| star(1.5, i, i / 5)).collect(), dt);
+            assert_eq!((stars.count, stars.combo, whole), (10, 10, 2));
             assert!(stars.held.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_row_with_one_left_out_is_not_whole() {
+        for dt in [1.0 / 144.0, 1.0 / 20.0] {
+            let mut stars = Stars::new(&mut Meshes::default());
+            let whole = ride(&mut stars, (0..10).map(|i| star(if i == 2 { 6.0 } else { 1.0 }, i, i / 5)).collect(), dt);
+            assert_eq!((stars.count, whole), (9, 1));
+            assert!(stars.rows[0].broken && !stars.rows[1].broken);
         }
     }
 }

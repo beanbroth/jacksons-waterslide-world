@@ -29,6 +29,8 @@ const BOOST: f32 = 40.0;
 // Half a booster pad's length and width, and a little grace across
 const PAD: [f32; 2] = [2.2, 1.8];
 const BOOST_REST: f32 = 0.6;
+// What a whole row of stars is worth, up to a booster's speed
+const SPUR: f32 = 7.0;
 // Across it
 const GRAVITY: f32 = 22.0;
 const STEER: f32 = 19.0;
@@ -356,6 +358,11 @@ impl Rider {
                 fx.say(Event::Boost, self.pos, 0.0, 0.0, 0.0);
             }
         }
+    }
+
+    // A little faster for a second or so. In the air it is felt from the landing on
+    pub fn spur(&mut self) {
+        self.speed = self.speed.max((self.speed + SPUR).min(BOOST));
     }
 
     pub(super) fn tell_forks(&mut self, course: &Course, spot: Spot, fx: &mut Fx) {
