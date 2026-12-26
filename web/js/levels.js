@@ -5,7 +5,7 @@ import { pop, race } from './flow.js';
 import { icon } from './icons.js';
 import { save } from './save.js';
 import { cover } from './wipe.js';
-import { ROUND, worldOf } from './worlds.js';
+import { ROUND, drops, worldOf } from './worlds.js';
 
 // More cards than this are never made: the oldest levels drop off
 const MOST = 100;
@@ -24,9 +24,9 @@ function card(level, open) {
     play('click');
     cover(() => race(level));
   },
-    el('span', 'scene', picture, el('b', 'world', String(level)), open ? null : icon('lock'), place ? el('span', `medal p${place}`, PLACES[place]) : null),
+    el('span', 'scene', picture, el('b', 'world', String(level)), drops(level) ? el('span', 'drop', 'BIG DROP') : null, open ? null : icon('lock'), place ? el('span', `medal p${place}`, PLACES[place]) : null),
     el('span', 'where', name));
-  root.setAttribute('aria-label', `Level ${level}, ${name}${open ? '' : ', locked'}`);
+  root.setAttribute('aria-label', `Level ${level}, ${name}${drops(level) ? ', ends in a big drop' : ''}${open ? '' : ', locked'}`);
   if (next) {
     root.dataset.main = '';
     root.firstChild.append(el('span', 'flag', 'NEXT'));
