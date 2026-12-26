@@ -2,6 +2,7 @@ use super::flight::{Flight, SPEED};
 use super::loops::{LONG, RUN_IN, RUN_OUT};
 use super::rim::{Arc, Leap, edge};
 use super::stacks::{Cast, Shape, stack};
+use super::bounce::{Bounce, THROWN, TOUCHDOWN};
 use super::{Course, Flavor, Lane, Loop, PropKind, PropSpot, Spot, StarSpot};
 use crate::core::{Rng, mix, ramp, wave};
 use glam::Vec3;
@@ -49,6 +50,9 @@ const WINGS_COST: f32 = 0.6;
 const ROUND_STARS: usize = 16;
 const ROUND_IN: f32 = 9.0;
 const LOOP_BOOST: f32 = 46.0;
+// Stars on the way up from a giant trampoline, and the shares of it where the first and the last hang
+const UP_STARS: usize = 9;
+const UP_FROM: [f32; 2] = [0.14, 0.9];
 // Metres that a prop has to keep clear of a star, and in front of it
 const BESIDE: f32 = 1.2;
 const HIDING: f32 = 6.0;
@@ -67,6 +71,7 @@ pub fn fill(course: &mut Course, rng: Rng) {
         boosts: Vec::new(),
         leaps: Vec::new(),
         loops: &course.loops,
+        bounce: course.bounce,
     };
     for lane in 0..scatter.lanes.len() {
         scatter.flight(lane);
@@ -98,9 +103,10 @@ fn wings(course: &Course) -> Option<u32> {
     if course.level % WINGS_EVERY != 1 {
         return None;
     }
-    // A loop is best seen from the slide, so near the middle its stars come first
+    // A loop and a trampoline are best without wings, so near the middle their stars come first
     let ends = course.loops.iter().map(|l| course.distance(Spot { lane: l.lane, s: l.to(), x: 0.0 }) / course.length);
-    let by = ends.filter(|at| *at < WINGS_LATEST).fold(WINGS_BY, f32::max);
+    let over = course.bounce.map(|b| course.lanes[b.lane + 1].start / course.length);
+    let by = ends.chain(over).filter(|at| *at < WINGS_LATEST).fold(WINGS_BY, f32::max);
     // Riders see one branch of a fork, so its stars count for less
     let worth = |at: f32| 1.0 / course.lanes.iter().filter(|l| at >= l.start && at < l.start + l.len() * l.scale).count().max(1) as f32;
     let seen: f32 = course.stars.iter().map(|s| course.distance(s.spot)).filter(|at| *at < course.length * by).map(worth).sum();
@@ -117,6 +123,7 @@ struct Scatter<'a> {
     boosts: Vec<Spot>,
     leaps: Vec<Leap>,
     loops: &'a [Loop],
+    bounce: Option<Bounce>,
 }
 
 // Radians a metre, right positive
@@ -269,6 +276,9 @@ impl Scatter<'_> {
         if !l.jump {
             return;
         }
+        if let Some(bounce) = self.bounce.filter(|b| b.lane == lane) {
+            return self.thrown(&bounce);
+        }
         let lip = l.frame(l.len());
         let next = l.exits.first().map(|e| e.lane);
         let flight = if next.is_some() { Flight::off(l) } else { Flight::off(l).thrown() };
@@ -299,6 +309,17 @@ impl Scatter<'_> {
         if let Some(lane) = next {
             let shape = if self.rng.chance(0.6) { Shape::Pins } else { Shape::Pyramid };
             stack(&mut self.props, &self.lanes[lane], Spot { lane, s: 21.0, x: 0.0 }, side, shape, &self.cast, &mut self.rng);
+        }
+    }
+
+    // Stars all the way up from the trampoline to the next lane
+    fn thrown(&mut self, bounce: &Bounce) {
+        let (lane, row) = (bounce.lane + 1, self.row());
+        let way = bounce.throw(&self.lanes[lane], bounce.middle + bounce.ahead * (THROWN + 1.0), 0.0);
+        for i in 0..UP_STARS {
+            let pos = way.at(mix(UP_FROM[0], UP_FROM[1], i as f32 / (UP_STARS - 1) as f32));
+            let left = (way.to - pos).dot(bounce.ahead);
+            self.stars.push(StarSpot { pos, up: Vec3::Y, spot: Spot { lane, s: TOUCHDOWN - left, x: 0.0 }, row });
         }
     }
 

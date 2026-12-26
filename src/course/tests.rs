@@ -190,6 +190,9 @@ fn riders_land_on_the_next_lane() {
                 assert!(pos.distance(course.pool) < 1.0, "level {level} misses its pool by {}", pos.distance(course.pool));
                 continue;
             };
+            if course.bounce_after(n).is_some() {
+                continue;
+            }
             let next = &course.lanes[exit.lane];
             let gap = (next.frames[0].pos - lip.pos).with_y(0.0).length();
             assert!((25.0..=45.0).contains(&gap) && next.frames[0].pos.y < lip.pos.y - 0.5, "level {level} gap {gap}");

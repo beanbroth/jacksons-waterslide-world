@@ -19,6 +19,12 @@ pub fn drop(lip: f32, gap: f32, landing: f32) -> f32 {
     RIDE * landing.cos() + TOUCHDOWN * landing.sin() - height
 }
 
+// Where a curve is that leaves `from` along `out` and comes in to `to` along `into`, `k` from 0 to 1 of the way
+pub fn glide(from: Vec3, out: Vec3, to: Vec3, into: Vec3, k: f32) -> Vec3 {
+    let (k2, k3) = (k * k, k * k * k);
+    from * (2.0 * k3 - 3.0 * k2 + 1.0) + out * (k3 - 2.0 * k2 + k) + to * (3.0 * k2 - 2.0 * k3) + into * (k3 - k2)
+}
+
 #[derive(Clone, Copy)]
 pub struct Flight {
     from: Vec3,

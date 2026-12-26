@@ -1,7 +1,7 @@
 use super::BALL;
 use crate::core::ramp;
 use crate::course::Course;
-use crate::course::flight::{GRAVITY, LEAST_RISE, POP};
+use crate::course::flight::{GRAVITY, LEAST_RISE, POP, glide};
 use glam::{Quat, Vec3, Vec3Swizzles};
 use std::f32::consts::TAU;
 
@@ -39,6 +39,8 @@ pub struct Flight {
     low: f32,
     high: f32,
     flip: Vec3,
+    // The way it faces from start to end, for one that goes hardly anywhere
+    pub facing: Option<Vec3>,
     // Course distance at both ends
     pub leave: f32,
     pub land: f32,
@@ -51,7 +53,6 @@ struct Plan {
     arrive: Vec3,
     length: f32,
     rise: f32,
-    gravity: f32,
     s: f32,
     x: f32,
     safe: f32,
@@ -71,22 +72,31 @@ impl Flight {
             None => Self::to_pool(course, pos, vel),
         };
         let land = next.map_or(course.length, |e| course.lanes[e.lane].start + plan.s * course.lanes[e.lane].scale);
+        let room = [-plan.safe - plan.x, plan.safe - plan.x];
+        let way = Self::arc(pos, flat(vel) + Vec3::Y * plan.rise, plan.to, plan.arrive, plan.length, room, twist);
+        Self { lane: next.map(|e| e.lane), side_speed: side, leave, land, ..way }
+    }
+
+    // A way through the air that is all planned: it starts at `launch` metres a second and after `length` seconds comes in to
+    // `to`, or to as many metres right of it as `room` allows, at the level speed `arrive`
+    pub fn arc(from: Vec3, launch: Vec3, to: Vec3, arrive: Vec3, length: f32, room: [f32; 2], twist: f32) -> Self {
         Self {
-            lane: next.map(|e| e.lane),
-            to: plan.to,
+            lane: None,
+            to,
             time: 0.0,
-            length: plan.length,
+            length,
             side: 0.0,
-            side_speed: side,
-            from: pos,
-            launch: flat(vel) + Vec3::Y * plan.rise,
-            arrive: plan.arrive,
-            gravity: plan.gravity,
-            low: -plan.safe - plan.x,
-            high: plan.safe - plan.x,
+            side_speed: 0.0,
+            from,
+            launch,
+            arrive,
+            gravity: 2.0 * (from.y + launch.y * length - to.y) / (length * length),
+            low: room[0],
+            high: room[1],
             flip: Vec3::new(1.0, 0.0, twist * 1.2).normalize(),
-            leave,
-            land,
+            facing: None,
+            leave: 0.0,
+            land: 0.0,
             hint: 0.0,
         }
     }
@@ -96,7 +106,7 @@ impl Flight {
         let next = &course.lanes[lane];
         let speed = vel.xz().length().max(8.0);
         let rise = (vel.y + POP).max(LEAST_RISE);
-        let mut best = Plan { to: pos, arrive: vel, length: HANG, rise, gravity: GRAVITY, s: 0.0, x: 0.0, safe: 1.0 };
+        let mut best = Plan { to: pos, arrive: vel, length: HANG, rise, s: 0.0, x: 0.0, safe: 1.0 };
         // Riders come in over the rim of the next lane, never through its side
         let start = next.frame(0.0);
         let rim = start.pos.y + start.profile(start.half_width()).0 + BALL;
@@ -124,7 +134,6 @@ impl Flight {
                         arrive: flat(f.tangent).normalize_or(Vec3::NEG_Z) * (2.0 * pace - speed).clamp(pace * 0.7, pace * 1.3),
                         length,
                         rise: lift,
-                        gravity: held,
                         s: s as f32,
                         x,
                         safe,
@@ -144,7 +153,7 @@ impl Flight {
         let gap = flat(to - pos);
         let pace = gap.length() / length;
         let arrive = gap.normalize_or(Vec3::NEG_Z) * (2.0 * pace - vel.xz().length()).clamp(pace * 0.5, pace * 1.3);
-        Plan { to, arrive, length, rise, gravity: GRAVITY, s: 0.0, x: 0.0, safe: POOL_SPREAD }
+        Plan { to, arrive, length, rise, s: 0.0, x: 0.0, safe: POOL_SPREAD }
     }
 
     // `pull` is metres to move across this step for a finger. Returns the new middle of the body
@@ -164,17 +173,16 @@ impl Flight {
     fn middle(&self) -> Vec3 {
         let t = self.time;
         let k = (t / self.length).min(1.0);
-        let (k2, k3) = (k * k, k * k * k);
-        let mut at = flat(self.from) * (2.0 * k3 - 3.0 * k2 + 1.0)
-            + flat(self.launch) * self.length * (k3 - 2.0 * k2 + k)
-            + flat(self.to) * (3.0 * k2 - 2.0 * k3)
-            + self.arrive * self.length * (k3 - k2);
+        let mut at = glide(flat(self.from), flat(self.launch) * self.length, flat(self.to), self.arrive * self.length, k);
         at += self.arrive * (t - self.length).max(0.0);
         at.y = self.from.y + self.launch.y * t - 0.5 * self.gravity * t * t;
         at
     }
 
     pub fn heading(&self) -> Vec3 {
+        if let Some(facing) = self.facing {
+            return facing;
+        }
         let k = (self.time / self.length).min(1.0);
         let pace = (self.to - self.from) / self.length;
         let v = flat(pace) * (6.0 * k - 6.0 * k * k) + flat(self.launch) * (3.0 * k * k - 4.0 * k + 1.0) + self.arrive * (3.0 * k * k - 2.0 * k);

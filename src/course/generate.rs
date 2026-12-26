@@ -1,3 +1,4 @@
+use super::bounce::{self, Bounce};
 use super::flight::{self, Flight};
 use super::fork;
 use super::loops::{LONG, Loop, RUN_OUT, VIEW_HALF};
@@ -28,6 +29,10 @@ const TWINS: u32 = 7;
 const TWIN: f32 = 0.4;
 const LOOP_ROOM: f32 = 92.0;
 const BETWEEN: f32 = 16.0;
+// This level has the first giant trampoline, and then this share of them
+const FIRST_BOUNCE: u32 = 2;
+const BOUNCES: f32 = 0.35;
+const BOUNCE_SEED: u64 = 340 << 16;
 // Least metres of other moves a level with loops has
 const LEAST_MOVES: f32 = 250.0;
 const SHORTEST: f32 = 1400.0;
@@ -101,6 +106,8 @@ struct Level {
     moves: f32,
     spiral: bool,
     loops: usize,
+    // The jump that has a giant trampoline under it
+    bounce: Option<usize>,
 }
 
 impl Level {
@@ -133,7 +140,9 @@ impl Level {
         let room = |loops: usize| moves - loop_room(loops) > LEAST_MOVES;
         let loops = if !wanted { 0 } else if twins && room(2) { 2 } else { room(1) as usize };
         let moves = moves - loop_room(loops);
-        Self { jumps, forks, moves, spiral: moves > 480.0 && rng.chance(0.65), loops }
+        let mut own = Rng::new(level as u64 ^ BOUNCE_SEED);
+        let bounce = (level == FIRST_BOUNCE || level > FIRST_BOUNCE && own.chance(BOUNCES)).then(|| own.below(jumps));
+        Self { jumps, forks, moves, spiral: moves > 480.0 && rng.chance(0.65), loops, bounce }
     }
 }
 
@@ -164,6 +173,7 @@ struct Layout {
     in_a_row: usize,
     // The lane and the frame each loop starts at
     loops: Vec<(usize, usize)>,
+    bounce: Option<Bounce>,
 }
 
 impl Layout {
@@ -184,6 +194,7 @@ impl Layout {
             looped: None,
             in_a_row: 0,
             loops: Vec::new(),
+            bounce: None,
         };
         let plan = Level::new(level, &mut layout.rng);
         layout.build(level, plan);
@@ -201,6 +212,7 @@ impl Layout {
         let after_jump = count - if plan.forks[0] > 0 { 3 } else { 2 };
         self.in_a_row = plan.loops;
         self.looped = (plan.loops > 0).then(|| if level == 1 { after_jump } else { 1 + self.rng.below(count - 1) });
+        let bounce = self.room_to_bounce(&plan, count);
 
         for (stretch, &fork) in plan.forks.iter().enumerate() {
             let mut draft = Draft::default();
@@ -236,10 +248,30 @@ impl Layout {
             self.trunk(&draft, !last);
             if !last {
                 let gap = self.rng.range(31.0, 41.0);
-                self.pen.pos += heading(self.pen.yaw) * gap - Vec3::Y * flight::drop(lip, gap, LANDING);
-                self.distance += gap;
+                if bounce == Some(stretch) {
+                    let side = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
+                    let mat = Bounce::new(self.lanes.len() - 1, self.pen.pos, heading(self.pen.yaw), side);
+                    self.pen.pos = mat.next();
+                    self.distance += Bounce::long();
+                    self.bounce = Some(mat);
+                } else {
+                    self.pen.pos += heading(self.pen.yaw) * gap - Vec3::Y * flight::drop(lip, gap, LANDING);
+                    self.distance += gap;
+                }
             }
         }
+    }
+
+    // The jump for the trampoline: the first from the one planned on that has no loop right before or after it and as few
+    // forks as can be. Never the last, which is too near the ground for it. `count` is of all parts
+    fn room_to_bounce(&self, plan: &Level, count: usize) -> Option<usize> {
+        let planned = plan.bounce?;
+        // The last part before each jump
+        let before = |jump: usize| jump + plan.forks[..=jump].iter().filter(|f| **f > 0).count();
+        let looped = self.looped.map(|at| count - 1 - at);
+        let clear = |jump: &usize| looped.is_none_or(|at| at != before(*jump) && at != before(*jump) + 1);
+        let forks = |jump: &usize| plan.forks[*jump..=*jump + 1].iter().filter(|f| **f > 0).count();
+        (0..plan.jumps - 1).map(|i| (planned + i) % (plan.jumps - 1)).filter(clear).min_by_key(forks)
     }
 
     fn open(&mut self, draft: &mut Draft, stretch: usize) {
@@ -338,6 +370,9 @@ impl Layout {
         for f in self.lanes.iter_mut().flat_map(|l| &mut l.frames) {
             f.pos.y += lift;
         }
+        if let Some(bounce) = &mut self.bounce {
+            bounce.middle.y += lift;
+        }
         let flight = Flight::off(&self.lanes[last]);
         flight.at(flight.time_down_to(0.0)).with_y(0.0)
     }
@@ -354,6 +389,11 @@ impl Layout {
             }
         }
         spaces.push(Space { pos: pool, half: POOL_REACH, at: self.distance + NEIGHBOUR });
+        if let Some(b) = &self.bounce {
+            let at = self.lanes[b.lane].start + self.lanes[b.lane].len() + Bounce::long() * 0.5;
+            spaces.push(Space { pos: b.middle, half: bounce::RIM, at });
+            spaces.extend(b.view().map(|pos| Space { pos, half: bounce::VIEW_HALF, at }));
+        }
         let loops = self.loops();
         for l in &loops {
             let at = self.lanes[l.lane].start + l.from + LONG as f32 * 0.5;
@@ -400,6 +440,7 @@ pub fn generate(level: u32) -> Course {
         boosts: Vec::new(),
         leaps: Vec::new(),
         loops,
+        bounce: layout.bounce,
     };
     stream::pour(&mut course);
     scatter::fill(&mut course, layout.rng);

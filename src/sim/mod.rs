@@ -1,3 +1,4 @@
+pub mod bounce;
 mod camera;
 mod crowd;
 mod fall;
@@ -14,6 +15,8 @@ mod fall_tests;
 mod rim_tests;
 #[cfg(test)]
 mod round_tests;
+#[cfg(test)]
+mod bounce_tests;
 #[cfg(test)]
 mod row_tests;
 #[cfg(test)]

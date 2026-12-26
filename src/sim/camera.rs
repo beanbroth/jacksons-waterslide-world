@@ -208,7 +208,7 @@ impl Camera {
                 (moved.project_onto_normalized(rider.along), f.pos + f.right * rider.spot.x * mix(FOLLOW, FOLLOW_NARROW, narrow) + f.up * over * RISE)
             }
             Mode::Soar => (moved.project_onto_normalized(rider.along), rider.pos),
-            Mode::Fly => (moved * Vec3::new(1.0, 0.7, 1.0), rider.pos),
+            Mode::Fly | Mode::Mat => (moved * Vec3::new(1.0, 0.7, 1.0), rider.pos),
             Mode::Pool => (moved * Vec3::new(1.0, 0.0, 1.0), Vec3::new(rider.pos.x, course.pool.y + 0.5, rider.pos.z)),
             Mode::Fall => (moved * Vec3::new(0.4, 0.9, 0.4), rider.pos),
             Mode::Floor => (Vec3::ZERO, rider.ground),
@@ -230,7 +230,7 @@ impl Camera {
                 let look = level(-offset).normalize_or(ahead).lerp(road, mix(GLANCE, GLANCE_NARROW, narrow)).normalize_or(ahead);
                 (offset, look + Vec3::Y * (slope * 0.8 - tall * HORIZON))
             }
-            Mode::Fly => {
+            Mode::Fly | Mode::Mat => {
                 let aside = rider.across * back * 0.28 * if rider.twist < 0.0 { -1.0 } else { 1.0 };
                 let offset = ahead * -back * mix(1.15, 1.0, narrow) + Vec3::Y * back * 0.55 + aside;
                 (offset, (Self::road(course, rider) - rider.pos) * mix(0.35, 0.1, narrow) - offset)

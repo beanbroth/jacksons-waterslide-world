@@ -46,6 +46,8 @@ pub enum Event {
     Row,
     // Coming up to a loop. a: how many of its row came before it
     Loop,
+    // On a giant trampoline. a: 0 and 1 as the first and second landing, 2 thrown up, b: strength 0 to 1, c: 1 for another rider
+    Bounce,
 }
 
 pub const EVENT_FLOATS: usize = 6;

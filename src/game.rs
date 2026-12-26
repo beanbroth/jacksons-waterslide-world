@@ -7,7 +7,7 @@ use crate::hud::Hud;
 use crate::intro::{Intro, SHOW, Take};
 use crate::props::{Smash, Stars};
 use crate::render::{Library, Meshes, Queue, View};
-use crate::sim::{round, CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
+use crate::sim::{bounce, round, CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World, home, light};
 use glam::{Affine3A, Vec3};
 use std::iter::once;
@@ -237,7 +237,7 @@ impl Game {
         self.puppet.size = self.shown().size;
         let view = match self.screen {
             Screen::Race => {
-                self.race(dt * round::pace(&self.course, &self.player));
+                self.race(dt * round::pace(&self.course, &self.player) * bounce::pace(&self.player));
                 self.camera.follow(&self.course, &self.player, aspect, self.clock, &self.fx.shake, real)
             }
             Screen::Intro => self.show(dt, real, aspect),
@@ -398,6 +398,7 @@ impl Game {
         let act = match p.mode {
             Mode::Slide => Act::Belly,
             Mode::Fly => Act::Fly,
+            Mode::Mat => Act::Flop,
             Mode::Rim => Act::Trick,
             Mode::Soar => Act::Soar,
             Mode::Pool => Act::Float,
@@ -416,7 +417,7 @@ impl Game {
         h.stars = self.stars.count as f32;
         h.place = self.crowd.place() as f32;
         h.racers = RACERS as f32;
-        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim | Mode::Fall) as u32 as f32;
+        h.airborne = matches!(self.player.mode, Mode::Fly | Mode::Rim | Mode::Fall | Mode::Mat) as u32 as f32;
         h.steer = self.player.steer;
         h.length = self.course.length;
         h.wings = earned;

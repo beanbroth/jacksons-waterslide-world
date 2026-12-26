@@ -516,6 +516,7 @@ impl Other {
         let r = &self.rider;
         let act = match r.mode {
             Mode::Fly => Act::Fly,
+            Mode::Mat => Act::Flop,
             Mode::Rim => Act::Trick,
             Mode::Fall | Mode::Floor => r.fall.act(),
             Mode::Pool if self.role != Role::Ring => Act::Float,

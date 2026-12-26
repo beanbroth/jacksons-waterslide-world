@@ -1,3 +1,4 @@
+pub mod bounce;
 pub mod flight;
 mod fork;
 mod frame;
@@ -16,6 +17,7 @@ mod stacks;
 mod stream;
 mod water;
 
+pub use bounce::Bounce;
 pub use frame::Frame;
 pub use furniture::Furniture;
 pub use hole::{Bump, BumpKind, Hole, Restaurant};
@@ -153,6 +155,7 @@ pub struct Course {
     pub boosts: Vec<Spot>,
     pub leaps: Vec<Leap>,
     pub loops: Vec<Loop>,
+    pub bounce: Option<Bounce>,
 }
 
 pub enum Step {

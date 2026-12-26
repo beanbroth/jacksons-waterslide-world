@@ -1,3 +1,4 @@
+use super::bounce::Press;
 use super::fall::Fall;
 use super::rim::Rim;
 use super::soar::Soar;
@@ -85,6 +86,8 @@ pub enum Mode {
     Fall,
     // On the ground at the bottom of it
     Floor,
+    // Down in the giant trampoline
+    Mat,
 }
 
 impl Mode {
@@ -128,6 +131,7 @@ pub struct Rider {
     pub flight: Option<Flight>,
     pub rim: Option<Rim>,
     pub fall: Fall,
+    pub press: Press,
     pub wings: Option<Soar>,
     pub(super) rim_rest: f32,
     lift: f32,
@@ -196,6 +200,7 @@ impl Rider {
             flight: None,
             rim: None,
             fall: Fall::default(),
+            press: Press::default(),
             wings: None,
             rim_rest: 0.0,
             lift: 0.0,
@@ -233,6 +238,7 @@ impl Rider {
             Mode::Fall => self.plunge(course, input.axis, pulled, dt, fx),
             Mode::Floor => self.groan(course, dt),
             Mode::Soar => self.soaring(course, input.axis, pulled, dt, fx),
+            Mode::Mat => self.stretch(course, input.axis, pulled, dt, fx),
         }
         self.steer = self.lean.step((input.axis + pulled / dt / STEER).clamp(-1.0, 1.0), LEAN, dt);
         if self.mode == Mode::Floor {
@@ -348,7 +354,10 @@ impl Rider {
     // Off the end of a lane. `sway` is its speed across and `vel` the rest of it
     pub(super) fn take_off(&mut self, course: &Course, end: usize, vel: Vec3, sway: f32, fx: &mut Fx) {
         let twist = (self.steer + sway / STEER + self.twist).clamp(-1.0, 1.0);
-        self.flight = Some(Flight::launch(course, end, self.spot.x, self.pos, vel, sway * 0.5, twist));
+        self.flight = Some(match course.bounce_after(end) {
+            Some(bounce) => self.to_mat(course, bounce, vel, sway * 0.5, twist),
+            None => Flight::launch(course, end, self.spot.x, self.pos, vel, sway * 0.5, twist),
+        });
         self.mode = Mode::Fly;
         // The flight starts from where the seam left the body
         self.seam = SpringVec3::default();
@@ -428,6 +437,9 @@ impl Rider {
         self.drift = flight.side_speed;
         let Some(lane) = flight.lane else {
             self.flight = Some(flight);
+            if let Some(bounce) = course.bounce_after(self.spot.lane) {
+                return self.over_mat(course, bounce, fx);
+            }
             self.ground = Vec3::new(self.pos.x, course.pool.y, self.pos.z);
             self.up = Vec3::Y;
             if self.pos.y < course.pool.y + BALL || flight.time > flight.length + LOST {
