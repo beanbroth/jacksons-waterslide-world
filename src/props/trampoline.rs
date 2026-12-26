@@ -1,8 +1,8 @@
 use super::Smash;
 use super::bodies::{Bodies, Body, GRAVITY, fall};
 use super::toys::{TOYS, tints};
-use crate::core::color::{STAR_GOLD, STEEL, WHITE};
-use crate::core::{Rgb, Rng, Spring, Tune};
+use crate::core::color::{SLIDE_RED, STAR_GOLD, STEEL, WHITE};
+use crate::core::{Rgb, Rng, Spring, Tune, mix, ramp};
 use crate::course::bounce::{Bounce, MAT, RIM};
 use crate::course::{Course, PropKind, bouncers};
 use crate::fx::Fx;
@@ -37,8 +37,8 @@ const TOY_SIZE: (f32, f32) = (1.3, 2.1);
 // Speed the cloth gives a toy at least, more the more it bounces, and the most
 const HOP: (f32, f32) = (7.0, 14.0);
 const FLUNG: f32 = 19.0;
-// Metres from the middle where toys turn back, and how fast
-const CORRAL: f32 = 12.0;
+// Metres from the middle where toys turn back to leave the player in view, and how fast
+const CORRAL: (f32, f32) = (7.0, 12.0);
 const BACK: f32 = 6.0;
 // How hard a slope of the cloth sends them downhill
 const DOWNHILL: f32 = 3.0;
@@ -50,6 +50,9 @@ const TOSS_SECONDS: (f32, f32) = (1.9, 2.5);
 // Metres round a rider's middle that push toys away, and how fast
 const RIDER: f32 = 0.7;
 const SHOVE: f32 = 6.0;
+// The arrow over the player: metres up, and metres from the middle where it is full size and gone
+const ARROW: f32 = 2.1;
+const ARROW_SHOWS: (f32, f32) = (22.0, 30.0);
 
 #[derive(Clone, Copy)]
 struct Dent {
@@ -74,6 +77,7 @@ const STILL: Ripple = Ripple { at: Vec2::ZERO, age: LASTS, high: 0.0 };
 pub struct Trampoline {
     pad: MeshId,
     hoop: MeshId,
+    arrow: MeshId,
     // By PropKind
     toys: Vec<Model>,
     bounce: Option<Bounce>,
@@ -83,6 +87,8 @@ pub struct Trampoline {
     bodies: Bodies,
     mat: Mat,
     near: bool,
+    // Where the player is over it
+    player: Option<Vec3>,
 }
 
 // The cloth, its rings, and the two colours of the pads round it
@@ -118,12 +124,14 @@ fn pad(b: &mut Builder) {
 
 impl Trampoline {
     pub fn new(meshes: &mut Meshes, library: &Library) -> Self {
-        let (mut cushion, mut hoop) = (Builder::new(), Builder::new());
+        let (mut cushion, mut hoop, mut arrow) = (Builder::new(), Builder::new(), Builder::new());
         pad(&mut cushion);
         hoop.move_to(0.0, -PAD_HIGH, 0.0).paint(Paint::A.gloss(0.7)).torus(RIM - 1.0, 0.38, 48, 6);
+        arrow.paint(Paint::A.glow(0.7)).lathe(&[(0.0, 0.0), (0.95, 1.4), (0.8, 1.6), (0.0, 1.6)], 12);
         Self {
             pad: meshes.add(cushion.done()),
             hoop: meshes.add(hoop.done()),
+            arrow: meshes.add(arrow.done()),
             toys: TOYS.iter().filter_map(|t| t.models.first()).map(|m| library.get(m)).collect(),
             bounce: None,
             level: 1,
@@ -139,11 +147,12 @@ impl Trampoline {
                 paints: [WHITE; 3],
             },
             near: false,
+            player: None,
         }
     }
 
     pub fn reset(&mut self, course: &Course) {
-        (self.bounce, self.level, self.near) = (course.bounce, course.level, false);
+        (self.bounce, self.level, self.near, self.player) = (course.bounce, course.level, false, None);
         (self.dents, self.ripples) = ([FLAT; DENTS], [STILL; RINGS]);
         self.bodies.live.clear();
         let Some(b) = &self.bounce else { return };
@@ -152,7 +161,7 @@ impl Trampoline {
         let mut rng = Rng::new(course.level as u64 + 9000);
         for i in 0..TOYS_ON_IT {
             let kind = bouncers(course.level)[i % 3];
-            let at = Vec2::from_angle(i as f32 * 2.4) * (CORRAL * ((i as f32 + 0.5) / TOYS_ON_IT as f32).sqrt());
+            let at = Vec2::from_angle(i as f32 * 2.4) * mix(CORRAL.0, CORRAL.1, (i as f32 + 0.5) / TOYS_ON_IT as f32);
             let body = self.toy(kind, i, b.middle + Vec3::new(at.x, rng.range(1.0, 5.0), at.y), rng.ball(), &mut rng);
             self.bodies.add(body);
         }
@@ -184,6 +193,7 @@ impl Trampoline {
         if !self.near || dt <= 0.0 {
             return;
         }
+        self.player = matches!(player.mode, Mode::Fly | Mode::Mat).then_some(player.pos);
         let gone = self.dents.iter().any(|d| d.by == Some(0)) && player.mode != Mode::Mat;
         for dent in &mut self.dents {
             dent.by = dent.by.filter(|i| riders.clone().nth(*i).is_some_and(|r| r.mode == Mode::Mat));
@@ -299,6 +309,10 @@ impl Trampoline {
             queue.push(self.pad, turn, color, color);
         }
         queue.push(self.hoop, Affine3A::from_translation(bounce.middle), STEEL, STEEL);
+        let size = self.player.map_or(0.0, |pos| ramp(ARROW_SHOWS.1, ARROW_SHOWS.0, bounce.off(pos).length()));
+        if let Some(pos) = self.player.filter(|_| size > 0.0) {
+            queue.push(self.arrow, Affine3A::from_scale_rotation_translation(Vec3::splat(size), Quat::IDENTITY, pos + Vec3::Y * ARROW), SLIDE_RED, SLIDE_RED);
+        }
         for body in &self.bodies.live {
             queue.push(body.mesh, Affine3A::from_scale_rotation_translation(Vec3::splat(body.size()), body.turn, body.pos), body.tints[0], body.tints[1]);
         }
@@ -315,10 +329,10 @@ fn hop(body: &mut Body, mat: &Mat, before: &Mat, frame: f32, dt: f32) {
     fall(body, dt);
     let at = Vec2::new(body.pos.x - mat.middle.x, body.pos.z - mat.middle.z);
     let out = at.length();
-    if out > CORRAL {
-        let in_ = -at / out;
-        let slow = (BACK - Vec2::new(body.vel.x, body.vel.z).dot(in_)).max(0.0);
-        body.vel += Vec3::new(in_.x, 0.0, in_.y) * slow * (dt * 8.0).min(1.0);
+    if !(CORRAL.0..CORRAL.1).contains(&out) {
+        let way = at / out.max(0.1) * if out < CORRAL.0 { 1.0 } else { -1.0 };
+        let slow = (BACK - Vec2::new(body.vel.x, body.vel.z).dot(way)).max(0.0);
+        body.vel += Vec3::new(way.x, 0.0, way.y) * slow * (dt * 8.0).min(1.0);
     }
     let high = mat.high(at);
     let floor = mat.middle.y + high + body.radius();

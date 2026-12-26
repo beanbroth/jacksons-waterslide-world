@@ -21,7 +21,7 @@ const GROAN_WAIT: f32 = 4.2;
 // Seconds the autopilot lets the wings button be seen before it presses it
 const BUTTON_SEEN: f32 = 1.2;
 // Metres before and after the start of a loop or a trampoline where the wings are held back, and how full they show meanwhile
-const FLIGHT: f32 = 320.0;
+const FLIGHT: f32 = 420.0;
 const LOOPED: f32 = 100.0;
 const ALMOST: f32 = 0.95;
 const TURN: Tune = Tune::new(1.4, 0.6);
