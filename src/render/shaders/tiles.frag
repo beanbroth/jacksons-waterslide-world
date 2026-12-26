@@ -143,12 +143,17 @@ float grit(vec2 uv) {
     return tone + dot_here * (step(0.8, grit.y) * 0.16 - step(grit.y, 0.24) * 0.17);
 }
 
-// Moulded plastic that people slide on: fine grain, scuffs that run down it and a seam along both edges
-float scuffs(vec2 uv) {
-    float tone = 0.5 + 0.05 * lumps(uv, ivec2(128)) + 0.045 * lumps(uv, ivec2(61)) + 0.04 * lumps(uv, ivec2(5, 3));
-    float scratch = smoothstep(0.72, 0.95, lumps(uv + vec2(0.01 * lumps(uv, ivec2(4)), 0.0), ivec2(46, 3)));
-    tone += 0.07 * scratch * (0.5 + 0.5 * lumps(uv + 0.3, ivec2(7)));
-    float off = min(uv.x, 1.0 - uv.x);
+// Moulded plastic that people slide on: rows of low dots for grip, a few scuffs that run down it and a seam along both
+// edges
+float moulded(vec2 uv) {
+    vec2 p = uv * vec2(8.0);
+    p.y += 0.5 * mod(floor(p.x), 2.0);
+    p = fract(p) - 0.5;
+    float r = length(p), off = min(uv.x, 1.0 - uv.x);
+    float tone = 0.5 + 0.016 * lumps(uv, ivec2(128)) + 0.022 * lumps(uv, ivec2(5, 3));
+    tone += 0.075 * bevel(r - 0.17, p / max(r, 0.001), 0.07) * step(0.04, off);
+    float scratch = smoothstep(0.8, 0.97, lumps(uv + vec2(0.01 * lumps(uv, ivec2(4)), 0.0), ivec2(46, 3)));
+    tone += 0.045 * scratch * (0.5 + 0.5 * lumps(uv + 0.3, ivec2(7)));
     return tone - 0.09 * (1.0 - smoothstep(0.004, 0.012, off)) + 0.05 * (smoothstep(0.006, 0.012, off) - smoothstep(0.012, 0.024, off));
 }
 
@@ -163,6 +168,6 @@ void main() {
         : uTile == 6 ? leaves(uv)
         : uTile == 7 ? tread(uv)
         : uTile == 8 ? grit(uv)
-        : scuffs(uv);
+        : moulded(uv);
     color = vec4(tone, 0.0, 0.0, 1.0);
 }
