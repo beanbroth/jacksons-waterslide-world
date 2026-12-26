@@ -1,5 +1,7 @@
 mod bake;
 mod cull;
+#[cfg(test)]
+pub mod fights;
 mod foam;
 mod gl;
 mod hills;

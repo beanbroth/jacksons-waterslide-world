@@ -23,7 +23,7 @@ pub const DEEP: f32 = 4.0;
 // A lit window with a frame, `x` to the middle of its foot
 fn window(b: &mut Kit, x: f32, foot: f32, size: Vec2, panes: usize, frame: Paint) {
     b.paint(GLASS);
-    slab(b, HERE, [x, foot + size.y * 0.5, 0.02], [size.x, size.y, 0.06]);
+    slab(b, HERE, [x, foot + size.y * 0.5, 0.04], [size.x, size.y, 0.08]);
     b.paint(frame);
     for y in [foot, foot + size.y] {
         slab(b, HERE, [x, y, 0.06], [size.x + 0.2, 0.16, 0.16]);
@@ -36,11 +36,11 @@ fn window(b: &mut Kit, x: f32, foot: f32, size: Vec2, panes: usize, frame: Paint
 fn doors(b: &mut Kit, frame: Paint, handle: Paint) {
     for side in [-1.0, 1.0] {
         b.paint(frame);
-        slab(b, HERE, [side * 0.62, 1.35, 0.06], [1.2, 2.7, 0.12]);
+        slab(b, HERE, [side * 0.62, 1.35, 0.1], [1.2, 2.7, 0.2]);
         b.paint(GLASS);
-        slab(b, HERE, [side * 0.62, 1.45, 0.09], [0.9, 2.2, 0.12]);
+        slab(b, HERE, [side * 0.62, 1.45, 0.12], [0.9, 2.2, 0.22]);
         b.paint(handle);
-        rod(b, HERE, [side * 0.2, 1.0, 0.24], [side * 0.2, 1.7, 0.24], (0.05, 0.05), 6);
+        rod(b, HERE, [side * 0.2, 1.0, 0.3], [side * 0.2, 1.7, 0.3], (0.05, 0.05), 6);
     }
 }
 
@@ -180,7 +180,7 @@ pub fn joes(b: &mut Kit) {
     }
     b.paint(DARK);
     for x in [-half, -1.6, 1.6, half] {
-        slab(b, HERE, [x, 2.3, 0.1], [0.36, 4.6, 0.36]);
+        slab(b, HERE, [x, 2.32, 0.1], [0.36, 4.64, 0.36]);
     }
     for x in [-3.55, 3.55] {
         window(b, x, 1.1, Vec2::new(2.9, 1.7), 3, RED);
