@@ -5,6 +5,12 @@ import { SKINS, hex } from './swatches.js';
 // Someone of the player's own, next to the ready-made people of src/character/wardrobe/cast.rs
 export const OWN = 'MY OWN';
 
+// How they looked at first, as [worn, paints, skin]. Whoever still looks so gets the new look
+const WAS = {
+  JACKSON: '[[1,16,0,21,1,2,0,0],{"4:1":[2381528,16765486],"5:2":[15214650,16777215]},16768156]',
+  MALCOLM: '[[19,19,0,22,16,2,0,0],{"5:2":[4175178,16777215]},7226151]',
+};
+
 let people = [], catalog = [];
 
 const key = (slot, item) => `${slot}:${item}`;
@@ -14,7 +20,8 @@ export function gather(items) {
   catalog = items;
   people = JSON.parse(app.cast());
   // A new player has nothing on yet
-  if (!save.worn || save.who !== OWN && place(save.who) < 0) become(save.who);
+  const old = JSON.stringify([save.worn, save.paints, save.skin]) === WAS[save.who];
+  if (!save.worn || old || save.who !== OWN && place(save.who) < 0) become(save.who);
   app.be(place(save.who) < 0 ? people.length : place(save.who));
 }
 
