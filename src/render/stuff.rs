@@ -55,6 +55,8 @@ impl Stuff {
             if brown && model.starts_with("tower_") { Self::Wood } else { Self::Concrete }
         } else if is(STEELWORK) {
             Self::Steel
+        } else if brown && model.starts_with("stage_") && !model.contains("tree") {
+            Self::Brick
         } else if model.contains("tree") || model.contains("pine") || ["wreath", "prop_leaves", "prop_leaf"].contains(&model) {
             if brown && !model.starts_with("prop") { Self::Wood } else if tinted || g > r && g > b || model.starts_with("prop") { Self::Leaf } else { Self::Smooth }
         } else if brown || is(WOODEN) && !tinted && r > b + 60 && g > b {

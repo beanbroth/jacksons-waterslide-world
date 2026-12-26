@@ -31,6 +31,9 @@ A script can set `slot`, `gloss`, `glow` and `facade` on its materials as custom
 
 3. Run the tool and look at the sheet it draws in `shots/`. Textures become flat colours, one a face.
 4. A new set goes in `PACKS` in `web/js/models.js`.
+5. What a part is made of (brick, wood, plastic with studs on top and so on) follows from its name, colour and `facade`: see
+   `Stuff::of` in `src/render/stuff.rs`. A model that comes out in the wrong one goes in a list there. The textures are
+   drawn at start-up by `src/render/shaders/tiles.frag`, so there is nothing to download.
 
 **Budget**: all packs together stay under 900 KB. A model that repeats has under 800 triangles, a landmark under 3,000. The
 renderer makes its own rough copy for far off.
