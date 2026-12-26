@@ -28,7 +28,6 @@ Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creati
 | Elk (Santa's reindeer) | Google Data Arts Team | https://poly.pizza/m/nIkXY821lD | CC BY 3.0 |
 | Snowman | Taiga Yonemoto | https://poly.pizza/m/562IGbxkrTC | CC BY 3.0 |
 | Candy cane | Poly by Google | https://poly.pizza/m/eybaJ6A5xPj | CC BY 3.0 |
-| Gingerbread man | Poly by Google | https://poly.pizza/m/cuIw8qvi-3T | CC BY 3.0 |
 | Snowy pine | Chris Lee | https://poly.pizza/m/3pWKPFASEn- | CC BY 3.0 |
 | Toy train | Poly by Google | https://poly.pizza/m/fm-ioGYuEhx | CC BY 3.0 |
 | Statue | Kelli Ray | https://poly.pizza/m/b3L5PKB4fsx | CC BY 3.0 |
