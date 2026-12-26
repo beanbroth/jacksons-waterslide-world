@@ -82,6 +82,84 @@ pub fn surfer(b: &mut Builder) {
     jay.stroke(b, &smooth(&[v(0.13, -0.2), v(-0.07, -0.42), v(-0.3, -0.24)]), 0.21);
 }
 
+// Stands `up` from the middle of the sheet. Returns the layer its face is on
+fn dino(b: &mut Builder, body: &Sheet, size: f32, up: f32) -> Sheet {
+    let p = |x: f32, y: f32| v(x * size, y * size + up);
+    let ball = |x: f32, y: f32, wide: f32, high: f32| round(x * size, y * size + up, (wide * size, high * size), 16);
+    b.paint(TRIM);
+    body.fan(b, &ball(-0.02, -0.12, 0.4, 0.33));
+    body.fan(b, &[p(-0.2, -0.4), p(-0.1, 0.08), p(-0.42, 0.0), p(-0.8, 0.16), p(-0.62, -0.2)]);
+    body.fan(b, &[p(-0.2, 0.1), p(0.34, 0.0), p(0.46, 0.4), p(0.08, 0.46)]);
+    body.fan(b, &ball(0.3, 0.42, 0.32, 0.23));
+    for x in [-0.2, 0.16] {
+        body.fan(b, &[p(x - 0.1, -0.61), p(x + 0.1, -0.61), p(x + 0.1, -0.35), p(x - 0.1, -0.35)]);
+    }
+    let front = body.over();
+    b.paint(tinted(0xf2ffc0));
+    front.fan(b, &ball(0.1, -0.15, 0.22, 0.24));
+    b.paint(PLAIN);
+    front.fan(b, &ball(0.3, 0.5, 0.08, 0.09));
+    b.paint(INK);
+    front.over().fan(b, &ball(0.32, 0.495, 0.042, 0.052));
+    front.stroke(b, &smooth(&[p(0.34, 0.31), p(0.44, 0.285), p(0.53, 0.34)]), 0.035 * size);
+    front
+}
+
+// A plain tee with a small dinosaur on a box
+pub fn boxed(b: &mut Builder) {
+    stack(b, &torso_ring(), -1.0, &[(CLOTH, THIN, 1.0)]);
+    collar(b, CLOTH.shade(FOLD), 0.03);
+    let chest = chest(THIN);
+    b.paint(tinted(0x2f78cf));
+    chest.boxy(b, 0.0, -0.4, 1.1, 0.44);
+    b.paint(tinted(0xd8ecff));
+    chest.over().boxy(b, 0.0, -0.23, 1.1, 0.1);
+    dino(b, &chest.over().over(), 0.76, 0.28);
+}
+
+// Each letter's strokes, between the corners and middles of a box two by two
+fn letter(c: char) -> &'static [[f32; 4]] {
+    const LEFT: [f32; 4] = [0.0, 0.0, 0.0, 2.0];
+    const RIGHT: [f32; 4] = [2.0, 0.0, 2.0, 2.0];
+    const TOP: [f32; 4] = [0.0, 2.0, 2.0, 2.0];
+    const MIDDLE: [f32; 4] = [0.0, 1.0, 2.0, 1.0];
+    const FOOT: [f32; 4] = [0.0, 0.0, 2.0, 0.0];
+    match c {
+        'E' => &[LEFT, TOP, MIDDLE, FOOT],
+        'P' => &[LEFT, TOP, MIDDLE, [2.0, 1.0, 2.0, 2.0]],
+        'C' => &[LEFT, TOP, FOOT],
+        'G' => &[LEFT, TOP, FOOT, [2.0, 0.0, 2.0, 1.0], [1.2, 1.0, 2.0, 1.0]],
+        'N' => &[LEFT, RIGHT, [0.0, 2.0, 2.0, 0.0]],
+        'U' => &[LEFT, RIGHT, FOOT],
+        'S' => &[TOP, MIDDLE, FOOT, [0.0, 1.0, 0.0, 2.0], [2.0, 0.0, 2.0, 1.0]],
+        _ => &[[1.0, 0.0, 1.0, 2.0]],
+    }
+}
+
+// Block capitals `wide` apart round the middle, with their feet at `y`
+fn word(b: &mut Builder, sheet: &Sheet, text: &str, y: f32, wide: f32, high: f32) {
+    let thick = wide * 0.31;
+    let cell = v(wide - thick * 1.9, high - thick) * 0.5;
+    let start = -0.5 * wide * text.len() as f32 + thick * 0.95;
+    for (i, c) in text.chars().enumerate() {
+        let corner = v(start + wide * i as f32, y + thick * 0.5);
+        for &[ax, ay, bx, by] in letter(c) {
+            let (from, to) = (v(ax, ay), v(bx, by));
+            // Square corners, but for slanted strokes
+            let past = if ax == bx || ay == by { (to - from).normalize() * thick * 0.5 } else { Vec2::ZERO };
+            sheet.bar(b, corner + from * cell - past, corner + to * cell + past, thick);
+        }
+    }
+}
+
+pub fn genius(b: &mut Builder) {
+    stack(b, &torso_ring(), -1.0, &[(CLOTH, THIN, 1.0)]);
+    collar(b, CLOTH.shade(FOLD), 0.03);
+    b.paint(TRIM);
+    word(b, &chest(THIN), "EPIC", 0.12, 0.43, 0.58);
+    word(b, &chest(THIN), "GENIUS", -0.5, 0.3, 0.5);
+}
+
 // A fat little dinosaur, with soft spikes down the back
 pub fn dinosaur(b: &mut Builder) {
     stack(b, &torso_ring(), -1.0, &[(CLOTH, THIN, 1.0)]);
@@ -91,23 +169,7 @@ pub fn dinosaur(b: &mut Builder) {
     for (x, y, turn) in [(-0.5, 0.0, 0.9f32), (-0.32, 0.22, 0.75), (-0.14, 0.42, 0.7), (0.06, 0.62, 0.45), (0.3, 0.72, 0.0)] {
         under.fan(b, &spun(vec![v(x - 0.11, y - 0.09), v(x + 0.11, y - 0.09), v(x, y + 0.13)], turn));
     }
-    let body = under.over();
-    b.paint(TRIM);
-    body.fan(b, &round(-0.02, -0.12, (0.4, 0.33), 18));
-    body.fan(b, &[v(-0.2, -0.4), v(-0.1, 0.08), v(-0.42, 0.0), v(-0.8, 0.16), v(-0.62, -0.2)]);
-    body.fan(b, &[v(-0.2, 0.1), v(0.34, 0.0), v(0.46, 0.4), v(0.08, 0.46)]);
-    body.fan(b, &round(0.3, 0.42, (0.32, 0.23), 16));
-    for x in [-0.2, 0.16] {
-        body.boxy(b, x, -0.48, 0.2, 0.26);
-    }
-    let front = body.over();
-    b.paint(tinted(0xf2ffc0));
-    front.fan(b, &round(0.1, -0.15, (0.22, 0.24), 14));
-    b.paint(PLAIN);
-    front.dot(b, 0.3, 0.5, (0.08, 0.09), 12);
-    b.paint(INK);
-    front.over().dot(b, 0.32, 0.495, (0.042, 0.052), 10);
-    front.stroke(b, &smooth(&[v(0.34, 0.31), v(0.44, 0.285), v(0.53, 0.34)]), 0.035);
+    let front = dino(b, &under.over(), 1.0, 0.0);
     b.paint(tinted(0xff9a8a));
     front.dot(b, 0.2, 0.36, (0.055, 0.045), 8);
     b.paint(TRIM.shade(FOLD));
