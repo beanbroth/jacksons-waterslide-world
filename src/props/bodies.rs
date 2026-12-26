@@ -5,7 +5,7 @@ use glam::{Quat, Vec3};
 
 pub const MOST: usize = 120;
 const LONGEST_STEP: f32 = 1.0 / 60.0;
-const GRAVITY: f32 = 20.0;
+pub const GRAVITY: f32 = 20.0;
 const FASTEST: f32 = 60.0;
 const FASTEST_SPIN: f32 = 25.0;
 // How quickly the slide's surface turns a body to roll with it
@@ -85,12 +85,13 @@ impl Bodies {
         }
     }
 
-    pub fn step(&mut self, course: &Course, dt: f32) {
+    // `travel` moves one of them on by some seconds
+    pub fn step(&mut self, dt: f32, travel: impl Fn(&mut Body, f32)) {
         let steps = (dt / LONGEST_STEP).ceil().max(1.0);
         let slice = dt / steps;
         for _ in 0..steps as usize {
             for body in &mut self.live {
-                travel(body, course, slice);
+                travel(body, slice);
             }
             self.knock();
         }
@@ -130,14 +131,18 @@ impl Bodies {
     }
 }
 
-fn travel(body: &mut Body, course: &Course, dt: f32) {
+pub fn fall(body: &mut Body, dt: f32) {
     body.vel.y -= GRAVITY * dt;
     body.vel *= (-body.feel.drag * dt).exp();
     body.vel = body.vel.clamp_length_max(FASTEST);
     body.spin = body.spin.clamp_length_max(FASTEST_SPIN);
     body.pos += body.vel * dt;
     body.turn = (Quat::from_scaled_axis(body.spin * dt) * body.turn).normalize();
+}
 
+// Down the slide
+pub fn travel(body: &mut Body, course: &Course, dt: f32) {
+    fall(body, dt);
     let (spot, height) = course.over(body.lane, body.pos, body.s);
     let lane = &course.lanes[body.lane];
     body.s = spot.s;
@@ -210,7 +215,7 @@ mod tests {
             assert_eq!(bodies.live.capacity(), MOST);
             let mut on_slide = 0;
             for frame in 0..(6.0 / dt) as usize {
-                bodies.step(&course, dt);
+                bodies.step(dt, |b, dt| travel(b, &course, dt));
                 for b in &bodies.live {
                     assert!(b.pos.is_finite() && b.turn.is_finite() && b.vel.length() <= FASTEST * 1.5);
                 }

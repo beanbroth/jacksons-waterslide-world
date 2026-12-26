@@ -5,12 +5,12 @@ use crate::course::bounce::{Bounce, MAT};
 use crate::course::{Course, Spot, generate::generate};
 use crate::fx::Fx;
 
-fn bouncy() -> impl Iterator<Item = (Course, Bounce)> {
+pub fn bouncy() -> impl Iterator<Item = (Course, Bounce)> {
     (1..=40).map(generate).filter_map(|c| c.bounce.map(|b| (c, b)))
 }
 
 // On to the ramp before the trampoline
-fn coming(course: &Course, bounce: &Bounce, x: f32, speed: f32) -> Rider {
+pub fn coming(course: &Course, bounce: &Bounce, x: f32, speed: f32) -> Rider {
     let mut rider = Rider::new(course, Spot { lane: bounce.lane, s: course.lanes[bounce.lane].len() - 34.0, x });
     (rider.player, rider.speed) = (true, speed);
     rider

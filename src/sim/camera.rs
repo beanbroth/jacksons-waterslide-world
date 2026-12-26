@@ -1,3 +1,4 @@
+use super::over::Over;
 use super::round::Round;
 use super::{Mode, Rider};
 use crate::core::{Spring, SpringVec3, Tune, mix, ramp, wave};
@@ -63,7 +64,7 @@ const RUSH: f32 = 0.012;
 // Share the view widens by at top speed
 const WIDEN: f32 = 0.12;
 const ROLL: f32 = 0.09;
-// How much more of the height it sees a metre away from beside a loop, on a wide screen and on a narrow one
+// How much more of the height it sees a metre away from beside a loop or a trampoline, on a wide screen and on a narrow one
 const ROUND: [f32; 2] = [0.05, 0.14];
 
 const ANCHOR: Tune = Tune::new(1.7, 1.0);
@@ -92,6 +93,7 @@ pub struct Camera {
     swoop: Spring,
     orbit: f32,
     round: Round,
+    over: Over,
     last: Vec3,
     was: Mode,
     fresh: bool,
@@ -110,6 +112,7 @@ impl Default for Camera {
             swoop: Spring::default(),
             orbit: 0.0,
             round: Round::default(),
+            over: Over::default(),
             last: Vec3::ZERO,
             was: Mode::Slide,
             fresh: true,
@@ -308,7 +311,9 @@ impl Camera {
 
         self.span = 2.0 * from.length() * tall * aspect.min(1.0);
         let focus = rider.pos + ahead * 10.0;
-        let (eye, look, tall, focus) = match self.round.follow(course, rider, narrow, shake.off, dt) {
+        // Both keep count of the rider, and no loop is near a trampoline
+        let sights = (self.round.follow(course, rider, narrow, shake.off, dt), self.over.follow(course, rider, narrow, shake.off, dt));
+        let (eye, look, tall, focus) = match sights.0.or(sights.1) {
             Some(sight) => {
                 let (eye, to) = (eye.lerp(sight.eye, sight.share), (sight.target - sight.eye).normalize_or(ahead));
                 (eye, look.lerp(to, sight.share), tall + mix(ROUND[0], ROUND[1], narrow) * sight.share, focus.lerp(sight.middle, sight.share))

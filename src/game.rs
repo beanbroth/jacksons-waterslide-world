@@ -5,7 +5,7 @@ use crate::events::Event;
 use crate::fx::{Fx, dizzy};
 use crate::hud::Hud;
 use crate::intro::{Intro, SHOW, Take};
-use crate::props::{Smash, Stars};
+use crate::props::{Smash, Stars, Trampoline};
 use crate::render::{Library, Meshes, Queue, View};
 use crate::sim::{bounce, round, CRUISE, Camera, Crowd, Input, Mode, RACERS, Rider, aim};
 use crate::world::{STAGE, Theme, World, home, light};
@@ -20,7 +20,7 @@ const FINISH_WAIT: f32 = 2.2;
 const GROAN_WAIT: f32 = 4.2;
 // Seconds the autopilot lets the wings button be seen before it presses it
 const BUTTON_SEEN: f32 = 1.2;
-// Metres before and after the start of a loop where the wings are held back, and how full they show meanwhile
+// Metres before and after the start of a loop or a trampoline where the wings are held back, and how full they show meanwhile
 const FLIGHT: f32 = 320.0;
 const LOOPED: f32 = 100.0;
 const ALMOST: f32 = 0.95;
@@ -80,6 +80,7 @@ pub struct Game {
     stars: Stars,
     furniture: Furniture,
     smash: Smash,
+    trampoline: Trampoline,
     pub world: World,
     library: Library,
     camera: Camera,
@@ -130,6 +131,7 @@ impl Game {
             stars: Stars::new(meshes),
             furniture: Furniture::new(meshes, &library),
             smash: Smash::new(&library),
+            trampoline: Trampoline::new(meshes, &library),
             world: World::new(meshes, &library),
             library,
             camera: Camera::default(),
@@ -158,6 +160,7 @@ impl Game {
         self.stars.reset(&self.course);
         self.furniture.reset(&self.course);
         self.smash.reset(&self.course);
+        self.trampoline.reset(&self.course);
         self.world.build(&self.course, &self.theme, &self.wardrobe, &self.library);
         self.fx.reset();
         self.fx.particles.floor = self.course.hole.as_ref().map_or(0.0, Hole::floor);
@@ -199,11 +202,13 @@ impl Game {
         }
     }
 
-    // Share of the stars the wings need. The last of it waits while a flight would take the rider into a loop
+    // Share of the stars the wings need. The last of it waits while a flight would take the rider into a loop or over
+    // a trampoline
     fn earned(&self) -> f32 {
         let at = self.player.distance(&self.course);
-        let mut loops = self.course.loops.iter().map(|l| self.course.lanes[l.lane].start + l.from);
-        let coming = self.power == Power::Earning && loops.any(|l| (l - FLIGHT..l + LOOPED).contains(&at));
+        let loops = self.course.loops.iter().map(|l| self.course.lanes[l.lane].start + l.from);
+        let mut sights = loops.chain(self.course.bounce.map(|b| self.course.lanes[b.lane + 1].start));
+        let coming = self.power == Power::Earning && sights.any(|l| (l - FLIGHT..l + LOOPED).contains(&at));
         self.course.wings.map_or(0.0, |target| (self.stars.count as f32 / target as f32).min(if coming { ALMOST } else { 1.0 }))
     }
 
@@ -296,6 +301,7 @@ impl Game {
         self.crowd.gather(&self.course, spot, self.intro.lead());
         self.stars.reset(&self.course);
         self.smash.reset(&self.course);
+        self.trampoline.reset(&self.course);
         self.fx.reset();
         self.phase = Phase::Run;
         self.wings.fold();
@@ -332,6 +338,8 @@ impl Game {
         self.bodies.push((self.player.pos, self.player.vel));
         self.crowd.bodies(&mut self.bodies);
         self.player.speed *= self.smash.step(&self.course, &self.bodies, dt, &mut self.fx);
+        let riders = once(&self.player).chain(self.crowd.riders().map(|(r, _)| r));
+        self.trampoline.step(&self.course, riders, &mut self.smash, dt, &mut self.fx);
         self.fx.trail(&self.course, &self.player, self.outfit.items[Wear::Trail as usize], dt);
         self.fx.wakes(&self.course, once((&self.player, true)).chain(self.crowd.riders()), dt);
 
@@ -484,6 +492,7 @@ impl Game {
             self.stars.draw(view.eye, queue);
             self.furniture.draw(view.eye, queue);
             self.smash.draw(view.eye, queue);
+            self.trampoline.draw(view.eye, queue);
         }
     }
 }

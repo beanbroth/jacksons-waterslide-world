@@ -1,4 +1,4 @@
-use super::{Foam, MeshData};
+use super::{Foam, Mat, MeshData};
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, Vec3};
@@ -32,6 +32,8 @@ pub struct Queue {
     pub buckets: Vec<Vec<Instance>>,
     pub sprites: Vec<Sprite>,
     pub foam: Foam,
+    // The giant trampoline's, if one is near
+    pub mat: Option<Mat>,
     // On the title stage, with no slide, land, sea or clouds to draw
     pub staged: bool,
 }
@@ -45,6 +47,7 @@ impl Queue {
         self.buckets.iter_mut().for_each(Vec::clear);
         self.sprites.clear();
         self.foam.clear();
+        self.mat = None;
         self.staged = false;
     }
 

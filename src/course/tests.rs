@@ -239,7 +239,8 @@ fn props_keep_out_of_the_way() {
             let f = course.frame(p.spot);
             assert!(s >= 0.0 && s <= lane.len() && p.spot.x.abs() < f.half_width() - 0.5, "level {level} {p:?} is off the slide");
             assert!(p.spot.lane > 0 || s > 60.0, "level {level} {p:?} is in the way of the start");
-            assert!(!lane.jump || s < lane.len() - 25.0, "level {level} {p:?} is on a ramp");
+            let pushed = course.bounce_after(p.spot.lane).is_some();
+            assert!(!lane.jump || pushed || s < lane.len() - 25.0, "level {level} {p:?} is on a ramp");
             assert!(f.ridge <= 0.0, "level {level} {p:?} is on a divider");
 
             let mut taken: Vec<(f32, f32)> = standing

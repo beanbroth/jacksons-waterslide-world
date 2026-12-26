@@ -1,4 +1,4 @@
-use super::bodies::{Bodies, Body, Feel};
+use super::bodies::{Bodies, Body, Feel, travel};
 use super::toys::{BALLOON_SWAY, BITS, Burst, FLURRY, PIECES, Piece, SPOUT, TOYS, tints};
 use crate::core::color::{STAR_GOLD, WHITE};
 use crate::core::{Rgb, ramp, wave};
@@ -202,7 +202,7 @@ impl Smash {
             self.toll += taken;
             keep *= 1.0 - taken;
         }
-        self.bodies.step(course, dt);
+        self.bodies.step(dt, |body, dt| travel(body, course, dt));
         for spout in &mut self.spouts {
             let drops = SPOUT_RATE * dt * (spout.left / SPOUT_LASTS) + fx.rng.unit();
             for _ in 0..drops as usize {
@@ -228,6 +228,16 @@ impl Smash {
         }
         self.tell(&moment, player.1, fx);
         keep
+    }
+
+    // Something loose that comes from elsewhere
+    pub fn toss(&mut self, body: Body) {
+        self.bodies.add(body);
+    }
+
+    // Takes away the loose things that have got somewhere
+    pub fn taken(&mut self, there: impl Fn(&Body) -> bool) -> impl Iterator<Item = Body> {
+        self.bodies.live.extract_if(.., move |b| there(b))
     }
 
     // Things whose neighbours have gone follow them a beat later

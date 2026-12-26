@@ -1,6 +1,6 @@
 use super::lagoon::PLAZA;
 use crate::core::{Rgb, mix, ramp};
-use crate::course::{Course, Ending, hole::RIM};
+use crate::course::{Course, Ending, bounce, hole::RIM};
 use crate::render::{Ball, HillMesh, HillVertex, mesh::pack};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
@@ -185,7 +185,7 @@ fn banked(near: f32) -> f32 {
 }
 
 fn marks(course: &Course) -> Vec<Mark> {
-    let mut marks = Vec::new();
+    let mut marks: Vec<Mark> = course.bounce.iter().map(|b| Mark { pos: b.middle - Vec3::Y * bounce::SAGS, half: bounce::RIM }).collect();
     for lane in &course.lanes {
         for f in lane.frames.iter().step_by(5) {
             marks.push(Mark { pos: f.pos, half: f.half_width() });
@@ -247,6 +247,9 @@ mod tests {
                     let room = p.y - hills.height(p.xz());
                     assert!(room > 4.0, "level {level}: only {room} m over the land at {p}");
                 }
+            }
+            if let Some(b) = &course.bounce {
+                assert!(b.middle.y - hills.height(b.middle.xz()) > bounce::SAGS + 4.0, "level {level}: the land is in the trampoline");
             }
             let mesh = hills.mesh(|_| Soil { color: Rgb::hex(0), patchy: 0.0, path: Rgb::hex(0), inside: 0.0 });
             assert!(mesh.indices.len() / 3 < 40_000, "level {level}: {} triangles of land", mesh.indices.len() / 3);

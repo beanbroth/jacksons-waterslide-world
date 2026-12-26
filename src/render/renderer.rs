@@ -3,6 +3,7 @@ use super::foam::FoamBuffers;
 use super::gl::compile;
 use super::hills::{Hillside, HillMesh};
 use super::land::Land;
+use super::mat::Cloth;
 use super::picture::Picture;
 use super::scene::{Lagoon, Scene};
 use super::shadow::ShadowMap;
@@ -40,6 +41,7 @@ struct Programs {
     snow: WebGlProgram,
     foam: WebGlProgram,
     sprite: WebGlProgram,
+    mat: WebGlProgram,
 }
 
 pub struct Renderer {
@@ -54,6 +56,7 @@ pub struct Renderer {
     hills: Hillside,
     foam: FoamBuffers,
     sprites: Sprites,
+    cloth: Cloth,
     shadow: ShadowMap,
     picture: Picture,
     lagoon: Lagoon,
@@ -83,7 +86,6 @@ impl Renderer {
         gl.blend_func(Gl::ONE, Gl::ONE_MINUS_SRC_ALPHA);
         Ok(Self {
             size: (1, 1),
-            programs,
             scene,
             empty,
             toys: Toys::new(&gl, meshes),
@@ -92,11 +94,13 @@ impl Renderer {
             hills: Hillside::default(),
             foam: FoamBuffers::new(&gl),
             sprites: Sprites::new(&gl),
+            cloth: Cloth::new(&gl, &programs.mat),
             shadow: ShadowMap::new(&gl, SHADOW_SIZE),
             picture: Picture::default(),
             lagoon: Lagoon::default(),
             hole: Lagoon::default(),
             land: Land::default(),
+            programs,
             gl,
         })
     }
@@ -170,6 +174,10 @@ impl Renderer {
             self.slide.draw(gl, &camera.frustum, Some(view.eye));
             gl.use_program(Some(&programs.hills));
             self.hills.draw(gl, &camera.frustum);
+        }
+        if let Some(mat) = &queue.mat {
+            gl.use_program(Some(&programs.mat));
+            self.cloth.draw(gl, mat, &camera.frustum);
         }
         gl.bind_vertex_array(self.empty.as_ref());
         if !queue.staged {
@@ -254,6 +262,7 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
     let snow = compile(gl, "snow", include_str!("shaders/snow.vert"), speck)?;
     let foam = compile(gl, "foam", include_str!("shaders/foam.vert"), include_str!("shaders/foam.frag"))?;
     let sprite = compile(gl, "sprite", include_str!("shaders/sprite.vert"), include_str!("shaders/sprite.frag"))?;
+    let mat = compile(gl, "mat", include_str!("shaders/mat.vert"), include_str!("shaders/mat.frag"))?;
     let [toy, wall, lamps] = toys;
     Ok(Programs {
         toys: [toy.ready(gl)?, wall.ready(gl)?, lamps.ready(gl)?],
@@ -269,5 +278,6 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
         snow: snow.ready(gl)?,
         foam: foam.ready(gl)?,
         sprite: sprite.ready(gl)?,
+        mat: mat.ready(gl)?,
     })
 }

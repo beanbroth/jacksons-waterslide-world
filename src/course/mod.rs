@@ -19,6 +19,7 @@ mod water;
 
 pub use bounce::Bounce;
 pub use frame::Frame;
+pub use stacks::bouncers;
 pub use furniture::Furniture;
 pub use hole::{Bump, BumpKind, Hole, Restaurant};
 use glam::Vec3;

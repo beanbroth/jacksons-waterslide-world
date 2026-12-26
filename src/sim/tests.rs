@@ -352,7 +352,8 @@ fn the_camera_ducks_under_arches() {
                 rider.step(&course, Input { axis, drag: 0.0 }, SUBSTEP, &mut fx);
                 let eye = camera.follow(&course, &rider, aspect, 0.0, &Default::default(), SUBSTEP).eye;
                 let what = format!("level {} at {aspect}, {:?} {:?}", course.level, rider.spot, rider.mode);
-                let most = if course.loops.iter().any(|l| l.keeps(rider.spot.lane, rider.spot.s)) { 42.0 } else { 21.0 };
+                let looping = course.loops.iter().any(|l| l.keeps(rider.spot.lane, rider.spot.s));
+                let most = if super::bounce::clock(&course, &rider).is_some() { 56.0 } else if looping { 42.0 } else { 21.0 };
                 assert!(eye.distance(rider.pos) < most, "{what}: the eye is {:.1} m away", eye.distance(rider.pos));
                 let Some(last) = last.replace(eye) else { continue };
                 assert!(eye.distance(last) < if rider.mode.past() { 75.0 } else { 70.0 } * SUBSTEP, "{what}: the eye jumped {:.2} m", eye.distance(last));

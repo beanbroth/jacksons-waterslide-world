@@ -47,6 +47,18 @@ impl Cast {
     }
 }
 
+// What bounces on a level's giant trampoline and lies on the ramp to it: only kinds that stay whole
+pub fn bouncers(level: u32) -> [PropKind; 3] {
+    use PropKind::*;
+    match Theme::of(level).scene {
+        Scene::NewYork => [BeachBall, Pretzel, Bagel],
+        Scene::Christmas => [BeachBall, Bauble, Duck],
+        Scene::Coney => [BeachBall, Duck, Ring],
+        Scene::Broadway => [BeachBall, TopHat, Drum],
+        Scene::Park => [BeachBall, Pumpkin, Duck],
+    }
+}
+
 impl PropKind {
     // Metres wide and tall at a scale of 1, as the stacks are spaced
     pub fn size(self) -> (f32, f32) {

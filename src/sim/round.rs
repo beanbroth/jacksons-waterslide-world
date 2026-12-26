@@ -4,19 +4,19 @@ use crate::course::Course;
 use crate::course::loops::{LONG, Loop};
 use glam::Vec3;
 
-// A place of the camera's as it goes round a loop
+// A place of the camera's as it goes round a loop or over a trampoline
 #[derive(Clone, Copy)]
-struct Key {
-    // Metres of the rider's way since the loop's start
-    s: f32,
-    // Metres from the loop's middle: on along the slide, to the side of its way out, and up
-    at: [f32; 3],
-    // What it looks at: how far from the rider to the loop's middle, and metres ahead of the rider
-    middle: f32,
-    ahead: f32,
+pub(super) struct Key {
+    // Metres of the rider's way since the loop's start, or seconds since the ramp to the trampoline
+    pub s: f32,
+    // Metres from the middle: on along the slide, to the side of its way out, and up
+    pub at: [f32; 3],
+    // What it looks at: how far from the rider to the middle, and metres ahead of the rider
+    pub middle: f32,
+    pub ahead: f32,
 }
 
-const fn key(s: f32, at: [f32; 3], middle: f32, ahead: f32) -> Key {
+pub(super) const fn key(s: f32, at: [f32; 3], middle: f32, ahead: f32) -> Key {
     Key { s, at, middle, ahead }
 }
 
@@ -64,11 +64,11 @@ fn keys(loops: &[Loop], calm: bool) -> impl Iterator<Item = (&Loop, Key)> + Clon
     start.chain(middle).chain(loops.last().into_iter().flat_map(move |l| last.map(|k| (l, k))))
 }
 
-// Follows a curve through four points, from the second at 0 to the third at 1. The metres are where they lie
-fn curve(at: [f32; 4], points: [Vec3; 4], s: f32) -> Vec3 {
+// Follows a curve through four points, from the second at 0 to the third at 1. `at` is where they lie along it
+pub(super) fn curve(at: [f32; 4], points: [Vec3; 4], s: f32) -> Vec3 {
     let long = at[2] - at[1];
     let t = ((s - at[1]) / long).clamp(0.0, 1.0);
-    let slope = |a: usize, b: usize| (points[b] - points[a]) / (at[b] - at[a]).max(1.0) * long;
+    let slope = |a: usize, b: usize| (points[b] - points[a]) / (at[b] - at[a]).max(0.1) * long;
     let (t2, t3) = (t * t, t * t * t);
     points[1] * (2.0 * t3 - 3.0 * t2 + 1.0) + slope(0, 2) * (t3 - 2.0 * t2 + t) + points[2] * (3.0 * t2 - 2.0 * t3) + slope(1, 3) * (t3 - t2)
 }

@@ -1,6 +1,6 @@
 use super::models::{Kind, shape};
 use super::footprint::Footprint;
-use crate::course::{Course, Frame, STEP, hole::RIM, loops::VIEW_HALF};
+use crate::course::{Course, Frame, STEP, bounce, hole::RIM, loops::VIEW_HALF};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres kept free beside the slide and over it, and round the path of a flight
@@ -64,6 +64,10 @@ impl Keepout {
         // The camera swings out beside a loop and looks back at it
         for l in &course.loops {
             marks.extend(l.view().map(|pos| Mark { pos, half: VIEW_HALF, above: FLIGHT_ABOVE }));
+        }
+        if let Some(b) = &course.bounce {
+            marks.push(Mark { pos: b.middle - Vec3::Y * bounce::SAGS, half: bounce::RIM + BESIDE, above: FLIGHT_ABOVE + bounce::SAGS });
+            marks.extend(b.view().map(|pos| Mark { pos, half: bounce::VIEW_HALF, above: FLIGHT_ABOVE }));
         }
         if let Some(hole) = &course.hole {
             marks.push(Mark { pos: hole.mouth, half: RIM, above: FLIGHT_ABOVE });

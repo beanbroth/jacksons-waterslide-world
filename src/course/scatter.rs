@@ -1,7 +1,7 @@
 use super::flight::{Flight, SPEED};
 use super::loops::{LONG, RUN_IN, RUN_OUT};
 use super::rim::{Arc, Leap, edge};
-use super::stacks::{Cast, Shape, stack};
+use super::stacks::{Cast, Shape, bouncers, stack};
 use super::bounce::{Bounce, THROWN, TOUCHDOWN};
 use super::{Course, Flavor, Lane, Loop, PropKind, PropSpot, Spot, StarSpot};
 use crate::core::{Rng, mix, ramp, wave};
@@ -50,6 +50,9 @@ const WINGS_COST: f32 = 0.6;
 const ROUND_STARS: usize = 16;
 const ROUND_IN: f32 = 9.0;
 const LOOP_BOOST: f32 = 46.0;
+// Metres before the end of the ramp to a giant trampoline where things to push off it lie, and shares of half its width
+const PILE: [[f32; 2]; 6] = [[20.0, -0.5], [18.0, 0.1], [16.0, 0.55], [13.0, -0.2], [11.0, 0.35], [9.0, -0.55]];
+const PILE_SIZE: f32 = 1.4;
 // Stars on the way up from a giant trampoline, and the shares of it where the first and the last hang
 const UP_STARS: usize = 9;
 const UP_FROM: [f32; 2] = [0.14, 0.9];
@@ -70,6 +73,7 @@ pub fn fill(course: &mut Course, rng: Rng) {
         rows: 0,
         props: Vec::new(),
         cast: Cast::of(course.level),
+        bouncers: bouncers(course.level),
         boosts: Vec::new(),
         leaps: Vec::new(),
         loops: &course.loops,
@@ -122,6 +126,7 @@ struct Scatter<'a> {
     rows: usize,
     props: Vec<PropSpot>,
     cast: Cast,
+    bouncers: [PropKind; 3],
     boosts: Vec<Spot>,
     leaps: Vec<Leap>,
     loops: &'a [Loop],
@@ -317,8 +322,17 @@ impl Scatter<'_> {
         }
     }
 
-    // Stars all the way up from the trampoline to the next lane
+    // Stars all the way up from the trampoline to the next lane, and things on the ramp to it to push over the end
     fn thrown(&mut self, bounce: &Bounce) {
+        let ramp = &self.lanes[bounce.lane];
+        for (i, [before, aside]) in PILE.into_iter().enumerate() {
+            let s = ramp.len() - before;
+            let f = ramp.frame(s);
+            let x = aside * f.half_width();
+            let kind = self.bouncers[i % 3];
+            let yaw = f.tangent.x.atan2(f.tangent.z) + self.rng.signed();
+            self.props.push(PropSpot { kind, pos: f.point(x), yaw, scale: PILE_SIZE, spot: Spot { lane: bounce.lane, s, x }, look: i });
+        }
         let (lane, row) = (bounce.lane + 1, self.row());
         let way = bounce.throw(&self.lanes[lane], bounce.middle + bounce.ahead * (THROWN + 1.0), 0.0);
         for i in 0..UP_STARS {

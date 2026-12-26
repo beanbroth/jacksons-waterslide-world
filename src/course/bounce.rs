@@ -1,10 +1,12 @@
 use super::flight::glide;
 use super::{Course, Lane};
-use glam::Vec3;
+use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres from the middle of the mat to its edge, and to the outside of the padded rim round it
 pub const MAT: f32 = 15.0;
 pub const RIM: f32 = 18.0;
+// Metres its cloth may come down
+pub const SAGS: f32 = 7.0;
 // Level metres from the lip of the ramp to its middle and on to the next lane, and how far it lies under both
 const REACH: [f32; 2] = [32.0, 27.0];
 const UNDER: [f32; 2] = [14.0, 11.5];
@@ -18,8 +20,9 @@ pub const UP_SECONDS: f32 = 2.0;
 const UP_PULL: f32 = 20.0;
 pub const UP_SPEED: f32 = 12.0;
 // Kept free for the camera: metres on from its middle, to the side it watches from and up, and half the width
-const VIEW: [[f32; 3]; 8] = [
+const VIEW: [[f32; 3]; 9] = [
     [-34.0, 14.0, 6.0],
+    [-34.0, 29.0, 6.0],
     [-28.0, 24.0, 4.0],
     [-16.0, 30.0, 2.0],
     [-4.0, 36.0, 2.0],
@@ -77,6 +80,11 @@ impl Bounce {
     // Level metres from the lip to the next lane
     pub fn long() -> f32 {
         REACH[0] + REACH[1]
+    }
+
+    // Where from its middle something is, level: to the right and on
+    pub fn off(&self, pos: Vec3) -> Vec2 {
+        (pos - self.middle).xz()
     }
 
     // Up to the lane after it, to come down `x` metres right of its middle

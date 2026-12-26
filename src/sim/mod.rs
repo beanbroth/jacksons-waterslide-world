@@ -3,6 +3,7 @@ mod camera;
 mod crowd;
 mod fall;
 mod flight;
+mod over;
 mod pilot;
 mod rider;
 mod rim;
@@ -17,6 +18,8 @@ mod rim_tests;
 mod round_tests;
 #[cfg(test)]
 mod bounce_tests;
+#[cfg(test)]
+mod over_tests;
 #[cfg(test)]
 mod row_tests;
 #[cfg(test)]

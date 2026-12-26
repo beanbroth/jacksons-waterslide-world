@@ -423,7 +423,7 @@ impl Crowd {
     }
 
     // Everyone, with whether each is on the slide
-    pub fn riders(&self) -> impl Iterator<Item = (&Rider, bool)> {
+    pub fn riders(&self) -> impl Iterator<Item = (&Rider, bool)> + Clone {
         self.others.iter().map(|o| (&o.rider, !o.parked))
     }
 

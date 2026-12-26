@@ -1,3 +1,4 @@
+use super::bounce;
 use super::flight::{Flight, SPEED};
 use super::furniture::Part;
 use super::pen::RADIUS;
@@ -8,7 +9,7 @@ use crate::core::Rgb;
 use crate::core::color::STEEL;
 use crate::render::{Builder, Library, MeshId, Meshes, Queue};
 use glam::{Affine3A, Mat3, Quat, Vec3};
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 const APART: f32 = 23.0;
 const FOOT: f32 = -4.0;
@@ -25,6 +26,13 @@ const LEANS: [f32; 5] = [0.3, 0.22, 0.4, 0.14, 0.08];
 const LEAN_MOST: f32 = 16.0;
 // Metres of the ring either side of an A-frame that curve away from it
 const OWN: f32 = 30.0;
+// Under the giant trampoline: how many legs, metres from its middle to them and down from it to their tops, and how far out
+// their feet may stand
+const MAT_LEGS: usize = 8;
+const MAT_OUT: f32 = bounce::RIM - 1.0;
+const MAT_UNDER: f32 = 0.7;
+const MAT_BAYS: usize = 3;
+const SPREADS: [f32; 6] = [3.0, 6.0, 0.0, 10.0, -5.0, -10.0];
 const JOINT_STEEL: Rgb = Rgb::hex(0x646b73);
 // Metres to move along the slide looking for a clear way down
 const SHIFTS: [f32; 7] = [0.0, 3.0, -3.0, 6.0, -6.0, 8.0, -8.0];
@@ -131,9 +139,41 @@ impl Pillars {
                 }
             }
         }
+        if let Some(b) = &course.bounce {
+            self.hold_up(b, &all);
+        }
         let start = course.lanes[0].frames[0];
         let deck = Frame { pos: start.pos - start.tangent * 4.0 - start.up * 0.7, ..start };
         self.raise(&deck, pair(&deck), false);
+    }
+
+    // A ring of legs under the trampoline's rim, braced to each other
+    fn hold_up(&mut self, b: &bounce::Bounce, blocks: &[Block]) {
+        let from = self.parts.len();
+        let radius = thick(b.middle.y) * 1.3;
+        let legs: [Option<Leg>; MAT_LEGS] = std::array::from_fn(|i| {
+            let out = Quat::from_rotation_y((i as f32 + 0.5) / MAT_LEGS as f32 * TAU) * b.ahead;
+            let top = b.middle + out * MAT_OUT - Vec3::Y * MAT_UNDER;
+            let leg = |by: &f32| Leg { top, foot: (top + out * *by).with_y(FOOT), radius };
+            SPREADS.iter().map(leg).find(|leg| leg.clear(blocks))
+        });
+        let Steel { leg: long, brace, joint, foot, .. } = self.steel;
+        for (i, leg) in legs.iter().enumerate() {
+            let Some(leg) = leg else { continue };
+            self.add(long, rod(leg.foot, leg.top, leg.radius), STEEL, f32::MAX);
+            self.add(foot, Affine3A::from_scale_rotation_translation(Vec3::splat(radius * 2.0), Quat::IDENTITY, leg.at(0.0)), JOINT_STEEL, CRADLE_FAR);
+            let Some(next) = &legs[(i + 1) % MAT_LEGS] else { continue };
+            for bay in 0..MAT_BAYS {
+                let (high, low) = (b.middle.y - 4.0 - bay as f32 * BAY, b.middle.y - 4.0 - (bay + 1) as f32 * BAY);
+                if low < 4.0 {
+                    break;
+                }
+                self.add(joint, rod(leg.at(low - 0.5), leg.at(low + 0.5), radius), JOINT_STEEL, BRACE_FAR);
+                self.add(brace, rod(leg.at(low), next.at(low), 0.16), STEEL, BRACE_FAR);
+                self.add(brace, rod(leg.at(high), next.at(low), 0.12), STEEL, BRACE_FAR);
+            }
+        }
+        self.pillars.push(Pillar { top: b.middle, from, to: self.parts.len() });
     }
 
     fn raise(&mut self, f: &Frame, legs: [Option<Leg>; 2], cradled: bool) {
@@ -245,7 +285,7 @@ fn a_frame(f: &Frame, lean: f32) -> [Option<Leg>; 2] {
 
 // What legs have to stay clear of, without the metres of a lane that are `spared`
 fn blocks(course: &Course, spared: impl Fn(usize, f32) -> bool) -> Vec<Block> {
-    let mut blocks = Vec::new();
+    let mut blocks: Vec<Block> = course.bounce.iter().map(|b| Block { pos: b.middle, half: bounce::RIM }).collect();
     for (n, lane) in course.lanes.iter().enumerate() {
         let frames = lane.frames.iter().enumerate().step_by(3).filter(|(s, _)| !spared(n, *s as f32));
         blocks.extend(frames.map(|(_, f)| f).map(|f| Block { pos: f.pos, half: f.half_width() }));
