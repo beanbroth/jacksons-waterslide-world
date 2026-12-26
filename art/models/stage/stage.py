@@ -138,16 +138,18 @@ def deck():
     lathe([(0.98, 0.006), (0, 0.006)], 36, SNOW)
     for x, y, r, h in ((-4.4, 2.6, 1.5, 0.36), (5.6, 2.2, 1.3, 0.42), (0.4, 3.7, 1.3, 0.2)):
         lathe([(1, 0), (0.86, 0.5), (0.5, 0.87), (0, 1)], 14, SNOW, Matrix.Translation((x, y, floor)) @ Matrix.Diagonal((r, r * 0.8, h, 1)))
-    # The parapet round the roof, deep in snow
-    wall = 4.6
-    for i in range(11):
-        a, b = (math.pi * (0.02 + 0.96 * k / 11) for k in (i, i + 1))
-        p, q = (Vector((math.cos(t) * wall * 1.35, math.sin(t) * wall * 0.95, 0)) for t in (a, b))
-        middle, along = (p + q) / 2, q - p
-        at = Matrix.Translation(middle) @ Matrix.Rotation(math.atan2(along.y, along.x), 4, "Z")
-        long = along.length + 0.12
-        box((0, 0, 0.02), (long, 0.3, 0.6), brick, at, "fblr")
-        lathe([(0.26, 0.0), (0.27, 0.08), (0.17, 0.2), (0, 0.23)], 8, SNOW, at @ Matrix.Translation((0, 0, 0.32)) @ Matrix.Diagonal((long * 1.95, 1, 1, 1)))
+    # The parapet round the roof, deep in snow. One mesh, since boxes that overlap at the corners would flicker
+    count, reach = 11, Vector((6.2, 4.4, 0))
+    turns = [math.pi * (0.02 + 0.96 * k / count) for k in range(count + 1)]
+    corners = [Vector((math.cos(t) * reach.x, math.sin(t) * reach.y, 0)) for t in turns]
+    out = [Vector((math.cos(t) * reach.y, math.sin(t) * reach.x, 0)).normalized() * 0.15 for t in turns]
+    points = [c + o * side + Vector((0, 0, z)) for c, o in zip(corners, out) for side, z in ((-1, -0.28), (-1, 0.32), (1, 0.32), (1, -0.28))]
+    ring = [(4 * k, 4 * k + 4) for k in range(count)]
+    mesh(points, [(q + n, p + n, p + n + 1, q + n + 1) for p, q in ring for n in range(3)], brick)
+    for p, q in zip(corners, corners[1:]):
+        along = q - p
+        at = Matrix.Translation((p + q) / 2 + Vector((0, 0, 0.32))) @ Matrix.Rotation(math.atan2(along.y, along.x), 4, "Z")
+        lathe([(0.26, 0.0), (0.27, 0.08), (0.17, 0.2), (0, 0.23)], 8, SNOW, at @ Matrix.Diagonal((along.length * 1.95, 1, 1, 1)))
 
 
 # A quiet town far off: pale blocks with a window lit here and there, low on the left where the menu is
