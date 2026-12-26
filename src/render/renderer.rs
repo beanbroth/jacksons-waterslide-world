@@ -8,7 +8,7 @@ use super::scene::{Lagoon, Scene};
 use super::shadow::ShadowMap;
 use super::slide::Slide;
 use super::sprites::Sprites;
-use super::toys::{Toys, light_box};
+use super::toys::{Skin, Toys, light_box};
 use super::{Meshes, Queue, View, bake};
 use crate::course::mesh::Skins;
 use crate::world::{LandMap, Theme};
@@ -27,7 +27,7 @@ const STARS: i32 = 260;
 const SNOW: i32 = 700;
 
 struct Programs {
-    toy: WebGlProgram,
+    toys: [WebGlProgram; Skin::ALL.len()],
     toy_depth: WebGlProgram,
     slide: WebGlProgram,
     slide_depth: WebGlProgram,
@@ -164,8 +164,7 @@ impl Renderer {
 
         gl.viewport(0, 0, self.size.0, self.size.1);
         gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
-        gl.use_program(Some(&programs.toy));
-        self.toys.draw(gl);
+        self.toys.draw(gl, &programs.toys);
         if !queue.staged {
             gl.use_program(Some(&programs.slide));
             self.slide.draw(gl, &camera.frustum, Some(view.eye));
@@ -215,8 +214,7 @@ impl Renderer {
         self.share(&Scene::new(view, &view.matrix(1.0), 1.0, theme, None).clear_air());
         self.toys.upload(gl, queue, None, None);
         self.picture.begin(gl, size.max(1) as i32);
-        gl.use_program(Some(&self.programs.toy));
-        self.toys.draw(gl);
+        self.toys.draw(gl, &self.programs.toys);
         if !queue.sprites.is_empty() {
             gl.enable(Gl::BLEND);
             gl.disable(Gl::CULL_FACE);
@@ -238,7 +236,12 @@ impl Renderer {
 fn programs(gl: &Gl) -> Result<Programs, JsValue> {
     let speck = include_str!("shaders/speck.frag");
     let nothing = "void main() {}";
-    let toy = compile(gl, "toy", include_str!("shaders/toy.vert"), concat!(include_str!("shaders/signs.glsl"), include_str!("shaders/toy.frag")))?;
+    let toy = |name, fragment: &str| compile(gl, name, include_str!("shaders/toy.vert"), fragment);
+    let toys = [
+        toy("toy", include_str!("shaders/toy.frag"))?,
+        toy("wall", concat!("#define WALLS\n", include_str!("shaders/facade.glsl"), include_str!("shaders/toy.frag")))?,
+        toy("lamps", concat!("#define WALLS\n#define LAMPS\n", include_str!("shaders/signs.glsl"), include_str!("shaders/facade.glsl"), include_str!("shaders/toy.frag")))?,
+    ];
     let toy_depth = compile(gl, "toy depth", include_str!("shaders/toy_depth.vert"), nothing)?;
     let slide = compile(gl, "slide", include_str!("shaders/slide.vert"), include_str!("shaders/slide.frag"))?;
     let slide_depth = compile(gl, "slide depth", include_str!("shaders/slide_depth.vert"), nothing)?;
@@ -251,8 +254,9 @@ fn programs(gl: &Gl) -> Result<Programs, JsValue> {
     let snow = compile(gl, "snow", include_str!("shaders/snow.vert"), speck)?;
     let foam = compile(gl, "foam", include_str!("shaders/foam.vert"), include_str!("shaders/foam.frag"))?;
     let sprite = compile(gl, "sprite", include_str!("shaders/sprite.vert"), include_str!("shaders/sprite.frag"))?;
+    let [toy, wall, lamps] = toys;
     Ok(Programs {
-        toy: toy.ready(gl)?,
+        toys: [toy.ready(gl)?, wall.ready(gl)?, lamps.ready(gl)?],
         toy_depth: toy_depth.ready(gl)?,
         slide: slide.ready(gl)?,
         slide_depth: slide_depth.ready(gl)?,

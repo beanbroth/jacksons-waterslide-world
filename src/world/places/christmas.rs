@@ -1,10 +1,11 @@
 use super::Plot;
-use super::grounds::{Car, Face, Grounds, JOLLY, PLAIN, Paints, Row};
+use super::grounds::{Car, Face, Grounds, JOLLY, PLAIN, Paints, RAISE, Row, part};
 use crate::core::Rgb;
 use crate::course::Ending;
-use crate::world::hills::{BAY, Site, Soil};
+use crate::world::hills::{Site, Soil};
+use crate::world::lagoon::PLAZA;
 use crate::world::land::Land;
-use crate::world::piece::{Motion, Piece};
+use crate::world::piece::Piece;
 use crate::world::{Ground, Scene, Theme};
 use glam::{Quat, Vec3};
 
@@ -19,16 +20,17 @@ const STONE: Paints = &[(0xe9c9a0, 0xfff0d2), (0xd9a986, 0xf7e0c4), (0xc98a70, 0
 const HOUSES: &[&str] = &["brownstone", "redbrick", "bakery", "walkup", "corner", "rowhouses", "cafe", "market"];
 // The colour of each house's walls, for how it looks from far off
 const WALLS: &[(&str, u32)] = &[
-    ("brownstone", 0x6a5e57),
-    ("redbrick", 0xb85a52),
+    ("brownstone", 0x8a5f49),
+    ("redbrick", 0xb9533f),
     ("bakery", 0xb0643c),
     ("walkup", 0xb1ad96),
-    ("corner", 0x9c4a3a),
+    ("corner", 0xa8503c),
     ("rowhouses", 0xb0643c),
     ("cafe", 0xc98a5c),
     ("market", 0x456275),
 ];
 const SWEETS: &[&str] = &["candy_cane", "gingerbread_house", "nutcracker", "gift", "ornament", "gingerbread_man", "peppermint", "candy_cane", "snowman"];
+const LAMPS: &[&str] = &["lamp_post"];
 const TOWERS: &[&str] = &["tower_deco", "tower_step", "tower_crown", "tower_brick"];
 
 const RED: (u32, u32) = (0xe3202c, 0xffc233);
@@ -71,9 +73,9 @@ pub fn theme() -> Theme {
         sea: Rgb::hex(0x3f8fdc),
         shallows: Rgb::hex(0x9fe4f8),
         cloud: Rgb::hex(0xfff0ea),
-        night: 0.0,
+        night: 0.3,
         snow: 1.0,
-        haze: 0.0028,
+        haze: 0.0022,
         ground: Ground::Land(Land {
             street: Rgb::hex(0xc4d2ea),
             walk: Rgb::hex(0xf4f8ff),
@@ -91,33 +93,38 @@ fn snow(site: &Site) -> Soil {
 }
 
 fn big_tree(plot: &mut Plot, grounds: &mut Grounds, share: f32, scale: f32) {
-    let Some(tree) = grounds.landmark(plot, &[("xmas_tree", 0.0)], share, scale, 12.0) else { return };
-    let half = tree.footprint().half.x;
-    grounds.orbit(plot, &tree, 0.0, half + 6.0, 14.0, TRAIN);
-    grounds.orbit(plot, &tree, 21.0 * scale, half + 10.0, 11.0, SLEIGH);
-    grounds.ring(plot, &tree, &Row { scale: (3.0, 4.5), paints: JOLLY, ..row(&["gift", "gift", "ornament"], 0.0, 1.0, 1.0) }, 9, half + 0.5);
+    let Some(tree) = grounds.landmark(plot, &[part("xmas_tree", Vec3::ZERO, scale)], share, 12.0, RAISE) else { return };
+    trim(plot, grounds, &tree);
+    grounds.orbit(plot, &tree, 0.0, tree.footprint().half.x + 6.0, 14.0, TRAIN);
 }
 
-// The skaters go round the ice below the flags, with the golden statue at its head
-fn rink(plot: &mut Plot, grounds: &mut Grounds, share: f32) {
-    let Some(ice) = grounds.landmark(plot, &[("rink", 0.0)], share, 1.4, 6.0) else { return };
-    grounds.orbit(plot, &ice, 0.7, 12.0, 11.0, SKATERS);
-    let back = ice.pos - Quat::from_rotation_y(ice.yaw) * Vec3::Z * 24.5;
-    plot.pieces.push(Piece::new(plot.library, "statue", back, ice.yaw).sized(2.4));
+// Santa flying round a tree with presents at its foot
+fn trim(plot: &mut Plot, grounds: &mut Grounds, tree: &Piece) {
+    let half = tree.footprint().half.x;
+    grounds.orbit(plot, tree, 21.0 * tree.scale.y, half + 10.0, 11.0, SLEIGH);
+    grounds.ring(plot, tree, &Row { scale: (3.0, 4.5), paints: JOLLY, ..row(&["gift", "gift", "ornament"], 0.0, 1.0, 1.0) }, 9, half + 0.5);
+}
+
+// The tree over the ice, with the golden statue between them and skaters going round below the flags
+fn rockefeller(plot: &mut Plot, grounds: &mut Grounds, share: f32) {
+    let parts = [part("xmas_tree", Vec3::Z * -22.0, 2.4), part("rink", Vec3::Z * 21.0, 1.25), part("statue", Vec3::new(0.0, 0.5, 0.5), 2.2)];
+    let Some(tree) = grounds.landmark(plot, &parts, share, 3.0, RAISE) else { return };
+    trim(plot, grounds, &tree);
+    let ice = Piece { pos: tree.pos + Quat::from_rotation_y(tree.yaw) * Vec3::Z * 43.0, ..tree };
+    grounds.orbit(plot, &ice, 0.6, 11.0, 11.0, SKATERS);
 }
 
 // Old streets under strings of lights, then a land of sweets, then Rockefeller Center with the tree
 pub fn furnish(plot: &mut Plot) {
     if plot.course.ending == Ending::Pool {
-        plot.land.dig(plot.course.pool, BAY);
+        plot.land.dig(plot.course.pool, PLAZA - 1.0);
     }
-    let mut grounds = Grounds::new(plot.course, GAP, 200);
+    let mut grounds = Grounds::new(plot.course, GAP, false, 200);
     let g = &mut grounds;
     let flip = (plot.course.level / 5) % 2 == 1;
     let (streets, sweets) = if flip { ((0.34, 0.62), (0.0, 0.34)) } else { ((0.0, 0.34), (0.34, 0.62)) };
+    rockefeller(plot, g, 0.72);
     big_tree(plot, g, 0.16, 1.7);
-    rink(plot, g, 0.74);
-    big_tree(plot, g, 0.62, 2.4);
     big_tree(plot, g, 0.97, 2.4);
 
     for (from, to) in [streets, (0.62, 0.97)] {
@@ -129,10 +136,12 @@ pub fn furnish(plot: &mut Plot) {
     g.row(plot, &Row { scale: (1.5, 2.2), paints: CANDY, ..row(&["candy_cane"], sweets.0, sweets.1, 14.0) });
     g.row(plot, &Row { out: (0.0, 4.0), scale: (1.6, 2.4), paints: JOLLY, ..row(SWEETS, sweets.0, sweets.1, 9.0) });
     g.row(plot, &Row { scale: (1.3, 2.0), paints: JOLLY, ..row(&["nutcracker", "candy_cane", "snowman", "snow_pine"], 0.0, 1.0, 24.0) });
+    g.row(plot, &Row { out: (0.0, 0.0), scale: (1.5, 1.5), ..row(LAMPS, 0.0, 1.0, 22.0) });
     g.wood(plot, &Row { out: (3.0, 0.0), scale: (1.0, 2.2), face: Face::Any, ..row(&["snow_pine"], 0.0, 1.0, 1.0) }, 230, 130.0);
     let first = plot.pieces.len();
     g.wood(plot, &Row { out: (14.0, 0.0), scale: (1.0, 1.4), ..row(HOUSES, 0.0, 1.0, 1.0) }, 60, 90.0);
     g.snow_in(plot, first, WALLS);
+    g.shore(plot, &Row { scale: (1.4, 2.4), paints: JOLLY, ..row(&["snow_pine", "snow_pine", "nutcracker", "candy_cane", "snow_pine"], 0.0, 1.0, 1.0) }, 40, 35.0);
     g.skyline(plot, TOWERS, STONE, 60, (80.0, 190.0));
     *plot.hills = grounds.hills.mesh(snow);
 }

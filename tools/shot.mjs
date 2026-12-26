@@ -101,6 +101,8 @@ async function run(code) {
 
 async function press(key, seconds) {
   const code = { key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key };
+  // Without its text and number, Enter presses no button
+  if (key === 'Enter') Object.assign(code, { text: '\r', windowsVirtualKeyCode: 13 });
   await send('Input.dispatchKeyEvent', { type: 'keyDown', ...code });
   await sleep(seconds);
   await send('Input.dispatchKeyEvent', { type: 'keyUp', ...code });
