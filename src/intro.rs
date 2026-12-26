@@ -98,7 +98,13 @@ impl Default for Intro {
 
 impl Intro {
     pub fn new(course: &Course) -> Self {
-        let scenes = [(Take::Bend, bend(course)), (Take::Jump, jump(course)), (Take::Smash, smash(course)), (Take::Stars, stars(course))];
+        let scenes = [
+            (Take::Bend, bend(course)),
+            (Take::Jump, jump(course)),
+            (Take::Smash, smash(course)),
+            (Take::Stars, stars(course)),
+            (Take::Wings, wings(course)),
+        ];
         Self { cuts: scenes.into_iter().filter_map(|(take, spot)| Some((take, spot?))).collect(), ..Self::default() }
     }
 
@@ -122,6 +128,7 @@ impl Intro {
             Take::Smash | Take::Stars => -14.0,
             Take::Bend => -6.0,
             Take::Jump => 5.0,
+            Take::Wings => 12.0,
             _ => 0.0,
         }
     }
@@ -213,6 +220,12 @@ fn stars(course: &Course) -> Option<Spot> {
     Some(Spot { s: first.spot.s - 14.0, ..first.spot })
 }
 
+// Up from the middle of the longest lane, with room to fly on
+fn wings(course: &Course) -> Option<Spot> {
+    let (lane, l) = course.lanes.iter().enumerate().max_by(|a, b| a.1.len().total_cmp(&b.1.len()))?;
+    Some(Spot { lane, s: l.len() * 0.4, x: 0.0 })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,9 +251,9 @@ mod tests {
                 seen.push(game.hud.take);
             }
         }
-        let round = [Take::Bend, Take::Jump, Take::Smash, Take::Stars, Take::Ready].map(|t| t as u32 as f32);
-        assert_eq!(seen[..6], [&[Take::Hello as u32 as f32], &round[..]].concat());
-        assert_eq!(seen[6..11], round);
+        let round = [Take::Bend, Take::Jump, Take::Smash, Take::Stars, Take::Wings, Take::Ready].map(|t| t as u32 as f32);
+        assert_eq!(seen[..7], [&[Take::Hello as u32 as f32], &round[..]].concat());
+        assert_eq!(seen[7..13], round);
         game.start(2);
         assert!(game.phase == Phase::Count && game.hud.time == 0.0);
         game.step(1.0 / 60.0, 1.6);
