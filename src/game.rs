@@ -463,7 +463,7 @@ impl Game {
             if self.player.mode == Mode::Floor {
                 dizzy(self.puppet.parts(), self.clock, self.player.fall.daze(), queue);
             }
-            self.crowd.draw(&self.wardrobe, view.eye, queue);
+            self.crowd.draw(&self.wardrobe, view, queue);
             self.stars.draw(view.eye, queue);
             self.furniture.draw(view.eye, queue);
             self.smash.draw(view.eye, queue);

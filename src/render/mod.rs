@@ -28,7 +28,8 @@ pub use thin::{Stretch, thin};
 
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2, Vec3};
+use crate::core::ramp;
+use glam::{Affine3A, Mat4, Vec2, Vec3};
 
 #[derive(Clone, Copy)]
 pub struct View {
@@ -42,7 +43,18 @@ pub struct View {
     pub time: f32,
 }
 
+// Things whose skin is nearer the eye than this many metres dwindle, and are gone at the first
+const GONE: f32 = 1.4;
+const WHOLE: f32 = 3.4;
+
 impl View {
+    // Shrinks a thing about its middle before it can fill the screen. `off` is metres from the eye to its skin
+    pub fn shy(&self, middle: Vec3, off: f32) -> Option<Affine3A> {
+        let share = ramp(GONE, WHOLE, off);
+        let shrunk = || Affine3A::from_translation(middle) * Affine3A::from_scale(Vec3::splat(share)) * Affine3A::from_translation(-middle);
+        (share > 0.0).then(|| if share < 1.0 { shrunk() } else { Affine3A::IDENTITY })
+    }
+
     pub fn matrix(&self, aspect: f32) -> Mat4 {
         Mat4::perspective_rh_gl(self.fov, aspect, 0.2, 900.0) * Mat4::look_at_rh(self.eye, self.target, self.up)
     }

@@ -3,7 +3,7 @@ use super::models::{Fan, Pit};
 use super::{Scene, Theme};
 use crate::character::{Act, Job, Wardrobe};
 use crate::core::{Rgb, Rng, Spring, Tune, color::WHITE, mix, ramp, wave};
-use crate::course::hole::{DEPTH, NECK, reach};
+use crate::course::hole::{Bump, DEPTH, NECK, reach};
 use crate::course::{Course, Hole, Restaurant};
 use crate::fx::Strike;
 use crate::render::{MeshId, Queue, View};
@@ -28,6 +28,8 @@ const GATE: f32 = 0.95;
 const STONES: usize = 26;
 const GEMS: usize = 20;
 const STRINGS: usize = 9;
+// Metres from the middle of a crystal or a string of lights to most of its skin
+const TRINKET: f32 = 1.0;
 const GEM: [Rgb; 4] = [Rgb::hex(0x4fe3ff), Rgb::hex(0xff7ad0), Rgb::hex(0xb48cff), Rgb::hex(0x7dffb0)];
 // Metres up at which the light starts to change on the way down, and at which it is the cave's own
 const DUSK: f32 = 2.0;
@@ -42,7 +44,7 @@ struct Piece {
 
 struct Bumped {
     mesh: MeshId,
-    at: Affine3A,
+    bump: Bump,
     shake: Spring,
 }
 
@@ -54,6 +56,8 @@ pub struct Pitfall {
     dug: bool,
     top: Vec<Piece>,
     deep: Vec<Piece>,
+    // Small things on the wall that the eye comes close to
+    trinkets: Vec<Piece>,
     bumps: Vec<Bumped>,
     crowd: Audience,
     staff: Audience,
@@ -77,6 +81,7 @@ impl Pitfall {
             dug: false,
             top: Vec::new(),
             deep: Vec::new(),
+            trinkets: Vec::new(),
             bumps: Vec::new(),
             crowd: Audience::default(),
             staff: Audience::default(),
@@ -88,6 +93,7 @@ impl Pitfall {
     pub fn build(&mut self, course: &Course, theme: &Theme, wardrobe: &Wardrobe) {
         self.top.clear();
         self.deep.clear();
+        self.trinkets.clear();
         self.bumps.clear();
         self.crowd.gather(course.pool);
         self.dug = course.hole.is_some();
@@ -97,8 +103,7 @@ impl Pitfall {
         self.staff.gather(hole.world(-Vec3::Y * DEPTH));
         let mut rng = Rng::new(course.level as u64 + 6100);
         for bump in &hole.bumps {
-            let at = Affine3A::from_rotation_translation(bump.turn, bump.pos);
-            self.bumps.push(Bumped { mesh: self.models.bumps[bump.kind as usize], at, shake: Spring::default() });
+            self.bumps.push(Bumped { mesh: self.models.bumps[bump.kind as usize], bump: *bump, shake: Spring::default() });
         }
         self.dress(hole, theme, &mut rng);
         self.furnish(hole, course.level, wardrobe);
@@ -154,7 +159,7 @@ impl Pitfall {
             let turn = i as f32 * 2.4 + rng.signed() * 0.4;
             let tilt = Quat::from_rotation_y(turn + PI) * Quat::from_rotation_x(1.0);
             let at = sized(round(turn, reach(turn, depth) + 0.1, -depth), tilt, Vec3::splat(rng.range(0.9, 1.7)));
-            self.put(true, self.models.crystals, at, GEM[i % GEM.len()], WHITE);
+            self.trinkets.push(Piece { mesh: self.models.crystals, at: self.at * at, a: GEM[i % GEM.len()], b: WHITE });
         }
         for (i, turn) in [1.9, 2.25, -1.95, -2.3, 0.9, -0.7].into_iter().enumerate() {
             let at = sized(round(turn, 12.4, -DEPTH), Quat::from_rotation_y(turn * 2.0), Vec3::splat(rng.range(1.5, 2.6)));
@@ -164,7 +169,7 @@ impl Pitfall {
             let depth = mix(16.0, NECK - 6.0, i as f32 / (STRINGS - 1) as f32);
             let turn = i as f32 * 1.9;
             let at = sized(round(turn, reach(turn, depth) - 0.55, -depth), Quat::from_rotation_y(turn + PI), Vec3::ONE);
-            self.put(true, self.models.lights, at, WHITE, WHITE);
+            self.trinkets.push(Piece { mesh: self.models.lights, at: self.at * at, a: WHITE, b: WHITE });
         }
         for i in 0..7 {
             // None hang in front of the restaurant's sign
@@ -223,8 +228,15 @@ impl Pitfall {
         self.top.iter().for_each(|p| queue.push(p.mesh, p.at, p.a, p.b));
         // Nobody sees far down before they are over it
         if near < INSIDE || view.eye.y < mouth.y {
-            for b in &self.bumps {
-                queue.push(b.mesh, b.at * Affine3A::from_rotation_x(b.shake.value) * Affine3A::from_rotation_z(b.shake.value * 0.6), WHITE, WHITE);
+            for Bumped { mesh, bump, shake } in &self.bumps {
+                let Some(shy) = view.shy(bump.pos, bump.skin(view.eye).0) else { continue };
+                let shaken = bump.turn * Quat::from_rotation_x(shake.value) * Quat::from_rotation_z(shake.value * 0.6);
+                queue.push(*mesh, shy * Affine3A::from_rotation_translation(shaken, bump.pos), WHITE, WHITE);
+            }
+            for p in &self.trinkets {
+                let middle = Vec3::from(p.at.translation);
+                let Some(shy) = view.shy(middle, middle.distance(view.eye) - TRINKET) else { continue };
+                queue.push(p.mesh, shy * p.at, p.a, p.b);
             }
             self.deep.iter().for_each(|p| queue.push(p.mesh, p.at, p.a, p.b));
             if let Some(badge) = self.badge {

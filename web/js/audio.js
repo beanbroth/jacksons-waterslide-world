@@ -129,7 +129,8 @@ on(EVENT.Thud, ({ a, c, x }) => {
   play('groan', { volume, x, wait: 0.5 });
   if (c) return;
   play('land', { volume, pitch: 0.7, x });
-  play('daze', { wait: 0.8 });
+  play('birds', { wait: 0.8 });
+  play('birds', { wait: 2.1 });
   play('cheer', { wait: 1.6, volume: 0.6 });
 });
 on(EVENT.Poke, ({ x }) => play('squeak', { x }));
