@@ -80,8 +80,7 @@ fn swinging_clears_the_rim() {
     assert_eq!(still, 0);
 }
 
-// However slowly, whoever steers to a side goes up over the rim there, but for a loop and the rims between two paths that
-// are about to join
+// However slowly, whoever steers to a side goes up over the rim there, but for a loop and right before a rim ends
 #[test]
 fn steering_to_a_side_always_clears_the_rim() {
     for level in 1..=10 {
@@ -101,7 +100,7 @@ fn steering_to_a_side_always_clears_the_rim() {
                         left -= 1.0 / 60.0;
                     }
                     tries += 1;
-                    if rider.mode == Mode::Slide {
+                    if rider.mode == Mode::Slide && rider.spot.x * side > course.frame(rider.spot).half_width() - 1.0 {
                         stuck += 1;
                         println!("level {level}: lane {lane} of {:.0} m at {s} to {side} ends at {:?} of {:.1}", l.len(), rider.spot, course.frame(rider.spot).half_width());
                     }
@@ -109,7 +108,7 @@ fn steering_to_a_side_always_clears_the_rim() {
             }
         }
         println!("level {level}: {stuck} of {tries} stuck");
-        assert!(stuck * 15 < tries, "level {level}: {stuck} of {tries} stuck");
+        assert!(stuck * 40 < tries, "level {level}: {stuck} of {tries} stuck");
     }
 }
 

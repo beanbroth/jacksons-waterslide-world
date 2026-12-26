@@ -340,24 +340,20 @@ impl Rider {
             Step::Off { lane: end } => {
                 self.spot = Spot { lane: end, s: course.lanes[end].len(), x: self.spot.x };
                 self.settle(course, vel, dt);
-                self.take_off(course, end, self.along * self.speed, side.dot(self.across), fx);
+                let sway = side.dot(self.across);
+                let twist = (self.steer + sway / STEER + self.twist).clamp(-1.0, 1.0);
+                self.flight = Some(Flight::launch(course, end, self.spot.x, self.pos, self.along * self.speed, sway * 0.5, twist));
+                self.mode = Mode::Fly;
+                // The flight starts from where the seam left the body
+                self.seam = SpringVec3::default();
+                (self.lift, self.rise) = (0.0, 0.0);
+                // Fx makes the player's own water from its moves
+                if self.player {
+                    fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
+                } else {
+                    fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
+                }
             }
-        }
-    }
-
-    // Off the end of a lane. `sway` is its speed across and `vel` the rest of it
-    pub(super) fn take_off(&mut self, course: &Course, end: usize, vel: Vec3, sway: f32, fx: &mut Fx) {
-        let twist = (self.steer + sway / STEER + self.twist).clamp(-1.0, 1.0);
-        self.flight = Some(Flight::launch(course, end, self.spot.x, self.pos, vel, sway * 0.5, twist));
-        self.mode = Mode::Fly;
-        // The flight starts from where the seam left the body
-        self.seam = SpringVec3::default();
-        (self.lift, self.rise) = (0.0, 0.0);
-        // Fx makes the player's own water from its moves
-        if self.player {
-            fx.say(Event::Fly, self.pos, self.speed, 0.0, 0.0);
-        } else {
-            fx.spray(self.ground, self.vel, Vec3::Y * 2.0, 0.6 * self.wet);
         }
     }
 

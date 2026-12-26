@@ -16,16 +16,19 @@ const LIFT: f32 = 0.8;
 const GRAVITY: f32 = 26.0;
 const LOWEST: f32 = 2.0;
 const HIGHEST: f32 = 5.0;
+// Where the slide ahead is short a jump shrinks to fit, down to this many metres and seconds
+const LEAST: f32 = 0.7;
+const QUICKEST: f32 = 0.45;
 // Metres short of the edge where a rider is let go up the wall
 const LET_GO: f32 = 1.5;
 const REST: f32 = 0.35;
-// Seconds a jump may take
-const AIR: f32 = 1.4;
 // Beside a row of stars, metres before its take-off and metres short of the edge that are enough to go
 const EARLY: f32 = 4.0;
 const SHORT: f32 = 0.5;
 // A jump this near a row of stars follows it
 const NEAR: f32 = 10.0;
+// Metres before the end of a rim by which a jump is back
+const END_ROOM: f32 = 1.5;
 // Metres before a loop by which a jump is back, and past it where one may start
 const LOOP_ROOM: (f32, f32) = (16.0, 4.0);
 // How far the rims of two lanes may be apart where a jump goes from one lane to the next
@@ -58,20 +61,20 @@ impl Rider {
         if let Some(l) = self.row(course) {
             return (l.spot.s - self.spot.s < EARLY).then_some(side);
         }
-        self.lands(course, side, self.speed * AIR).then_some(side)
+        (self.room(course, side) > self.speed * QUICKEST).then_some(side)
     }
 
-    // Whether a jump over this rim comes back on to the slide: not into a loop, and not where the rim ends as two lanes join
-    fn lands(&self, course: &Course, side: f32, reach: f32) -> bool {
-        let Spot { lane, s, .. } = self.spot;
-        let looping = |l: &Loop| l.lane == lane && s + reach > l.from - LOOP_ROOM.0 && s < l.to() + LOOP_ROOM.1;
-        if course.loops.iter().any(looping) {
-            return false;
-        }
-        match course.advance(Spot { x: edge(&course.lanes[lane].frame(s + reach)) * side, ..self.spot }, reach) {
-            Step::On(there) => there.lane == lane || edge(&course.lanes[there.lane].frame(0.0)) - there.x * side < JOINT,
-            Step::Off { .. } => true,
-        }
+    // Metres of this rim ahead that a jump may use: up to a loop, a ramp or where the rim ends as two lanes join
+    fn room(&self, course: &Course, side: f32) -> f32 {
+        let (Spot { lane, s, .. }, l) = (self.spot, &course.lanes[self.spot.lane]);
+        let loops = course.loops.iter().filter(|l| l.lane == lane && s < l.to() + LOOP_ROOM.1);
+        let before = loops.map(|l| l.from - LOOP_ROOM.0 - s).fold(f32::MAX, f32::min);
+        let end = l.len() - s;
+        let goes_on = match course.advance(Spot { x: edge(&l.frame(l.len())) * side, ..self.spot }, end) {
+            Step::On(there) => edge(&course.lanes[there.lane].frame(0.0)) - there.x * side < JOINT,
+            Step::Off { .. } => false,
+        };
+        if goes_on { before } else { before.min(end - END_ROOM) }
     }
 
     // Up off the edge, once it is `there` or near enough to a row of stars. `climb` is its speed up the wall
@@ -84,7 +87,8 @@ impl Rider {
             Some(l) => Arc { reach: l.arc.reach + l.spot.s - spot.s, ..l.arc },
             None => {
                 let high = (climb * LIFT).powi(2) / (2.0 * GRAVITY) * self.speed / CRUISE;
-                Arc::new(f, side, high.clamp(LOWEST, HIGHEST), self.speed)
+                let (arc, room) = (Arc::new(f, side, high.clamp(LOWEST, HIGHEST), self.speed), self.room(course, side));
+                if arc.reach < room { arc } else { Arc { high: (arc.high * (room / arc.reach).powi(2)).max(LEAST), reach: room, ..arc } }
             }
         };
         let from = arc.at(f, 0.0);
@@ -108,30 +112,27 @@ impl Rider {
         self.wet = 0.0;
         rim.share = ((self.spot.s + by - rim.from) / rim.arc.reach).min(1.0);
         rim.arc.inward = INWARD - STEER * self.steer * rim.arc.side;
-        let (spot, past, off) = match course.advance(self.spot, by) {
-            Step::On(spot) => (spot, 0.0, false),
-            Step::Off { lane } => (Spot { lane, s: course.lanes[lane].len(), ..self.spot }, self.spot.s + by - course.lanes[lane].len(), true),
+        let spot = match course.advance(self.spot, by) {
+            Step::On(spot) => spot,
+            // It lands at the very end of a ramp, and flies off it next
+            Step::Off { lane } => Spot { lane, s: course.lanes[lane].len(), ..self.spot },
         };
         if spot.lane != self.spot.lane {
             rim.from -= course.lanes[self.spot.lane].len();
         }
-        if self.player && !off {
+        if self.player {
             self.tell_road(course, spot, fx);
         }
         self.rim = Some(rim);
         let f = course.frame(spot);
         let (last, at, edge) = (self.pos, rim.arc.at(&f, rim.share), edge(&f));
         self.spot = Spot { x: at.x.clamp(-edge, edge), ..spot };
-        self.pos = f.pos + f.tangent * past + f.right * at.x + f.up * at.y + self.settling(dt);
+        self.pos = f.pos + f.right * at.x + f.up * at.y + self.settling(dt);
         self.vel = (self.pos - last) / dt;
         (self.along, self.across) = (f.tangent, f.right);
         (self.up, self.ground) = (f.normal(self.spot.x), f.point(self.spot.x));
         self.drift = self.vel.dot(f.right);
-        if off {
-            // The slide ends under it, and it flies on from where it is
-            self.rim = None;
-            self.take_off(course, spot.lane, self.vel.reject_from_normalized(f.right), self.drift, fx);
-        } else if rim.share >= 1.0 {
+        if rim.share >= 1.0 {
             self.rim = None;
             self.rim_rest = REST;
             self.land(course, self.spot, SOFT, fx);
