@@ -139,8 +139,8 @@ def lounger():
 # A blown-up yellow cab, afloat at z = 0
 def taxi():
     yellow, glass, red = paint("#ffc20e", gloss=0.85), paint("#bfe9ff", gloss=0.9), paint("#f0322d", gloss=0.7)
-    box((2.3, 4.6, 1.3), yellow, place((0, 0, 0.35)), 0.34, 2)
-    box((2.0, 2.5, 1.2), yellow, place((0, 0.25, 1.45)), 0.3, 2, taper=0.82)
+    box((2.3, 4.6, 1.3), yellow, place((0, 0, 0.35)), 0.34, 1)
+    box((2.0, 2.5, 1.2), yellow, place((0, 0.25, 1.45)), 0.3, 1, taper=0.82)
     for y, lean in ((-0.98, -13), (1.48, 13)):
         box((1.45, 0.1, 0.62), glass, place((0, y, 1.55), (lean, 0, 0)), 0)
     for x in (-1, 1):
