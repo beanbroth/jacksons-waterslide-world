@@ -91,7 +91,7 @@ pub fn furnish(plot: &mut Plot) {
     let g = &mut grounds;
     let flip = (plot.course.level / 5) % 2 == 1;
     let (first, second) = if flip { (0.5, 0.2) } else { (0.2, 0.5) };
-    cyclone(plot, g, first, 1.0);
+    cyclone(plot, g, first, 1.4);
     wonder_wheel(plot, g, second, 1.35);
     parachute_jump(plot, g, 0.8, 1.0);
     wonder_wheel(plot, g, 1.0, 1.35);
@@ -104,6 +104,7 @@ pub fn furnish(plot: &mut Plot) {
     g.row(plot, &Row { scale: (1.5, 2.0), ..row(&["hot_dog", "ice_cream", "big_top"], 0.0, 0.7, 47.0) });
     g.row(plot, &Row { out: (1.0, 5.0), scale: (1.7, 2.6), ..row(&["umbrella", "umbrella", "booth"], 0.4, 0.7, 11.0) });
     g.row(plot, &Row { out: (0.0, 6.0), scale: (1.7, 2.6), ..row(&["umbrella", "umbrella", "lifeguard_tower", "umbrella", "sandcastle", "umbrella"], 0.68, 1.0, 7.0) });
+    g.row(plot, &Row { out: (0.0, 0.0), scale: (1.5, 1.5), ..row(&["lamp_post"], 0.0, 1.0, 18.0) });
     g.wood(plot, &Row { out: (5.0, 0.0), scale: (1.0, 1.7), face: Face::Any, ..row(&["umbrella", "umbrella", "umbrella", "sandcastle"], 0.55, 1.0, 1.0) }, 130, 90.0);
     g.wood(plot, &Row { out: (12.0, 0.0), scale: (1.0, 1.6), face: Face::Any, ..row(&["big_top", "umbrella"], 0.0, 0.5, 1.0) }, 60, 110.0);
 

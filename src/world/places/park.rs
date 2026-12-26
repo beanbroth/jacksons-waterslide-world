@@ -103,7 +103,7 @@ pub fn furnish(plot: &mut Plot) {
     let mut ponds = Vec::new();
     let flip = (plot.course.level / 5) % 2 == 1;
     let (first, second) = if flip { (0.18, 0.45) } else { (0.45, 0.18) };
-    g.landmark(plot, &[("belvedere", 0.0)], first, 2.4, 2.0);
+    g.landmark(plot, &[("belvedere", 0.0)], first, 2.0, 2.0);
     if let Some(carousel) = g.landmark(plot, &[("carousel", 0.0)], second, 2.4, 6.0) {
         plot.pieces.last_mut().expect("the carousel").motion = Motion::Turn(0.05);
         g.ring(plot, &carousel, &row(&["bench"], 0.0, 1.0, 1.0), 8, 26.0);
@@ -116,6 +116,7 @@ pub fn furnish(plot: &mut Plot) {
     g.row(plot, &Row { out: (0.0, 3.0), scale: (1.1, 1.8), paints: LEAVES, face: Face::Any, ..row(TREES, 0.0, 1.0, 9.0) });
     g.row(plot, &Row { scale: (1.0, 1.3), ..row(&["horse_statue", "booth", "fountain"], 0.05, 1.0, 71.0) });
     g.row(plot, &Row { out: (0.0, 1.0), scale: (1.5, 1.5), ..row(&["bench"], 0.0, 1.0, 26.0) });
+    g.row(plot, &Row { out: (0.0, 0.0), scale: (1.5, 1.5), ..row(&["lamp_post"], 0.0, 1.0, 18.0) });
     g.wood(plot, &Row { out: (4.0, 0.0), scale: (0.9, 1.7), paints: LEAVES, face: Face::Any, ..row(TREES, 0.0, 1.0, 1.0) }, 420, 130.0);
 
     g.float(plot, &Row { out: (2.0, 14.0), scale: (1.0, 1.7), face: Face::Any, paints: JOLLY, ..row(&["kite"], 0.0, 1.0, 45.0) }, (4.0, 13.0), Motion::Bob);

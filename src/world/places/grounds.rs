@@ -23,6 +23,8 @@ const OVERHEAD: f32 = 15.0;
 const CAP: f32 = 0.08;
 // A house's shaft as a share of its own size, and the metres past which only the shaft shows
 const INSIDE: f32 = 0.93;
+// Just wider than the house, so its windows show on the bare walls at either end
+const WINDOWS: f32 = 1.01;
 const HOUSE_SIGHT: f32 = 125.0;
 // The share of houses with a wreath, and how many times its own size that is
 const WREATHS: f32 = 0.6;
@@ -286,7 +288,7 @@ impl Grounds {
             let middle = house.pos + turn * (house.model.low.midpoint(house.model.high) * house.scale).with_y(0.0);
             let roof = Vec3::Y * house.model.high.y * house.scale.y;
             let top = Piece { scale: Vec3::new(size.x, CAP * size.y, size.z) / (cap.high - cap.low), ..Piece::new(plot.library, "snowcap", middle + roof - Vec3::Y * 0.6 * CAP * size.y, house.yaw) };
-            let core = Piece { scale: size * INSIDE / (shaft.high - shaft.low), sight: CITY_SIGHT, ..Piece::new(plot.library, "shaft", middle, house.yaw) };
+            let core = Piece { scale: size * Vec3::new(WINDOWS, INSIDE, INSIDE) / (shaft.high - shaft.low), sight: CITY_SIGHT, ..Piece::new(plot.library, "shaft", middle, house.yaw) };
             plot.pieces[i].sight = HOUSE_SIGHT;
             plot.pieces.extend([Piece { sight: CITY_SIGHT, ..top }, core.tint(wall, WHITE)]);
             if self.rng.chance(WREATHS) {

@@ -4,7 +4,7 @@ use crate::core::Rgb;
 use crate::course::Ending;
 use crate::world::hills::{BAY, Site, Soil};
 use crate::world::land::Land;
-use crate::world::piece::{Motion, Piece};
+use crate::world::piece::Piece;
 use crate::world::{Ground, Scene, Theme};
 use glam::{Quat, Vec3};
 
@@ -19,16 +19,17 @@ const STONE: Paints = &[(0xe9c9a0, 0xfff0d2), (0xd9a986, 0xf7e0c4), (0xc98a70, 0
 const HOUSES: &[&str] = &["brownstone", "redbrick", "bakery", "walkup", "corner", "rowhouses", "cafe", "market"];
 // The colour of each house's walls, for how it looks from far off
 const WALLS: &[(&str, u32)] = &[
-    ("brownstone", 0x6a5e57),
-    ("redbrick", 0xb85a52),
+    ("brownstone", 0x8a5f49),
+    ("redbrick", 0xb9533f),
     ("bakery", 0xb0643c),
     ("walkup", 0xb1ad96),
-    ("corner", 0x9c4a3a),
+    ("corner", 0xa8503c),
     ("rowhouses", 0xb0643c),
     ("cafe", 0xc98a5c),
     ("market", 0x456275),
 ];
 const SWEETS: &[&str] = &["candy_cane", "gingerbread_house", "nutcracker", "gift", "ornament", "gingerbread_man", "peppermint", "candy_cane", "snowman"];
+const LAMPS: &[&str] = &["lamp_post"];
 const TOWERS: &[&str] = &["tower_deco", "tower_step", "tower_crown", "tower_brick"];
 
 const RED: (u32, u32) = (0xe3202c, 0xffc233);
@@ -71,7 +72,7 @@ pub fn theme() -> Theme {
         sea: Rgb::hex(0x3f8fdc),
         shallows: Rgb::hex(0x9fe4f8),
         cloud: Rgb::hex(0xfff0ea),
-        night: 0.0,
+        night: 0.3,
         snow: 1.0,
         haze: 0.0028,
         ground: Ground::Land(Land {
@@ -129,6 +130,7 @@ pub fn furnish(plot: &mut Plot) {
     g.row(plot, &Row { scale: (1.5, 2.2), paints: CANDY, ..row(&["candy_cane"], sweets.0, sweets.1, 14.0) });
     g.row(plot, &Row { out: (0.0, 4.0), scale: (1.6, 2.4), paints: JOLLY, ..row(SWEETS, sweets.0, sweets.1, 9.0) });
     g.row(plot, &Row { scale: (1.3, 2.0), paints: JOLLY, ..row(&["nutcracker", "candy_cane", "snowman", "snow_pine"], 0.0, 1.0, 24.0) });
+    g.row(plot, &Row { out: (0.0, 0.0), scale: (1.5, 1.5), ..row(LAMPS, 0.0, 1.0, 22.0) });
     g.wood(plot, &Row { out: (3.0, 0.0), scale: (1.0, 2.2), face: Face::Any, ..row(&["snow_pine"], 0.0, 1.0, 1.0) }, 230, 130.0);
     let first = plot.pieces.len();
     g.wood(plot, &Row { out: (14.0, 0.0), scale: (1.0, 1.4), ..row(HOUSES, 0.0, 1.0, 1.0) }, 60, 90.0);

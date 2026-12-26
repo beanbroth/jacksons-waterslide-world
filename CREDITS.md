@@ -44,7 +44,6 @@ Thinned, recoloured and packed by `tools/pack.sh`. "CC BY 3.0" is https://creati
 | Wide tree | Poly by Google | https://poly.pizza/m/6pwiq7hSrHr | CC BY 3.0 |
 | Tall tree | ParfaitUwU | https://poly.pizza/m/MSuchZNT2G | CC BY 3.0 |
 | Bridge (Bow Bridge) | Poly by Google | https://poly.pizza/m/ccxRFIgIvIL | CC BY 3.0 |
-| Castle (Belvedere) | jeremy | https://poly.pizza/m/0TfSw65gU2G | CC BY 3.0 |
 | Rowboat | Poly by Google | https://poly.pizza/m/adoP7kR7S17 | CC BY 3.0 |
 | Bench | Poly by Google | https://poly.pizza/m/2EvQDFgG1H3 | CC BY 3.0 |
 | Fountain | Poly by Google | https://poly.pizza/m/7AydBrjR2Ss | CC BY 3.0 |
