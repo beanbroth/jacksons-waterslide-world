@@ -6,12 +6,12 @@ use glam::{Vec2, Vec3, Vec3Swizzles};
 pub const MAT: f32 = 15.0;
 pub const RIM: f32 = 18.0;
 // Metres its cloth may come down
-pub const SAGS: f32 = 7.0;
+pub const SAGS: f32 = 4.0;
 // Level metres from the lip of the ramp to its middle and on to the next lane, and how far it lies under both
 const REACH: [f32; 2] = [32.0, 27.0];
 const UNDER: [f32; 2] = [14.0, 11.5];
 // Metres past its middle where it throws everyone, and metres into the next lane where they come down
-pub const THROWN: f32 = 1.5;
+pub const THROWN: f32 = 2.0;
 pub const TOUCHDOWN: f32 = 10.0;
 // Height of a rider's middle over what it lies on
 const RIDE: f32 = 0.45;

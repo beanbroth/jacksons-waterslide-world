@@ -334,7 +334,7 @@ impl Scatter<'_> {
             self.props.push(PropSpot { kind, pos: f.point(x), yaw, scale: PILE_SIZE, spot: Spot { lane: bounce.lane, s, x }, look: i });
         }
         let (lane, row) = (bounce.lane + 1, self.row());
-        let way = bounce.throw(&self.lanes[lane], bounce.middle + bounce.ahead * (THROWN + 1.0), 0.0);
+        let way = bounce.throw(&self.lanes[lane], bounce.middle + bounce.ahead * THROWN, 0.0);
         for i in 0..UP_STARS {
             let pos = way.at(mix(UP_FROM[0], UP_FROM[1], i as f32 / (UP_STARS - 1) as f32));
             let left = (way.to - pos).dot(bounce.ahead);

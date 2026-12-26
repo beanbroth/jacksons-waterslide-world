@@ -58,7 +58,7 @@ export function calls(slot, open, busy) {
   on(EVENT.Soar, () => news(SOAR, YELLOW));
   on(EVENT.Row, () => news(ROW, YELLOW));
   on(EVENT.Loop, ({ a }) => { if (!a) news(LOOP, ORANGE); });
-  on(EVENT.Bounce, ({ a, c }) => { if (a === 2 && !c) news(BOUNCE, ORANGE); });
+  on(EVENT.Bounce, ({ a, c }) => { if (a === 1 && !c) news(BOUNCE, ORANGE); });
   on(EVENT.Fork, () => news(PICK, YELLOW));
   on(EVENT.Path, ({ a }) => { if (PATHS[a]) news(...PATHS[a]); });
   on(EVENT.Place, ({ a }) => { if (a === 1 && clock > 4) news(FIRST, YELLOW); });

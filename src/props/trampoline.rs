@@ -17,18 +17,18 @@ const FAR: f32 = 230.0;
 const PADS: usize = 16;
 const PAD_HIGH: f32 = 0.55;
 // How the cloth swings once whoever stretched it has gone
-const WOBBLE: Tune = Tune::new(2.1, 0.13);
+const WOBBLE: Tune = Tune::new(4.2, 0.2);
 // Metres it is stretched either side of a rider and of a toy, before the rim holds it
-const WIDE: f32 = 3.4;
+const WIDE: f32 = 3.8;
 const SMALL: f32 = 1.7;
 // How fast a toy pushes it down, how much the cloth may swing already for that to show, and the rest a toy has after it
 const TAP: f32 = 7.0;
 const CALM: f32 = 0.35;
 const TAPPED: f32 = 0.2;
 // A ripple's metres a second, seconds, and metres high for the hardest landing
-const RUNS: f32 = 15.0;
-const LASTS: f32 = 1.4;
-const HIGH: f32 = 0.75;
+const RUNS: f32 = 24.0;
+const LASTS: f32 = 0.9;
+const HIGH: f32 = 0.5;
 // Speed that the hardest landing comes down at
 const HARD: f32 = 30.0;
 const TOYS_ON_IT: usize = 14;
@@ -229,7 +229,7 @@ impl Trampoline {
                 }
             }
         }
-        if gone && player.press.landings > 1 {
+        if gone {
             self.toss(course, &bounce, player, smash, fx);
         }
     }
