@@ -1,4 +1,4 @@
-mod flight;
+pub mod flight;
 mod fork;
 mod frame;
 mod furniture;
@@ -130,6 +130,8 @@ pub struct StarSpot {
     pub pos: Vec3,
     pub up: Vec3,
     pub spot: Spot,
+    // Stars laid out together share one, and all of them caught earn a little speed
+    pub row: usize,
 }
 
 pub struct Course {
