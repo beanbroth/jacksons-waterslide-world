@@ -1,6 +1,6 @@
 use crate::core::Rgb;
 use bytemuck::{Pod, Zeroable};
-use glam::{Affine3A, Vec2, Vec3};
+use glam::{Affine3A, Mat3A, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
 
 #[repr(C)]
@@ -23,6 +23,8 @@ pub fn pack(n: Vec3) -> [i8; 4] {
 pub struct MeshData {
     pub verts: Vec<Vertex>,
     pub indices: Vec<u16>,
+    // Casts no shadow, like the walls round something that should stay light
+    pub shadeless: bool,
 }
 
 // Which of an instance's two colours paints a surface. The paint's own colour multiplies it
@@ -66,6 +68,9 @@ impl Paint {
 pub struct Builder {
     mesh: MeshData,
     at: Affine3A,
+    // Of `at`: what turns its normals, and whether it mirrors
+    turn: Mat3A,
+    mirrored: bool,
     paint: Paint,
 }
 
@@ -77,11 +82,13 @@ impl Default for Builder {
 
 impl Builder {
     pub fn new() -> Self {
-        Self { mesh: MeshData::default(), at: Affine3A::IDENTITY, paint: Paint::A }
+        Self { mesh: MeshData::default(), at: Affine3A::IDENTITY, turn: Mat3A::IDENTITY, mirrored: false, paint: Paint::A }
     }
 
     pub fn at(&mut self, at: Affine3A) -> &mut Self {
         self.at = at;
+        self.turn = at.matrix3.inverse().transpose();
+        self.mirrored = at.matrix3.determinant() < 0.0;
         self
     }
 
@@ -105,7 +112,7 @@ impl Builder {
 
     // A corner of something printed just over another surface, `layer` prints up. Rough copies keep them apart
     pub fn print(&mut self, pos: Vec3, normal: Vec3, layer: u8) -> u16 {
-        let normal = (self.at.matrix3.inverse().transpose() * normal).normalize_or(Vec3::Y);
+        let normal = (self.turn * normal).normalize_or(Vec3::Y);
         self.mesh.verts.push(Vertex {
             pos: self.at.transform_point3(pos).to_array(),
             normal: pack(normal),
@@ -117,8 +124,7 @@ impl Builder {
 
     pub fn triangle(&mut self, a: u16, b: u16, c: u16) -> &mut Self {
         // A mirrored transform turns the winding round
-        let flip = self.at.matrix3.determinant() < 0.0;
-        self.mesh.indices.extend_from_slice(&if flip { [a, c, b] } else { [a, b, c] });
+        self.mesh.indices.extend_from_slice(&if self.mirrored { [a, c, b] } else { [a, b, c] });
         self
     }
 

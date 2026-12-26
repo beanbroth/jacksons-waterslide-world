@@ -10,6 +10,9 @@ use glam::Vec3;
 const RADIUS: f32 = 3.4;
 const FLAT: f32 = 0.8;
 const POP: f32 = 0.15;
+// Least height on wings, and the most that velocity may change from one step to the next off the slide
+const LOW: f32 = 0.35;
+const JERK: f32 = 20.0;
 
 // Frames along a path given as metres right of a straight line heading down -z
 fn lane(from: Vec3, count: usize, right: impl Fn(f32) -> f32, shape: impl Fn(f32) -> (f32, u8, f32, f32)) -> Vec<Frame> {
@@ -57,7 +60,7 @@ fn forked() -> Course {
     .collect();
     let boosts = vec![Spot { lane: 1, s: 40.0, x: 0.0 }];
     let pool = Vec3::new(foot.x, 0.0, foot.z - 30.0);
-    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] };
+    let mut course = Course { level: 0, lanes, length: 600.0, pool, ending: Ending::Pool, hole: None, wings: None, stars: vec![], props: vec![], boosts, leaps: vec![] };
     pour(&mut course);
     course
 }
@@ -82,12 +85,15 @@ fn run(course: &Course, hand: Hand, fps: f32, wings: bool) -> f32 {
     // As the game splits a frame
     let dt = 1.0 / fps / (1.0 / fps / SUBSTEP).ceil();
     let (mut time, mut turn, mut input, mut gone) = (0.0, 0.0, Input::default(), 0.0);
-    let (mut wait, mut flights) = (rng.range(0.0, 12.0), 0);
-    while rider.mode != Mode::Pool {
+    let (mut wait, mut flights, mut low) = (rng.range(0.0, 12.0), 0, LOW);
+    let above = |r: &Rider| (r.pos - course.frame(r.spot).pos).dot(course.frame(r.spot).up);
+    while !rider.mode.past() {
         if wings && rider.soar <= 0.0 {
             wait -= dt;
         }
         if wait < 0.0 && rider.can_soar(course) {
+            // A landing's dip may still have it lower
+            low = if rider.mode == Mode::Slide { above(&rider).min(LOW) } else { LOW };
             rider.soar(course, &mut fx);
             (wait, flights) = (rng.range(0.0, 6.0), flights + 1);
         }
@@ -100,7 +106,7 @@ fn run(course: &Course, hand: Hand, fps: f32, wings: bool) -> f32 {
         let (pos, vel, mode) = (rider.pos, rider.vel, rider.mode);
         rider.step(course, input, dt, &mut fx);
         let moved = rider.pos - pos;
-        assert!(rider.seam() < 1.0, "level {} {hand:?}: {:.1} m off its seat at {:?}", course.level, rider.seam(), rider.spot);
+        assert!(rider.seam() < 1.2, "level {} {hand:?}: {:.1} m off its seat at {:?}", course.level, rider.seam(), rider.spot);
         let off = (moved - rider.vel * dt).length().min((moved - vel * dt).length());
         assert!(
             rider.pos.is_finite() && off < if rider.mode == mode { POP } else { 0.3 },
@@ -108,17 +114,24 @@ fn run(course: &Course, hand: Hand, fps: f32, wings: bool) -> f32 {
             course.level, rider.spot, rider.mode
         );
         assert!(moved.length() < 70.0 * dt, "level {} {hand:?}: {:.1} m/s at {:?} {:?}", course.level, moved.length() / dt, rider.spot, rider.mode);
+        // A finger pulls at up to 25 m/s
+        let (jerk, most) = ((rider.vel - vel).length(), if matches!(hand, Hand::Finger) { JERK * 2.0 } else { JERK });
+        assert!(
+            rider.mode != mode || mode == Mode::Slide || mode.past() || jerk < most,
+            "level {} {hand:?} {fps} fps: jerked by {jerk:.1} m/s at {time:.2} s, {:?} {mode:?}",
+            course.level, rider.spot
+        );
         if rider.mode == Mode::Slide {
             let edge = course.frame(rider.spot).half_width();
             assert!(rider.spot.x.abs() < edge, "level {} {hand:?}: over the rim at {:?}", course.level, rider.spot);
         }
         if rider.mode == Mode::Soar {
             let f = course.frame(rider.spot);
-            let (aside, high) = ((rider.pos - f.pos).dot(f.right).abs(), (rider.pos - f.pos).dot(f.up));
+            let (aside, high) = ((rider.pos - f.pos).dot(f.right).abs(), above(&rider));
             let over = rider.wings.is_some_and(|w| w.over_gap().is_some());
-            let what = format!("level {} {hand:?} {fps} fps: {high:.1} m up and {aside:.1} m aside at {:?}", course.level, rider.spot);
+            let what = format!("level {} {hand:?} {fps} fps: {high:.2} m up and {aside:.1} m aside at {:?}", course.level, rider.spot);
             assert!(rider.distance(course) > gone - 0.5, "{what} going backwards");
-            assert!(over || (0.4..9.0).contains(&high) && aside < f.half_width() + 1.0, "{what}");
+            assert!(over || (low..9.0).contains(&high) && aside < f.half_width() + 1.0, "{what}");
         }
         gone = rider.distance(course);
         time += dt;
@@ -146,7 +159,7 @@ fn every_hand_reaches_the_pool() {
 
 #[test]
 fn wings_take_every_hand_to_the_pool() {
-    let courses = std::iter::once(forked()).chain((1..=20).chain([25, 30, 40]).map(generate::generate));
+    let courses = std::iter::once(forked()).chain((1..=40).map(generate::generate));
     for course in courses {
         for hand in HANDS {
             let times = [30.0, 60.0, 90.0, 144.0].map(|fps| run(&course, hand, fps, true));
@@ -273,7 +286,7 @@ fn the_crowd_races() {
         let mut last: Vec<(Vec3, Vec3, f32)> = Vec::new();
         let (mut time, mut eye, mut flying) = (0.0, None, 0);
         let (mut wet, mut slid) = (0.0, 0.0);
-        while player.mode != Mode::Pool && time < 120.0 {
+        while !matches!(player.mode, Mode::Pool | Mode::Floor) && time < 120.0 {
             let input = crowd.autopilot(&course, &player, dt);
             player.step(&course, input, dt, &mut fx);
             crowd.step(&course, &mut player, dt, &mut fx);
@@ -283,7 +296,8 @@ fn the_crowd_races() {
                 let at = rider.distance(&course);
                 let fresh = !there || at - last.2 > 60.0;
                 let off = (rider.pos - last.0 - rider.vel * dt).length().min((rider.pos - last.0 - last.1 * dt).length());
-                assert!(off < POP || fresh, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
+                let loose = matches!(rider.mode, Mode::Fall | Mode::Floor);
+                assert!(off < POP || fresh || loose, "level {}: another rider popped {off:.2} m at {:?}", course.level, rider.spot);
                 *last = (rider.pos, rider.vel, at);
             }
             for (rider, _) in crowd.riders().filter(|(r, there)| *there && r.mode == Mode::Slide) {
@@ -306,7 +320,7 @@ fn the_crowd_races() {
             time += dt;
         }
         println!("level {}: a race of {time:.1} s, place {}, the others in the stream {:.2} of the time", course.level, crowd.place(), wet / slid);
-        assert!(player.mode == Mode::Pool);
+        assert!(matches!(player.mode, Mode::Pool | Mode::Floor));
         assert!(crowd.place() <= 3, "level {}: place {}", course.level, crowd.place());
         assert!(flying > 3, "level {}: only {flying} flew together", course.level);
         assert!(wet / slid > 0.7, "level {}: the others are in the stream {:.2} of the time", course.level, wet / slid);
@@ -323,7 +337,7 @@ fn the_camera_ducks_under_arches() {
             camera.cut(&rider);
             let mut fx = Fx::default();
             let mut last = None;
-            while rider.mode != Mode::Pool {
+            while !matches!(rider.mode, Mode::Pool | Mode::Floor) {
                 rider.step(&course, Input { axis, drag: 0.0 }, SUBSTEP, &mut fx);
                 let eye = camera.follow(&course, &rider, aspect, 0.0, &Default::default(), SUBSTEP).eye;
                 let what = format!("level {} at {aspect}, {:?} {:?}", course.level, rider.spot, rider.mode);

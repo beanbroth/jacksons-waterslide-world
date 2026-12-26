@@ -3,26 +3,39 @@ use crate::core::{Rgb, Rng};
 use crate::course::{Course, Frame, STEP};
 use crate::world::footprint::Footprint;
 use crate::world::piece::{Motion, Piece};
-use glam::Vec3;
+use glam::{Quat, Vec3};
 
 // Metres between the slide's rim and the houses, and along it from one try to the next
-const BESIDE: f32 = 4.5;
+const BESIDE: f32 = 5.0;
 const TRY_EVERY: f32 = 2.0;
 const TRIES: usize = 4;
 // A roof that would hide the road is tried this far below the slide instead
 const UNDER: (f32, f32) = (4.0, 13.0);
 // A house's shaft as a share of its own size, and the metres past which only the shaft shows
 const INSIDE: f32 = 0.93;
-const HOUSE_SIGHT: f32 = 110.0;
+const HOUSE_SIGHT: f32 = 95.0;
 const LANDMARK_SIGHT: f32 = 820.0;
 // From this many metres off, how far either side of straight ahead a landmark counts as in view, as a cosine
 const FRAMED: f32 = 0.9;
 const NEAREST: f32 = 110.0;
 const FARTHEST: f32 = 420.0;
+// Metres from one chimney to the next, and how high the slide may be over them
+const STEAM_EVERY: usize = 40;
+const STEAM_BELOW: f32 = 45.0;
+// The start's roof under the lowest part of the slide over it
+const ROOF_UNDER: f32 = 6.5;
 // Blocks of the ground's grid, mirrored in src/render/shaders/sea.frag
 const BLOCK: Vec3 = Vec3::new(96.0, 0.0, 72.0);
 const LOTS: [f32; 2] = [4.0, 3.0];
 const CLEAR_OF_SLIDE: f32 = 40.0;
+// Signs, flags and fire escapes on the fronts of houses: how far off they show, and how far into the front they reach
+const ADORN_SIGHT: f32 = 150.0;
+const KERB_SIGHT: f32 = 90.0;
+const INTO: f32 = 0.35;
+// Things strung across the street: metres above the slide and from one to the next, and half the span of their models
+const STRUNG_UP: f32 = 18.0;
+const STRUNG_EVERY: f32 = 32.0;
+const STRUNG_HALF: f32 = 13.0;
 
 // How a building comes by its height
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -53,12 +66,25 @@ pub struct Block {
     pub roof: (f32, f32),
     // The chance that a house is left out for a view
     pub gaps: f32,
+    // What hangs on the fronts at the rider's height, each with its odds, what stands on roofs below and what is strung across
+    pub fronts: &'static [(&'static str, f32)],
+    pub tops: &'static [&'static str],
+    pub strung: &'static [&'static str],
 }
 
 pub struct Street {
     pub rng: Rng,
     footprints: Vec<Footprint>,
+    adorned: Vec<Footprint>,
     views: Vec<(Vec3, Vec3)>,
+}
+
+// Where a house came to stand
+struct Built {
+    at: Vec3,
+    yaw: f32,
+    half: Vec3,
+    roof: f32,
 }
 
 pub fn pick<T: Copy>(from: &[T], rng: &mut Rng) -> T {
@@ -79,7 +105,7 @@ pub fn stretch(course: &Course, from: f32, to: f32) -> impl Iterator<Item = (f32
 
 impl Street {
     pub fn new(seed: u64) -> Self {
-        Self { rng: Rng::new(seed), footprints: Vec::new(), views: Vec::new() }
+        Self { rng: Rng::new(seed), footprints: Vec::new(), adorned: Vec::new(), views: Vec::new() }
     }
 
     // Whether a thing may stand there: clear of the slide, its flights, the rider's view and what is there already
@@ -90,7 +116,7 @@ impl Street {
             && !self.views.iter().any(|(eye, seen)| print.veils(*eye, *seen))
     }
 
-    pub fn put(&mut self, plot: &mut Plot, piece: Piece) -> bool {
+    fn put(&mut self, plot: &mut Plot, piece: Piece) -> bool {
         let print = piece.footprint();
         let free = self.free(plot, &print);
         if free {
@@ -108,7 +134,7 @@ impl Street {
             for step in 0..12 {
                 let far = NEAREST + (FARTHEST - NEAREST) * step as f32 / 11.0;
                 for turn in [-0.16_f32, 0.0, 0.16] {
-                    let at = *pos + glam::Quat::from_rotation_y(turn) * *ahead * far;
+                    let at = *pos + Quat::from_rotation_y(turn) * *ahead * far;
                     let facing = level(*pos - at);
                     let piece = Piece::new(plot.library, name, at.with_y(0.0), facing.x.atan2(facing.z) + yaw).sized(scale);
                     let print = piece.footprint();
@@ -159,11 +185,92 @@ impl Street {
                 for go in 0..TRIES {
                     let house = self.choose(block.houses);
                     let roof = if go < TRIES / 2 { f.pos.y + self.rng.range(block.roof.0, block.roof.1) } else { f.pos.y - self.rng.range(UNDER.0, UNDER.1) };
-                    if self.build(plot, &house, f, side, roof) {
+                    if let Some(built) = self.build(plot, &house, f, side, roof) {
+                        self.adorn(plot, block, f, &built, side);
                         break;
                     }
                 }
             }
+        }
+        self.string(plot, block, &slices);
+    }
+
+    fn adorn(&mut self, plot: &mut Plot, block: &Block, f: &Frame, house: &Built, side: f32) {
+        let turn = Quat::from_rotation_y(house.yaw);
+        if house.roof < f.pos.y {
+            if self.rng.chance(0.4) {
+                plot.bustle.vent(house.at.with_y(house.roof));
+            }
+            if !block.tops.is_empty() {
+                let name = pick(block.tops, &mut self.rng);
+                // Signs face the riders on their way
+                let facing = -level(f.tangent) * 1.3 - level(f.tangent).cross(Vec3::Y) * side;
+                let piece = Piece::new(plot.library, name, house.at.with_y(house.roof), facing.x.atan2(facing.z));
+                self.put_on(plot, Piece { sight: ADORN_SIGHT * 1.6, ..piece });
+            }
+            return;
+        }
+        for (name, odds) in block.fronts {
+            if !self.rng.chance(*odds) {
+                continue;
+            }
+            let model = plot.library.get(name);
+            let free = (house.half.x - model.high.x).max(0.0);
+            let front = house.at + turn * Vec3::new(self.rng.signed() * free, 0.0, house.half.z - INTO - model.low.z.min(0.0));
+            let up = (f.pos.y + self.rng.range(-3.0, 7.0)).min(house.roof - model.high.y - 1.0);
+            let piece = Piece::new(plot.library, name, front.with_y(up), house.yaw);
+            let print = piece.footprint();
+            let (blocked, veiled) = (plot.keepout.blocked(&print), plot.keepout.veils(&print));
+            if !(blocked || veiled || self.adorned.iter().any(|a| a.touches(&print))) {
+                self.adorned.push(print);
+                plot.pieces.push(Piece { sight: ADORN_SIGHT, ..piece });
+            }
+        }
+    }
+
+    // Hangs lines over the slide where there is a house on both sides to tie them to
+    fn string(&mut self, plot: &mut Plot, block: &Block, slices: &[Frame]) {
+        if block.strung.is_empty() {
+            return;
+        }
+        for f in slices.iter().step_by((STRUNG_EVERY / TRY_EVERY) as usize) {
+            let across = level(f.tangent).cross(Vec3::Y);
+            let half = f.half_width() + BESIDE + 1.5;
+            let at = f.pos + Vec3::Y * STRUNG_UP;
+            let tied = |side: f32| self.footprints.iter().any(|p| p.high > at.y && p.distance(at + across * half * side) < 0.01);
+            if !(tied(1.0) && tied(-1.0)) {
+                continue;
+            }
+            let name = pick(block.strung, &mut self.rng);
+            let piece = Piece::new(plot.library, name, at, (-across.z).atan2(across.x));
+            let piece = Piece { scale: Vec3::new(half / STRUNG_HALF, 1.0, 1.0), sight: ADORN_SIGHT, ..piece };
+            if !plot.keepout.blocked(&piece.footprint()) {
+                plot.pieces.push(piece);
+            }
+        }
+    }
+
+    // The roof the slide starts on
+    pub fn start(&mut self, plot: &mut Plot, a: Rgb, b: Rgb) {
+        let f = plot.course.lanes[0].frames[0];
+        let (ahead, right) = (level(f.tangent), level(f.right));
+        let at = f.pos - ahead * 10.0;
+        let model = plot.library.get("rooftop");
+        let piece = Piece::new(plot.library, "rooftop", at, (-ahead.x).atan2(-ahead.z)).tint(a, b);
+        let lowest = plot.course.lanes[0].frames.iter().map(|f| f.pos).filter(|p| piece.footprint().distance(*p) < 8.0).map(|p| p.y).fold(f.pos.y, f32::min);
+        let roof = lowest - ROOF_UNDER;
+        self.put(plot, Piece { pos: at.with_y(roof - model.high.y), ..piece });
+        for (name, x, z) in [("tank", 15.5, 6.0), ("tank", -15.5, -2.0), ("flag_pole", 17.0, 9.0), ("flag_pole", -17.0, 9.0)] {
+            let spot = at.with_y(roof - 2.0) + right * x + ahead * z;
+            self.put_on(plot, Piece::new(plot.library, name, spot, 0.0));
+        }
+    }
+
+    // For what stands on a house and so overlaps it
+    fn put_on(&mut self, plot: &mut Plot, piece: Piece) {
+        let print = piece.footprint();
+        if !plot.keepout.blocked(&print) && !plot.keepout.veils(&print) {
+            plot.pieces.push(piece);
         }
     }
 
@@ -178,7 +285,7 @@ impl Street {
         houses[0]
     }
 
-    fn build(&mut self, plot: &mut Plot, house: &House, f: &Frame, side: f32, roof: f32) -> bool {
+    fn build(&mut self, plot: &mut Plot, house: &House, f: &Frame, side: f32, roof: f32) -> Option<Built> {
         let out = level(f.tangent).cross(Vec3::Y) * side;
         let model = plot.library.get(house.name);
         let at = f.pos + out * (f.half_width() + BESIDE + model.high.z);
@@ -186,9 +293,9 @@ impl Street {
     }
 
     // A house with its roof at a height, on the ground at `at`
-    pub fn raise(&mut self, plot: &mut Plot, house: &House, at: Vec3, yaw: f32, roof: f32) -> bool {
+    fn raise(&mut self, plot: &mut Plot, house: &House, at: Vec3, yaw: f32, roof: f32) -> Option<Built> {
         if plot.land.water(at) > -6.0 {
-            return false;
+            return None;
         }
         let model = plot.library.get(house.name);
         let own = match house.rise {
@@ -204,7 +311,7 @@ impl Street {
         let mut print = piece.footprint();
         print.low = 0.0;
         if !self.free(plot, &print) {
-            return false;
+            return None;
         }
         self.footprints.push(print);
         if house.rise == Rise::Raised {
@@ -217,7 +324,7 @@ impl Street {
         } else {
             plot.pieces.push(piece);
         }
-        true
+        Some(Built { at, yaw, half: model.high, roof: base + model.high.y })
     }
 
     // The rest of the city: towers on the lots of the ground's blocks, out to `reach` metres from the slide
@@ -256,7 +363,22 @@ impl Street {
             let at = (f.pos + out * (f.half_width() + 3.4)).with_y(0.0);
             if plot.land.water(at) < -2.0 {
                 let name = pick(names, &mut self.rng);
-                plot.pieces.push(Piece::new(plot.library, name, at, (-out.x).atan2(-out.z)));
+                self.put_on(plot, Piece { sight: KERB_SIGHT, ..Piece::new(plot.library, name, at, (-out.x).atan2(-out.z)) });
+            }
+        }
+    }
+
+    // Striped chimneys on the street that let its steam out beside the slide
+    pub fn steam(&mut self, plot: &mut Plot, from: f32, to: f32) {
+        let slices: Vec<Frame> = stretch(plot.course, from, to).map(|(_, f)| *f).step_by(STEAM_EVERY).collect();
+        for f in &slices {
+            let side = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
+            let at = f.pos + level(f.tangent).cross(Vec3::Y) * side * (f.half_width() + BESIDE - 1.5);
+            if f.pos.y < STEAM_BELOW && plot.land.water(at) < -2.0 {
+                let pipe = Piece::new(plot.library, "steam", at.with_y(0.0), 0.0);
+                if self.put(plot, pipe) {
+                    plot.bustle.vent(pipe.pos + Vec3::Y * pipe.model.high.y);
+                }
             }
         }
     }

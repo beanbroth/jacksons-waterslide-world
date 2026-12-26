@@ -27,6 +27,8 @@ const LEVEL: f32 = 12.0;
 const SAG: f32 = 0.6;
 // Metres into the next lane where the way over a gap ends, and metres short of a gap where it is too late to come down
 const FAR_SIDE: f32 = 6.0;
+// Least metres ahead, when they are put on late in a jump
+const SHORTEST: f32 = 24.0;
 const TOO_LATE: f32 = 70.0;
 // Least metres of slide left that are worth the wings
 const WORTH: f32 = 90.0;
@@ -107,24 +109,25 @@ impl Rider {
     // Whether there is enough slide left to fly over
     pub fn can_soar(&self, course: &Course) -> bool {
         let lands = self.flight.is_none_or(|f| f.lane.is_some());
-        self.mode != Mode::Pool && self.wings.is_none() && lands && course.length - self.distance(course) > WORTH
+        !self.mode.past() && self.wings.is_none() && lands && course.length - self.distance(course) > WORTH
     }
 
     pub fn soar(&mut self, course: &Course, fx: &mut Fx) {
         let gap = self.flight.and_then(|f| {
             let lane = f.lane?;
-            let s = course.over(lane, f.to, f.hint).0.s.max(FAR_SIDE);
+            let near = course.over(lane, self.pos, f.hint).0.s + SHORTEST;
+            let s = course.over(lane, f.to, f.hint).0.s.max(FAR_SIDE).max(near.min(course.lanes[lane].len()));
             Some(Gap::new(course, self.pos, self.vel, self.distance(course), lane, s))
         });
         let (line, flow) = match &gap {
             Some(gap) => {
-                self.spot.x = 0.0;
+                (self.spot.x, self.drift) = (0.0, 0.0);
                 (gap.from, gap.out * self.speed)
             }
             None => (line(course, self.spot), course.frame(self.spot).tangent * self.speed),
         };
-        let off = self.pos - line - course.frame(self.spot).right * self.spot.x;
-        let off = SpringVec3 { value: off, speed: self.vel - flow };
+        let right = course.frame(self.spot).right;
+        let off = SpringVec3 { value: self.pos - line - right * self.spot.x, speed: self.vel - flow - right * self.drift };
         self.wings = Some(Soar { left: SECONDS, pace: Spring::at(self.speed), off, line, flow, gap });
         (self.mode, self.flight, self.rim) = (Mode::Soar, None, None);
         self.seam = SpringVec3::default();
@@ -174,8 +177,9 @@ impl Rider {
         // Caught falling, it skims the water before it rises
         let deep = BALL - (line + right * self.spot.x + wings.off.step(Vec3::ZERO, SWOOP, dt) - under.ground).dot(under.up);
         if deep > 0.0 && wings.gap.is_none() {
-            wings.off.value += under.up * deep.min(SURFACE * dt);
-            wings.off.speed -= under.up * wings.off.speed.dot(under.up).min(0.0);
+            let sank = -wings.off.speed.dot(under.up).min(0.0);
+            wings.off.value += under.up * deep.min((SURFACE + sank) * dt);
+            wings.off.speed += under.up * sank;
         }
         let down = ramp(SINK, 0.0, wings.left);
         let before = self.pos;
@@ -195,9 +199,8 @@ impl Rider {
     fn stray(&mut self, (left, right): (f32, f32), axis: f32, pulled: f32, dt: f32) {
         let (middle, roam) = ((left + right) * 0.5, (right - left).max(0.0) * 0.5 * ROAM);
         let (low, high) = (middle - roam, middle + roam);
-        let want = axis * STEER;
+        let want = (axis * STEER).clamp((low - self.spot.x) * CORRAL, (high - self.spot.x) * CORRAL);
         self.drift = want + (self.drift - want) * (-GRIP * dt).exp();
-        self.drift = self.drift.clamp((low - self.spot.x) * CORRAL, (high - self.spot.x) * CORRAL);
         self.spot.x = (self.spot.x + pulled).clamp(low.min(self.spot.x), high.max(self.spot.x)) + self.drift * dt;
     }
 
@@ -210,6 +213,7 @@ impl Rider {
             }
             by = (gap.share - 1.0) * gap.length;
             self.spot = Spot { lane: gap.lane, s: gap.s, x: self.spot.x };
+            wings.off.value += (self.across - course.frame(self.spot).right) * self.spot.x;
             wings.gap = None;
         }
         match course.advance(self.spot, by) {

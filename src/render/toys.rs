@@ -3,12 +3,15 @@ use super::gl::{attributes, buffer};
 use super::simplify::simplify;
 use super::{Instance, MeshData, Meshes, Queue, mesh::Vertex};
 use glam::{Mat4, Vec3, Vec4};
-use std::ops::Range;
+use std::{iter::Enumerate, ops::Range, vec::IntoIter};
 use web_sys::{WebGl2RenderingContext as Gl, WebGlBuffer, WebGlVertexArrayObject};
 
 // A rough copy is drawn once its cells look smaller than this, as a share of their distance. Shadows show less
 const FINE: f32 = 0.004;
 const FINE_SHADOW: f32 = 0.02;
+
+// Vertices looked at in one frame for making rough copies
+const A_FRAME: usize = 3000;
 
 // Things smaller or bigger than this many metres from middle to edge cast no shadow
 const SHADES: std::ops::RangeInclusive<f32> = 0.3..=60.0;
@@ -32,10 +35,13 @@ struct Toy {
     // With the size of its cells
     rough: Option<(Model, f32)>,
     bounds: Ball,
+    shadeless: bool,
 }
 
 pub struct Toys {
     toys: Vec<Toy>,
+    // Those without their rough copy yet, by place
+    waiting: Enumerate<IntoIter<MeshData>>,
     instances: Option<WebGlBuffer>,
     staging: Vec<Instance>,
 }
@@ -50,19 +56,29 @@ impl Instance {
 }
 
 impl Toys {
-    pub fn new(gl: &Gl, meshes: &Meshes) -> Self {
+    pub fn new(gl: &Gl, meshes: Meshes) -> Self {
         let toys = meshes.0.iter().map(|mesh| {
             let bounds = Ball::round(mesh.verts.iter().map(|v| Vec3::from(v.pos)));
-            Toy { fine: Model::new(gl, mesh), rough: simplify(mesh, bounds).map(|(m, cell)| (Model::new(gl, &m), cell)), bounds }
+            Toy { fine: Model::new(gl, mesh), rough: None, bounds, shadeless: mesh.shadeless }
         });
-        Self { toys: toys.collect(), instances: gl.create_buffer(), staging: Vec::new() }
+        Self { toys: toys.collect(), waiting: meshes.0.into_iter().enumerate(), instances: gl.create_buffer(), staging: Vec::new() }
+    }
+
+    // Makes some more of the rough copies. All at once they would hold up the first picture
+    pub fn refine(&mut self, gl: &Gl) {
+        let mut done = 0;
+        while done < A_FRAME && let Some((i, mesh)) = self.waiting.next() {
+            done += mesh.verts.len();
+            let toy = &mut self.toys[i];
+            toy.rough = simplify(&mesh, toy.bounds).map(|(m, cell)| (Model::new(gl, &m), cell));
+        }
     }
 
     // Keeps what the camera or the shadow map can see, all in one upload
     pub fn upload(&mut self, gl: &Gl, queue: &Queue, camera: Option<&Sight>, light: Option<&Frustum>) {
         self.staging.clear();
         for (toy, bucket) in self.toys.iter_mut().zip(&queue.buckets) {
-            let bounds = toy.bounds;
+            let (bounds, light) = (toy.bounds, light.filter(|_| !toy.shadeless));
             let kept = |copy: Option<bool>, cell: f32| bucket.iter().map(move |instance| {
                 let ball = instance.ball(bounds);
                 let grain = camera.map_or(1.0, |c| c.size(ball)) * cell / bounds.reach;

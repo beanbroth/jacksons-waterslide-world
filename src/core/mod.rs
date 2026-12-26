@@ -1,8 +1,10 @@
 pub mod color;
+pub mod quick;
 pub mod rng;
 pub mod spring;
 
 pub use color::Rgb;
+pub use quick::QuickMap;
 pub use rng::Rng;
 pub use spring::{Spring, SpringVec3, Tune};
 

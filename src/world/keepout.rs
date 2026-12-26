@@ -1,6 +1,6 @@
 use super::models::{Kind, shape};
 use super::footprint::Footprint;
-use crate::course::{Course, Frame, STEP};
+use crate::course::{Course, Frame, STEP, hole::RIM};
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
 // Metres kept free beside the slide and over it, and round the path of a flight
@@ -22,10 +22,18 @@ struct Mark {
     above: f32,
 }
 
+// From the rider's camera to a bit of road ahead, and on the plan its middle and half its length
+struct Sight {
+    eye: Vec3,
+    seen: Vec3,
+    middle: Vec2,
+    half: f32,
+}
+
 // The space round the slide where nothing may stand
 pub struct Keepout {
     marks: Vec<Mark>,
-    sights: Vec<(Vec3, Vec3)>,
+    sights: Vec<Sight>,
 }
 
 impl Keepout {
@@ -33,7 +41,7 @@ impl Keepout {
         let mut marks = Vec::new();
         let mut sights = Vec::new();
         for lane in &course.lanes {
-            for f in lane.frames.iter().step_by(3).chain(lane.frames.last()) {
+            for f in lane.frames.iter().step_by(2).chain(lane.frames.last()) {
                 marks.push(Mark { pos: f.pos, half: f.half_width() + BESIDE, above: ABOVE });
             }
             let Some(end) = lane.frames.last() else { continue };
@@ -52,6 +60,9 @@ impl Keepout {
                 look(&mut sights, &lane.frames.iter().collect::<Vec<_>>());
             }
         }
+        if let Some(hole) = &course.hole {
+            marks.push(Mark { pos: hole.mouth, half: RIM, above: FLIGHT_ABOVE });
+        }
         Self { marks, sights }
     }
 
@@ -64,21 +75,25 @@ impl Keepout {
 
     // The same for a building, which may also stand wholly under the slide
     pub fn blocked(&self, print: &Footprint) -> bool {
-        self.marks.iter().any(|m| print.low < m.pos.y + m.above && print.high > m.pos.y - BELOW && print.distance(m.pos) < m.half)
+        let near = print.near();
+        let close = |m: &&Mark| near(m.pos.xz(), m.half) && print.low < m.pos.y + m.above && print.high > m.pos.y - BELOW;
+        self.marks.iter().filter(close).any(|m| print.distance(m.pos) < m.half)
     }
 
     pub fn veils(&self, print: &Footprint) -> bool {
-        self.sights.iter().any(|(eye, road)| print.veils(*eye, *road))
+        let near = print.near();
+        // Give or take a metre each way, as `veils` does
+        self.sights.iter().filter(|s| near(s.middle, s.half + 1.5)).any(|s| print.veils(s.eye, s.seen))
     }
 
     pub fn hides(&self, kind: Kind, pos: Vec3, scale: f32) -> bool {
         let body = shape(kind);
         let radius = body.radius * scale + 1.0;
         let (low, high) = (pos.y + body.low * scale - 1.0, pos.y + body.high * scale + 1.0);
-        self.sights.iter().any(|(eye, road)| {
-            let (from, along) = (eye.xz(), road.xz() - eye.xz());
+        self.sights.iter().any(|s| {
+            let (from, along) = (s.eye.xz(), s.seen.xz() - s.eye.xz());
             let t = ((pos.xz() - from).dot(along) / along.length_squared().max(0.01)).clamp(0.0, 1.0);
-            let near: Vec3 = eye.lerp(*road, t);
+            let near: Vec3 = s.eye.lerp(s.seen, t);
             Vec2::distance_squared(near.xz(), pos.xz()) < radius * radius && near.y > low && near.y < high
         })
     }
@@ -94,12 +109,13 @@ fn fly(marks: &mut Vec<Mark>, end: &Frame, to: Vec3) {
     }
 }
 
-fn look(sights: &mut Vec<(Vec3, Vec3)>, road: &[&Frame]) {
+fn look(sights: &mut Vec<Sight>, road: &[&Frame]) {
     for (i, f) in road.iter().enumerate().step_by(6) {
         let eye = f.pos - f.tangent * EYE_BACK + Vec3::Y * EYE_UP;
         for ahead in [20.0, 40.0, 60.0] {
             if let Some(seen) = road.get(i + (ahead / STEP) as usize) {
-                sights.push((eye, seen.pos + Vec3::Y));
+                let (seen, flat) = (seen.pos + Vec3::Y, seen.pos.xz());
+                sights.push(Sight { eye, seen, middle: eye.xz().midpoint(flat), half: eye.xz().distance(flat) * 0.5 });
             }
         }
     }
